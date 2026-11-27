@@ -18,6 +18,7 @@
 | [👕 換裝](tabs/outfits_zh_TW.md) | 用兌換換 veadotube mini 的服裝 |
 | [🔔 通知](tabs/alerts_zh_TW.md) | 追隨／訂閱／小奇點／揪團通知，以及 🎟️ 兌換特效 |
 | [🎟️ 兌換](tabs/rewards_zh_TW.md) | 每個頻道點數兌換項目的用途；新增項目；交給點歌系統管理 |
+| [🎁 抽獎](tabs/giveaway_zh_TW.md) | 關鍵字或抽獎券抽獎、獎品和抽獎池、直播畫面上的抽獎（🎰 拉霸、🎡 輪盤） |
 | [🤖 機器人](tabs/bot_zh_TW.md) | 自己的聊天室指令和定時訊息，取代 Nightbot |
 
 ## 跨分頁的功能

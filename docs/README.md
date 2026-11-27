@@ -18,6 +18,7 @@ In the dashboard, **❓** (at the right of the tab bar) opens the page of the ta
 | [👕 Outfits](tabs/outfits.md) | Redemptions that change your veadotube mini outfit |
 | [🔔 Alerts](tabs/alerts.md) | Follow / sub / cheer / raid alerts, and 🎟️ reward effects |
 | [🎟️ Rewards](tabs/rewards.md) | What each channel-point reward is for; new rewards; handing rewards over |
+| [🎁 Giveaway](tabs/giveaway.md) | Keyword or ticket giveaways, prizes with pools, the draw on stream (🎰 reel, 🎡 wheel) |
 | [🤖 Bot](tabs/bot.md) | Your own chat commands and timers, instead of Nightbot |
 
 ## Across tabs

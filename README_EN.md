@@ -60,6 +60,11 @@ positions and audio — and can hold clips, post in chat and switch the dashboar
   the most active chatters.
 - **Raid with the ending roll**: the roll is timed so the raid goes 10 seconds after it ends.
 
+### 🎁 Giveaways
+A keyword in chat, or channel-point tickets over one stream or several weeks (each ticket for the groups you pick, with a
+limit per viewer). Prizes draw from their own pools, weighted by tickets, on stream as a 🎰 reel or 🎡 wheel; someone who
+already won can come up again as 🍀 LUCKY.
+
 ### 🎭 Mood requests (情境點歌)
 A viewer writes how they feel; Claude (Anthropic's AI) picks a song from your list and writes a line for chat, in 中文
 and English. Nothing goes out before you've read it. Uses your own Anthropic API key (about US$0.01–0.05 a pick).

@@ -21,7 +21,7 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 #### 新功能
 
-- **🎁 抽獎**：新的「**🎁 抽獎**」分頁，可以同時開好幾個抽獎。
+- **🎁 抽獎**：新的「**🎁 抽獎**」分頁，可以同時開好幾個抽獎（說明：[docs/tabs/giveaway_zh_TW.md](docs/tabs/giveaway_zh_TW.md)）。
   - **💬 關鍵字抽獎**：在一場直播內，觀眾在聊天室打關鍵字（例如 `!抽獎`）就參加，每人一次；可以選誰能參加
     （追隨者、T1／T2／T3 訂閱、VIP 任意組合）。
   - **🎟️ 抽獎券抽獎**：可以跨好幾場直播（例如兩週）。每種抽獎券是一個兌換項目（開始抽獎時由程式建立），各自設定點數、
@@ -46,7 +46,7 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 #### What's new
 
-- **🎁 Giveaways**: a new **🎁 Giveaway** tab; several giveaways can be open at once.
+- **🎁 Giveaways**: a new **🎁 Giveaway** tab; several giveaways can be open at once ([docs/tabs/giveaway.md](docs/tabs/giveaway.md)).
   - **💬 Keyword giveaway**: within one stream, viewers type the keyword (e.g. `!抽獎`) in chat to enter, once each; you pick
     who may enter (followers, Tier 1 / 2 / 3 subs, VIPs, any mix).
   - **🎟️ Ticket giveaway**: can run over several streams (e.g. two weeks). Each ticket type is a reward (made by the app when the

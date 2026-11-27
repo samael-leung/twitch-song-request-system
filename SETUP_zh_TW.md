@@ -84,6 +84,7 @@ OBS 顯示層透過 WebSocket 即時更新
 | 👕 換裝 | [docs/tabs/outfits_zh_TW.md](docs/tabs/outfits_zh_TW.md)：veadotube mini |
 | 🔔 通知 | [docs/tabs/alerts_zh_TW.md](docs/tabs/alerts_zh_TW.md)：通知和 🎟️ 兌換特效 |
 | 🎟️ 兌換 | [docs/tabs/rewards_zh_TW.md](docs/tabs/rewards_zh_TW.md)：每個項目的用途、新增項目、交給點歌系統管理 |
+| 🎁 抽獎 | [docs/tabs/giveaway_zh_TW.md](docs/tabs/giveaway_zh_TW.md)：關鍵字和抽獎券抽獎、獎品、直播畫面上的抽獎 |
 | 🤖 機器人 | [docs/tabs/bot_zh_TW.md](docs/tabs/bot_zh_TW.md)：指令和定時訊息，取代 Nightbot |
 
 跨分頁的功能：[🎭 情境點歌](docs/features/mood-requests_zh_TW.md) ·
@@ -104,6 +105,7 @@ OBS 顯示層透過 WebSocket 即時更新
 | 直播畫面上的聊天室（選用） | `/overlay/chat.html?style=panel`（`bubble`、`list`、`row`） | 例如 960 × 1080，縮小到 50% |
 | 通知（選用） | `/overlay/alerts.html?layout=vertical`（或 `horizontal`） | 800 × 600（1600 × 300），縮小到 50% |
 | 兌換特效（選用） | `/overlay/reward-effects.html` | 1920 × 1080，最上層 |
+| 🎁 抽獎（選用） | `/overlay/giveaway.html` | 1600 × 900，縮小到 50% |
 | 休息中／準備中卡片（選用） | `/overlay/break.html`（`?card=opening`） | 960 × 260，縮小到 50% |
 
 控制台的「🎨 外觀與疊加層」有列出每一個，可以按「**複製**」。
@@ -177,6 +179,7 @@ vtuber-song-queue/
 ├── bot.json                    ← 🤖 機器人的指令和定時訊息
 ├── mood-tags.json              ← 🎭 歌曲的心情標記和累計花費
 ├── mood-picks.jsonl            ← 🎭 選歌紀錄（有觀眾寫的話：不要分享）
+├── giveaways.json              ← 🎁 抽獎、抽獎券、參加名單和抽獎結果
 ├── docs/                       ← 每個分頁的使用說明（docs/README_zh_TW.md）
 ├── server/                     ← 伺服器（每個檔案的說明見 CLAUDE.md）
 │   └── commands/               ← 聊天指令（!so、!watch、!replay、!stop、!tk、!endingtk）
