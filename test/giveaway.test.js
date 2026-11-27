@@ -13,7 +13,7 @@ let fake;
 function setup({ live = true, groups = {} } = {}) {
   gv._reset();
   fake = {
-    live, groups, rewards: [], paused: {}, settled: [], said: [], waiting: {}, failCheck: false, nextReward: 1,
+    stages: [], live, groups, rewards: [], paused: {}, settled: [], said: [], waiting: {}, failCheck: false, nextReward: 1,
   };
   gv.init({
     groupsOf: async (userId, needed) => {
@@ -30,6 +30,8 @@ function setup({ live = true, groups = {} } = {}) {
     language: () => 'zh-TW',
     broadcasterId: () => 'me',
     toDashboards: () => {},
+    toOverlays: (m) => fake.stages.push(m.stage),
+    revealDelay: () => 0,   // the winner's line: at once here (on stream, after the game)
   });
 }
 test.after(() => { gv._reset(); fs.rmSync(dir, { recursive: true, force: true }); });
@@ -134,6 +136,7 @@ test('the draw: weighted by tickets, a winner\'s line in chat, 🍀 LUCKY for so
   const at = (n) => () => n;
   const first = await gv.draw(g.id, b.id, at(0));
   assert.deepStrictEqual([first.round.name, first.round.lucky], ['BEN', false]);
+  await new Promise(r => setTimeout(r, 5));
   assert.match(fake.said.at(-1), /🎉 恭喜 @BEN 抽中「B」！/);
   await assert.rejects(gv.draw(g.id, b.id, at(0)), { messageCode: 'giveawayPrizeFull' });
   const lucky = await gv.draw(g.id, a.id, at(3));   // ben again: already won B
@@ -219,4 +222,35 @@ test('closing at its time, and the file is kept', async () => {
   assert.strictEqual(get(g.id).state, 'closed');
   const saved = JSON.parse(fs.readFileSync(process.env.GIVEAWAYS_FILE, 'utf8'));
   assert.deepStrictEqual([saved.giveaways[0].state, saved.giveaways[0].entries.length], ['closed', 1]);
+});
+
+test('on stream: the panel when it opens, each draw as its prize\'s game, the winners; Hide', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['t3'] } });
+  const { g, all, top, a, b } = await ticketGiveaway();
+  let s = fake.stages.at(-1);
+  assert.deepStrictEqual([s.show, s.panel.name, s.panel.tickets.map(t => t.name)], ['panel', '生日活動', ['全體', 'T3／VIP']], 'opening shows its panel');
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));
+  gv.onRedemption(redeem(top.rewardId, 2, 'ben'));
+  await settle(g);
+  await new Promise(r => setTimeout(r, 600));
+  assert.deepStrictEqual([fake.stages.at(-1).panel.entries, fake.stages.at(-1).panel.people], [2, 2], 'the running total');
+  await gv.close(g.id);
+  await gv.draw(g.id, b.id, () => 0);
+  s = fake.stages.at(-1);
+  assert.strictEqual(s.show, 'round');
+  assert.deepStrictEqual([s.round.game, s.round.ms, s.round.prize, s.round.name, s.round.lucky], ['wheel', 7000, 'B', 'BEN', false]);
+  assert.deepStrictEqual(s.round.entries.map(e => [e.name, e.tickets]), [['BEN', 1]]);
+  await gv.draw(g.id, a.id, () => 1);   // ben again, in A's pool: 🍀
+  s = fake.stages.at(-1);
+  assert.deepStrictEqual([s.round.lucky, s.round.had, s.round.game], [true, 'B', 'reel']);
+  gv.setStage(g.id, 'summary');
+  s = fake.stages.at(-1);
+  assert.deepStrictEqual(s.summary.prizes.map(p => [p.name, p.winners.map(w => w.name)]), [['A', []], ['B', ['BEN']]]);
+  assert.deepStrictEqual(s.summary.lucky, [{ name: 'BEN', n: 1 }]);
+  gv.setStage(null, 'none');
+  assert.strictEqual(fake.stages.at(-1).show, 'none');
+  gv.test({ game: 'reel', length: 'short' });
+  s = fake.stages.at(-1);
+  assert.deepStrictEqual([s.round.test, s.round.ms, s.round.entries.length], [true, 4000, 30]);
+  assert.ok(s.round.entries.some(e => e.id === s.round.winner), 'the winner is one of the names');
 });

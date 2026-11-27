@@ -31,6 +31,10 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   - **🍀 LUCKY**：已經中過的人還是可能被抽到 —— 不會拿到這個獎，準備好再按「🔁 重抽」。
   - 可以設定自動截止的時間、得獎人要在聊天室回應的秒數、得獎時發到聊天室的話。觀眾可以用 `!我的抽獎券` 查自己有幾張。
   - 抽獎券不會出現在聊天室的「要宣讀」和「待處理兌換」；片尾名單照樣算在兌換。
+  - **📺 直播畫面**（新的瀏覽器來源 `/overlay/giveaway.html`，1600 × 900，縮小到 50%）：抽獎開放時顯示面板（怎麼參加、目前張數和人數、獎品、截止時間）；
+    每次抽獎播放那個獎品選的遊戲 ——「🎰 拉霸」或「🎡 輪盤」（輪盤每人一塊，大小依張數），長度可選短／一般／長 —— 然後顯示得獎卡片
+    （頭像、名字、獎品、彩帶）或 🍀 LUCKY 卡片，直到你按「⏭ 下一位」；最後可以顯示「🏆 得獎名單」。得獎的那句話等畫面揭曉後才發到聊天室。
+    音效有內建的，也可以換成 `alert-media` 裡的檔案；「▶ 測試」只在直播畫面上播一次假的抽獎。
 
 ### English
 
@@ -54,6 +58,11 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   - A closing time, a reply check (the winner answers in chat within N seconds) and the winner's chat line can be set. Viewers can
     check their tickets with `!我的抽獎券`.
   - Tickets aren't in the Chat tab's "to announce" and "waiting redemptions"; the ending roll still counts them as redemptions.
+  - **📺 On stream** (a new Browser Source, `/overlay/giveaway.html`, 1600 × 900, scaled to 50%): a panel while a giveaway is open
+    (how to enter, the running total, the prizes, the closing time); each draw plays its prize's game — **🎰 reel** or **🎡 wheel**
+    (one slice each, sized by tickets), short / normal / long — then the winner card (picture, name, prize, confetti) or the 🍀 LUCKY
+    card until you press **⏭ Next**; and **🏆 the winners** at the end. The winner's chat line waits until the overlay shows who it
+    is. Built-in sounds, or files from `alert-media`; **▶ Test** plays a made-up draw on stream only.
 
 ---
 

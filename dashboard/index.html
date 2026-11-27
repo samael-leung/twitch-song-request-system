@@ -995,6 +995,7 @@
   .gv-entries .chat-act { margin-left: auto; }
   #gv-history-box[hidden] { display: none; }
   .gv-item .gv-line { flex: 1; display: flex; gap: 6px; align-items: center; }
+  .gv-item .gv-line .modes-input { flex: 1; max-width: none; }
 
   .bot-preview { font-size: calc(13px * var(--ts)); color: var(--text); overflow-wrap: anywhere; }
   .bot-preview:empty { display: none; }
@@ -1495,6 +1496,11 @@
       </div>
       <p class="setting-hint" data-i18n="dash.gv.intro"></p>
       <div class="al-row" id="gv-settings"></div>
+    </section>
+    <section class="modes-box">
+      <h3 data-i18n="dash.gv.overlayTitle">📺 On stream</h3>
+      <p class="setting-hint" data-i18n="dash.gv.overlayHint"></p>
+      <div class="al-row" id="gv-overlay"></div>
     </section>
     <section class="modes-box"><div class="bot-list" id="gv-list"></div></section>
     <section class="modes-box" id="gv-history-box" hidden>
@@ -2236,6 +2242,7 @@ const OVERLAY_SOURCES = [
   ['alertsV', '/overlay/alerts.html?layout=vertical', '800 × 600'],
   ['alertsH', '/overlay/alerts.html?layout=horizontal', '1600 × 300'],
   ['effects', '/overlay/reward-effects.html', '1920 × 1080'],
+  ['giveaway', '/overlay/giveaway.html', '1600 × 900'],
 ];
 
 function paintOverlaySources() {
@@ -4883,6 +4890,14 @@ function gvCard(g) {
   if (over) {
     actions[g.state] = (g.tickets.some(x => x.rewardId) ? gvSure('delete-rewards', 'dash.gv.deleteRewards', 'dash.gv.removeSure') : '') + gvSure('remove', 'dash.gv.remove', 'dash.gv.removeSure');
   }
+  // on stream: which part of this giveaway is up, and what can go up
+  const here = st.stage.id === g.id ? st.stage.show : 'none';
+  const btn = (act, label, tip) => `<button class="btn" type="button" data-gv="${act}"${tip ? ` title="${esc(t(tip))}"` : ''}>${esc(t(label))}</button>`;
+  let onStream = here !== 'none' ? `<span class="chat-tag">${esc(t('dash.gv.onStream.' + here))}</span>` : '';
+  if (['open', 'closed'].includes(g.state) && here !== 'panel') onStream += btn('stage-panel', 'dash.gv.showPanel');
+  if (here === 'round') onStream += btn('stage-next', 'dash.gv.next', 'dash.gv.nextTip');
+  if (['drawing', 'done'].includes(g.state) && here !== 'summary') onStream += btn('stage-summary', 'dash.gv.showSummary');
+  if (here !== 'none') onStream += btn('stage-hide', 'dash.gv.hide', 'dash.gv.hideTip');
   const live = g.method === 'tickets' && g.state === 'open' && !st.live ? `<span class="reward-warn">${esc(t('dash.gv.pausedOffline'))}</span>` : '';
   let body = '';
   if (g.method === 'keyword') {
@@ -4918,6 +4933,7 @@ function gvCard(g) {
     + `<span class="gv-state ${esc(g.state)}">${esc(t('dash.gv.state.' + g.state))}</span>`
     + (g.state === 'draft' ? '' : `<span class="bot-meta">${esc(t('dash.gv.summary', { entries: g.entries.length, people: g.people }))}</span>`)
     + `<span class="bot-meta right"></span>${actions[g.state] || ''}</div>`
+    + (onStream ? `<div class="al-row">${onStream}</div>` : '')
     + (['draft', 'open'].includes(g.state) ? `<div class="al-row"><label title="${esc(t('dash.gv.closeAtTip'))}">${esc(t('dash.gv.closeAt'))} <input type="datetime-local" class="modes-input" data-f="closeAt" value="${gvLocal(g.closeAt)}"></label>${live}</div>` : live)
     + body + '</div>';
 }
@@ -4930,6 +4946,16 @@ function paintGiveaways() {
   const m = st.settings.myTickets;
   document.getElementById('gv-settings').innerHTML = `<label><input type="checkbox" data-gv-set="on"${m.on ? ' checked' : ''}> ${esc(t('dash.gv.myTicketsOn'))}</label>`
     + `<input class="modes-input" data-gv-set="name" maxlength="25" value="${esc(m.name)}"> <span class="bot-meta">${esc(t('dash.gv.myTicketsHint'))}</span>`;
+  const ov = st.settings.overlay;
+  const url = `${location.origin}/overlay/giveaway.html`;
+  const soundPick = (k) => `<label>${esc(t('dash.gv.sound.' + k))} <select class="modes-input" data-gv-ov="${k}">`
+    + [['@built-in', t('dash.gv.soundBuiltIn')], ['', t('dash.gv.soundNone')], ...st.soundFiles.map(f => [f, f])]
+      .map(([v, label]) => `<option value="${esc(v)}"${ov.sounds[k] === v ? ' selected' : ''}>${esc(label)}</option>`).join('') + '</select></label>';
+  document.getElementById('gv-overlay').innerHTML = `<code title="${esc(url)}">${esc(url)}</code> <button class="btn" type="button" data-url="${esc(url)}">${esc(t('dash.chat.overlayCopy'))}</button>`
+    + `<label title="${esc(t('dash.gv.volume'))}">🔊 <input type="range" class="opacity-slider" min="0" max="100" step="5" data-gv-ov="volume" value="${ov.volume}"></label>`
+    + ['tick', 'win', 'lucky'].map(soundPick).join('')
+    + ['reel', 'wheel', 'lucky'].map(k => `<button class="btn" type="button" data-gv-test="${k}" title="${esc(t('dash.gv.testTip'))}">${esc(t('dash.gv.test.' + k))}</button>`).join('')
+    + (st.stage.show !== 'none' ? `<button class="btn" type="button" data-gv-test="hide" title="${esc(t('dash.gv.hideTip'))}">${esc(t('dash.gv.hide'))}</button>` : '');
   const on = st.giveaways.filter(g => !['done', 'canceled'].includes(g.state)).reverse();
   const past = st.giveaways.filter(g => ['done', 'canceled'].includes(g.state)).reverse();
   document.getElementById('gv-list').innerHTML = on.length ? on.map(gvCard).join('') : `<p class="setting-hint">${esc(t('dash.gv.none'))}</p>`;
@@ -4959,6 +4985,11 @@ gvTab().addEventListener('toggle', (e) => {
 
 gvTab().addEventListener('change', async (e) => {
   const el = e.target;
+  if (el.dataset.gvOv) {
+    const k = el.dataset.gvOv;
+    await gvDo('POST', '/api/giveaways/settings', { overlay: k === 'volume' ? { volume: Number(el.value) } : { sounds: { [k]: el.value } } });
+    return;
+  }
   if (el.dataset.gvSet) {
     const v = el.type === 'checkbox' ? el.checked : el.value;
     await gvDo('POST', '/api/giveaways/settings', { myTickets: { [el.dataset.gvSet]: v } });
@@ -4983,6 +5014,18 @@ gvTab().addEventListener('change', async (e) => {
 });
 
 gvTab().addEventListener('click', async (e) => {
+  const copy = e.target.closest('[data-url]');
+  if (copy) {
+    try { await navigator.clipboard.writeText(copy.dataset.url); showToast(t('dash.chat.overlayCopied')); } catch(_) { showToast(copy.dataset.url, true); }
+    return;
+  }
+  const test = e.target.closest('[data-gv-test]');
+  if (test) {
+    const k = test.dataset.gvTest;
+    if (k === 'hide') await gvDo('POST', '/api/giveaways/stage', { show: 'none' });
+    else await gvDo('POST', '/api/giveaways/test', k === 'lucky' ? { game: 'reel', length: 'short', lucky: true } : { game: k });
+    return;
+  }
   const b = e.target.closest('[data-gv]');
   if (!b) return;
   if (b.dataset.sure && !b.dataset.armed) {   // first click: "Sure?"
@@ -5012,6 +5055,9 @@ gvTab().addEventListener('click', async (e) => {
       const out = await gvDo('POST', gvUrl(card, '/prizes/' + encodeURIComponent(b.closest('[data-prize]').dataset.prize) + '/draw'));
       if (out && !out.round.lucky) showToast(t('dash.gv.drawn', { name: out.round.name }));
     } else if (act === 'forfeit') await gvDo('POST', gvUrl(card, '/rounds/' + encodeURIComponent(b.closest('[data-round]').dataset.round) + '/forfeit'));
+    else if (act === 'stage-panel') await gvDo('POST', '/api/giveaways/stage', { id: card.dataset.gid, show: 'panel' });
+    else if (act === 'stage-summary') await gvDo('POST', '/api/giveaways/stage', { id: card.dataset.gid, show: 'summary' });
+    else if (act === 'stage-next' || act === 'stage-hide') await gvDo('POST', '/api/giveaways/stage', { show: 'none' });
     else if (act === 'refund') await gvDo('DELETE', gvUrl(card, '/entries/' + encodeURIComponent(b.closest('[data-entry]').dataset.entry)));
   } finally { if (b.isConnected) b.disabled = false; }
 });

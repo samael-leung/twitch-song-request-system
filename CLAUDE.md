@@ -93,7 +93,10 @@ vtuber-song-queue/
 │                          drawn again is 🍀 LUCKY (shown, not given; the streamer redraws). Tickets stay unfulfilled
 │                          until finish (done) / cancel (refunded); catchUp() on start / reconnect; giveaways.json.
 │                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'
-│   ├── giveaway-check.js  🎁 A viewer's groups from Helix (followers, subscriptions, vips), cached 5 min
+│   ├── giveaway-check.js  🎁 A viewer's groups from Helix (followers, subscriptions, vips), cached 5 min; avatarsOf
+│                          (overlay/giveaway.html: panel, draw, card, winners — giveaway-subscribe; games in
+│                          overlay/giveaway-games/*.js register { id, maxPeople, play(box, round, ctx) } and must
+│                          land on round.winner; they set box.dataset.landed for tests)
 │   ├── mood.js            🎭 情境點歌: Claude (Opus 5.5, @anthropic-ai/sdk, ANTHROPIC_API_KEY) picks a song for a viewer's
 │                          mood (MOOD_REWARDS); waits in Pending Review (entry.mood) until the streamer sends it (queued +
 │                          line posted), 🔁 / ✕; mood tags from Leihu lyrics via a Message Batch, mood-tags.json; logPick → mood-picks.jsonl

@@ -64,4 +64,21 @@ async function groupsOf(userId, needed) {
   return out;
 }
 
-module.exports = { groupsOf, _cache: cache };
+// Profile pictures for the overlay (the winner card, the wheel's slices): { userId: url }, 100 a call
+async function avatarsOf(ids) {
+  const out = {};
+  const todo = [...new Set(ids.filter(Boolean))];
+  for (let i = 0; i < todo.length; i += 100) {
+    await ensureFreshToken();
+    const { data } = await axios.get(API + '/users', {
+      params: { id: todo.slice(i, i + 100) },
+      paramsSerializer: { indexes: null },   // id=1&id=2, as Twitch wants
+      headers: { 'Client-Id': process.env.TWITCH_CLIENT_ID, 'Authorization': `Bearer ${process.env.TWITCH_USER_ACCESS_TOKEN}` },
+      timeout: 5000,
+    });
+    for (const u of data.data || []) out[u.id] = u.profile_image_url || '';
+  }
+  return out;
+}
+
+module.exports = { groupsOf, avatarsOf, _cache: cache };

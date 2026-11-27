@@ -235,6 +235,9 @@ giveaway.init({
   live: () => streamSession.get().live,
   language: () => overlayLanguage(),
   toDashboards: (msg) => sendChat(msg),
+  toOverlays: (msg) => sendGiveaway(msg),
+  avatars: (ids) => require('./giveaway-check').avatarsOf(ids),
+  soundFiles: () => alerts.files().filter(f => /\.(mp3|wav|ogg|m4a)$/i.test(f)),
 });
 
 // Returns the matching random-reward config object if the given rewardId is
@@ -1132,6 +1135,9 @@ const gvRoute = (fn) => async (req, res) => {
 app.get('/api/giveaways', (req, res) => res.json(giveaway.status()));
 app.post('/api/giveaways', gvRoute(b => giveaway.create(b)));
 app.post('/api/giveaways/settings', gvRoute(b => giveaway.updateSettings(b)));
+app.get('/api/giveaways/stage', (req, res) => res.json(giveaway.stageView()));
+app.post('/api/giveaways/stage', gvRoute(b => giveaway.setStage(b.id || null, String(b.show || 'none'))));
+app.post('/api/giveaways/test', gvRoute(b => giveaway.test(b)));
 app.post('/api/giveaways/:id', gvRoute((b, p) => giveaway.update(p.id, b)));
 app.delete('/api/giveaways/:id', gvRoute((b, p) => giveaway.remove(p.id)));
 for (const act of ['open', 'close', 'finish', 'cancel']) app.post(`/api/giveaways/:id/${act}`, gvRoute((b, p) => giveaway[act](p.id)));
@@ -1327,6 +1333,11 @@ function sendEffects(msg) {
   const str = JSON.stringify(msg);
   for (const client of wss.clients) if (client.wantsEffects && client.readyState === 1) client.send(str);
 }
+// 🎁 Giveaway draws go to the giveaway overlays (overlay/giveaway.html)
+function sendGiveaway(msg) {
+  const str = JSON.stringify(msg);
+  for (const client of wss.clients) if (client.wantsGiveaway && client.readyState === 1) client.send(str);
+}
 const countEffectOverlays = () => rewardEffects.setOverlays([...wss.clients].filter(c => c.wantsEffects && c.readyState === 1).length);
 
 function sendAlerts(msg) {
@@ -1347,6 +1358,7 @@ wss.on('connection', (ws, req) => {
       if (msg.type === 'chat-subscribe') ws.wantsChat = true;
       if (msg.type === 'alerts-subscribe') ws.wantsAlerts = true;
       if (msg.type === 'reward-effects-subscribe') { ws.wantsEffects = true; countEffectOverlays(); }
+      if (msg.type === 'giveaway-subscribe') { ws.wantsGiveaway = true; ws.send(JSON.stringify({ type: 'giveaway-stage', stage: giveaway.stageView() })); }
       if (msg.type === 'reward-effect-ended') rewardEffects.ended(String(msg.id || ''));
     } catch {}
   });

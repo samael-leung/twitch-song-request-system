@@ -13,6 +13,10 @@
 // presses Redraw. Tickets wait on Twitch (unfulfilled) until the giveaway is finished (all done) or
 // canceled (all refunded), so Twitch keeps a copy of every ticket too.
 //
+// On stream (overlay/giveaway.html): a giveaway's panel while it's open (how to enter, the running total), each
+// draw as its prize's game (overlay/giveaway-games/), then the 🎉 / 🍀 card until the streamer presses Next,
+// and the winners. The game only acts out the winner picked here. The winner's chat line waits until it's shown.
+//
 // Ticket rewards are made by the app (so it can refund and complete them), buyable only while live:
 // paused when the stream ends or the giveaway closes. Several giveaways can be open at once.
 // Kept in giveaways.json (written through a temp file); the dashboard gets every change.
@@ -29,6 +33,10 @@ const GROUPS = ['follower', 't1', 't2', 't3', 'vip'];
 const METHODS = ['keyword', 'tickets'];
 const GAMES = ['reel', 'wheel'];
 const LENGTHS = ['short', 'normal', 'long'];
+const LENGTH_MS = { short: 4000, normal: 7000, long: 12000 };   // how long a game takes, by its prize's length
+const SOUNDS = ['tick', 'win', 'lucky'];
+const BUILT_IN = '@built-in';
+const WHEEL_AVATARS = 20;       // pictures on the wheel's slices up to this many people
 const NAME_MAX = 45;            // a ticket's name is its reward's title: Twitch's limit
 const TEXT_MAX = 200;
 const LIMIT_MAX = 1000;
@@ -51,6 +59,9 @@ let deps = {
   language: () => 'en',                       // chat lines: the overlay language (what viewers see)
   broadcasterId: () => process.env.TWITCH_BROADCASTER_ID || '',
   toDashboards: () => {},
+  toOverlays: () => {},                       // (msg) → the giveaway overlays
+  avatars: async () => ({}),                  // (userIds) → { id: profile picture URL }
+  soundFiles: () => [],                       // the sounds in alert-media, for the overlay's sounds
 };
 let closeTimer = null;
 const queues = new Map();       // giveaway id → promise chain (entries handled one at a time: limits hold)
@@ -58,7 +69,10 @@ const confirmations = new Map(); // giveaway id → { names: [], timer }
 const askedMine = new Map();    // viewer id → when they last asked for their tickets
 
 function blank() {
-  return { nextId: 1, giveaways: [], settings: { myTickets: { on: true, name: '!我的抽獎券' } } };
+  return {
+    nextId: 1, giveaways: [],
+    settings: { myTickets: { on: true, name: '!我的抽獎券' }, overlay: { volume: 80, sounds: { tick: BUILT_IN, win: BUILT_IN, lucky: BUILT_IN } } },
+  };
 }
 
 function load() {
@@ -67,6 +81,8 @@ function load() {
     const out = { ...blank(), ...saved };
     out.settings = { ...blank().settings, ...(saved.settings || {}) };
     out.settings.myTickets = { ...blank().settings.myTickets, ...(out.settings.myTickets || {}) };
+    const ov = out.settings.overlay || {};
+    out.settings.overlay = { ...blank().settings.overlay, ...ov, sounds: { ...blank().settings.overlay.sounds, ...(ov.sounds || {}) } };
     return out;
   } catch { return blank(); }
 }
@@ -83,6 +99,7 @@ function save() {
 function changed() {
   save();
   deps.toDashboards({ type: 'giveaways', status: status() });
+  if (stage.show === 'panel') panelLater();
 }
 
 function init(d) {
@@ -294,6 +311,7 @@ async function open(id) {
   changed();
   if (g.method === 'tickets') await syncRewards(g);
   console.log(`[giveaway] Opened "${g.name}" (${g.method})`);
+  if (stage.show === 'none') setStage(g.id, 'panel');
   return view(g);
 }
 
@@ -335,6 +353,7 @@ async function finish(id) {
   if (!['closed', 'drawing'].includes(g.state)) throw bad('Close the giveaway and draw first.', {}, 'giveawayNotClosed');
   g.state = 'done';
   g.endedAt = Date.now();
+  if (stage.id === g.id && stage.show === 'panel') stage = { show: 'none', id: null, round: null }, sendStage();
   changed();
   await settleAll(g, 'done');
   console.log(`[giveaway] Finished "${g.name}": ${winnersOf(g).length} winners`);
@@ -347,6 +366,7 @@ async function cancel(id) {
   if (['done', 'canceled'].includes(g.state)) throw bad('This giveaway is over.', {}, 'giveawayOver');
   g.state = 'canceled';
   g.endedAt = Date.now();
+  if (stage.id === g.id) stage = { show: 'none', id: null, round: null }, sendStage();
   changed();
   if (g.method === 'tickets') await syncRewards(g);
   await settleAll(g, 'refund');
@@ -584,6 +604,17 @@ function reserved() {
 }
 
 function updateSettings(patch = {}) {
+  const ov = data.settings.overlay;
+  if (patch.overlay) {
+    if (patch.overlay.volume !== undefined) ov.volume = int(patch.overlay.volume, 0, 100, 'volume');
+    for (const k of SOUNDS) {
+      const v = patch.overlay.sounds?.[k];
+      if (v === undefined) continue;
+      if (v !== BUILT_IN && v !== '' && !deps.soundFiles().includes(v)) throw bad(`${v} is not a sound in the alert-media folder`);
+      ov.sounds[k] = v;
+    }
+    sendStage();
+  }
   const m = data.settings.myTickets;
   if (patch.myTickets) {
     if (patch.myTickets.on !== undefined) m.on = !!patch.myTickets.on;
@@ -642,14 +673,30 @@ async function draw(id, prizeId, rand) {
   g.rounds.push(round);
   g.state = 'drawing';
   changed();
+  const had = round.lucky ? g.prizes.find(x => x.id === before.prize) : null;
+  // pictures: the winner's, and the wheel's slices when they fit
+  const ids = prize.game === 'wheel' && pool.length <= WHEEL_AVATARS ? pool.map(x => x.userId) : [p.userId];
+  const pics = await avatarsOf(ids);
+  round.avatar = pics[p.userId] || '';
+  const show = {
+    id: round.id, giveaway: g.name, prize: prize.name, game: prize.game, ms: LENGTH_MS[prize.length],
+    entries: pool.map(x => ({ id: x.userId, name: x.name, tickets: x.tickets, avatar: pics[x.userId] || '' })),
+    winner: p.userId, name: p.name, avatar: round.avatar, lucky: round.lucky, had: had ? had.name : '',
+    seed: crypto.randomInt(2 ** 31), startedAt: Date.now(),
+  };
+  stage = { show: 'round', id: g.id, round: show };
+  sendStage();
+  save();
   if (round.lucky) {
-    const had = g.prizes.find(x => x.id === before.prize);
     console.log(`[giveaway] 🍀 ${p.name} drawn again for "${prize.name}" (already won "${had ? had.name : '?'}")`);
   } else {
     console.log(`[giveaway] ${p.name} wins "${prize.name}" (${p.tickets} of ${round.of} tickets)`);
-    post(g.texts.winner
+    // posted once the overlay shows who it is, so chat doesn't give it away
+    const line = g.texts.winner
       ? g.texts.winner.replace(/\{name\}/g, '@' + p.name).replace(/\{prize\}/g, prize.name)
-      : say('winner', { name: p.name, prize: prize.name }));
+      : say('winner', { name: p.name, prize: prize.name });
+    const t = setTimeout(() => post(line), deps.revealDelay ? deps.revealDelay(show.ms) : show.ms + 800);
+    t.unref?.();
   }
   return { round, giveaway: view(g) };
 }
@@ -698,9 +745,89 @@ function view(g) {
 function status() {
   return {
     groups: GROUPS, games: GAMES, lengths: LENGTHS, live: deps.live(),
-    settings: data.settings,
+    settings: data.settings, soundFiles: deps.soundFiles(),
+    stage: { show: stage.show, id: stage.id },
     giveaways: data.giveaways.map(view),
   };
+}
+
+// ── On stream ──
+let stage = { show: 'none', id: null, round: null };   // show: none | panel | round | summary
+let panelTimer = null;
+
+async function avatarsOf(ids) {
+  try {
+    return await Promise.race([deps.avatars(ids), new Promise(r => setTimeout(() => r({}), 3000))]) || {};
+  } catch { return {}; }
+}
+
+function panelOf(g) {
+  return {
+    name: g.name, method: g.method, state: g.state, keyword: g.keyword ? g.keyword.text : '',
+    tickets: g.tickets.map(t => ({ name: t.name, cost: t.cost })),
+    prizes: g.prizes.map(p => ({ name: p.name, winners: p.winners })),
+    entries: g.entries.length, people: countPeople(g), closeAt: g.closeAt,
+  };
+}
+
+function summaryOf(g) {
+  const lucky = new Map();
+  for (const r of g.rounds) if (r.lucky) lucky.set(r.userId, { name: r.name, n: (lucky.get(r.userId)?.n || 0) + 1 });
+  return {
+    name: g.name,
+    prizes: g.prizes.map(p => ({ name: p.name, winners: winnersOf(g, p.id).map(r => ({ name: r.name, avatar: r.avatar || '' })) })),
+    lucky: [...lucky.values()],
+  };
+}
+
+// What the overlay shows now (also for an overlay opened mid-draw)
+function stageView() {
+  const base = { show: stage.show, settings: data.settings.overlay };
+  if (stage.show === 'round' && stage.round) return { ...base, round: stage.round };
+  const g = data.giveaways.find(x => x.id === stage.id);
+  if (stage.show === 'panel' && g) return { ...base, panel: panelOf(g) };
+  if (stage.show === 'summary' && g) return { ...base, summary: summaryOf(g) };
+  return { show: 'none', settings: data.settings.overlay };
+}
+
+const sendStage = () => deps.toOverlays({ type: 'giveaway-stage', stage: stageView() });
+
+// The running total on the panel: at most twice a second
+function panelLater() {
+  if (panelTimer) return;
+  panelTimer = setTimeout(() => { panelTimer = null; if (stage.show === 'panel') sendStage(); }, 500);
+  panelTimer.unref?.();
+}
+
+// The dashboard: a giveaway's panel or winners on stream, or nothing (Next after a card, Hide)
+function setStage(id, show) {
+  if (!['none', 'panel', 'summary'].includes(show)) throw bad('show must be none, panel or summary');
+  if (show !== 'none') find(id);
+  stage = { show, id: show === 'none' ? null : id, round: null };
+  sendStage();
+  deps.toDashboards({ type: 'giveaways', status: status() });
+  return status();
+}
+
+// ▶ Test: a made-up draw on stream only — nothing saved, nothing posted
+function test({ game = 'reel', length = 'normal', lucky = false } = {}) {
+  if (!GAMES.includes(game)) throw bad(`game must be one of ${GAMES.join(', ')}`);
+  if (!LENGTHS.includes(length)) throw bad(`length must be one of ${LENGTHS.join(', ')}`);
+  const entries = Array.from({ length: game === 'wheel' ? 12 : 30 }, (_, i) => ({
+    id: 'test' + i, name: say('testName', { n: String(i + 1).padStart(2, '0') }), tickets: 1 + crypto.randomInt(5), avatar: '',
+  }));
+  const w = pick(entries.map(e => ({ ...e, userId: e.id })));
+  stage = {
+    show: 'round', id: null,
+    round: {
+      id: 'test' + Date.now(), test: true, giveaway: say('testGiveaway'), prize: say('testPrize'), game, ms: LENGTH_MS[length], entries,
+      winner: w.id, name: w.name, avatar: '', lucky: !!lucky, had: lucky ? say('testPrize') : '',
+      seed: crypto.randomInt(2 ** 31), startedAt: Date.now(),
+    },
+  };
+  sendStage();
+  deps.toDashboards({ type: 'giveaways', status: status() });
+  return { ok: true };
 }
 
 function _reset() {
@@ -709,11 +836,12 @@ function _reset() {
   for (const c of confirmations.values()) clearTimeout(c.timer);
   confirmations.clear();
   askedMine.clear();
+  stage = { show: 'none', id: null, round: null };
 }
 
 module.exports = {
   init, status, create, update, remove, addTicket, updateTicket, removeTicket, addPrize, updatePrize, removePrize,
   open, close, finish, cancel, deleteRewards, setLive, autoClose, catchUp,
   onRedemption, onRedemptionUpdate, onChat, noteReply, removeEntry, isTicketReward, ticketRewardIds, reserved, updateSettings,
-  draw, forfeit, poolOf, pick, GROUPS, _reset, _idle: (id) => queues.get(id) || Promise.resolve(),
+  draw, forfeit, poolOf, pick, GROUPS, setStage, stageView, test, LENGTH_MS, _reset, _idle: (id) => queues.get(id) || Promise.resolve(),
 };
