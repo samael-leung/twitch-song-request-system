@@ -978,6 +978,24 @@
   .bot-item .bot-text { width: 100%; resize: vertical; min-height: 2.4em; line-height: 1.4; }
   .bot-meta { font-size: calc(12px * var(--ts)); color: var(--text-dim); }
   .bot-meta.right { margin-left: auto; }
+  /* 🎁 Giveaway tab */
+  .gv-item .al-row { flex-wrap: wrap; }
+  .gv-item h4 { margin: 4px 0 0; font-size: calc(13px * var(--ts)); color: var(--text-dim); }
+  .gv-item .gv-name { flex: 1; min-width: 10em; max-width: none; font-weight: 700; }
+  .gv-sub { border: 1px dashed var(--border); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+  .gv-sub .modes-input.gv-wide { flex: 1; min-width: 8em; max-width: none; }
+  .gv-groups label { margin-right: 8px; white-space: nowrap; }
+  .gv-state { font-weight: 700; }
+  .gv-state.open { color: var(--good); }
+  .gv-round { font-size: calc(13px * var(--ts)); padding: 2px 0; }
+  .gv-round.lucky { color: var(--warn); font-weight: 700; }
+  .gv-round.forfeit { opacity: 0.6; text-decoration: line-through; }
+  .gv-entries { max-height: 16em; overflow: auto; font-size: calc(12px * var(--ts)); }
+  .gv-entries div { display: flex; gap: 8px; align-items: center; }
+  .gv-entries .chat-act { margin-left: auto; }
+  #gv-history-box[hidden] { display: none; }
+  .gv-item .gv-line { flex: 1; display: flex; gap: 6px; align-items: center; }
+
   .bot-preview { font-size: calc(13px * var(--ts)); color: var(--text); overflow-wrap: anywhere; }
   .bot-preview:empty { display: none; }
   .bot-warn { color: var(--warn); font-size: calc(13px * var(--ts)); }
@@ -1146,6 +1164,7 @@
   <button class="tab" role="tab" id="tabbtn-outfits" data-tab="outfits" aria-controls="tab-outfits" onclick="showTab('outfits')"><span data-i18n="dash.tab.outfits">👕 Outfits</span><span class="tab-count" id="outfit-count" hidden></span></button>
   <button class="tab" role="tab" id="tabbtn-alerts" data-tab="alerts" aria-controls="tab-alerts" onclick="showTab('alerts')" data-i18n="dash.tab.alerts">🔔 Alerts</button>
   <button class="tab" role="tab" id="tabbtn-rewards" data-tab="rewards" aria-controls="tab-rewards" onclick="showTab('rewards')" data-i18n="dash.tab.rewards">🎟️ Rewards</button>
+  <button class="tab" role="tab" id="tabbtn-giveaway" data-tab="giveaway" aria-controls="tab-giveaway" onclick="showTab('giveaway')" data-i18n="dash.tab.giveaway">🎁 Giveaway</button>
   <button class="tab" role="tab" id="tabbtn-bot" data-tab="bot" aria-controls="tab-bot" onclick="showTab('bot')" data-i18n="dash.tab.bot">🤖 Bot</button>
   <!-- The chat beside the other tabs: open / close (placeChat) -->
   <button class="tab dock-btn" id="dock-btn" type="button" onclick="toggleChatDock()" aria-pressed="false">💬<span class="tab-count" id="dock-unread" hidden></span> <span id="dock-arrow">◂</span></button>
@@ -1465,6 +1484,25 @@
   </div>
 </div>
 
+<!-- 🎁 Giveaways: keyword or ticket giveaways, prizes with pools, the draw (server/giveaway.js) -->
+<div class="tab-page" id="tab-giveaway" role="tabpanel" aria-labelledby="tabbtn-giveaway" hidden>
+  <div class="modes-page">
+    <section class="modes-box">
+      <div class="bot-head">
+        <h3 data-i18n="dash.gv.title">🎁 Giveaways</h3>
+        <button class="btn add" type="button" data-gv="new" data-method="keyword" data-i18n="dash.gv.newKeyword">＋ 💬 Keyword giveaway</button>
+        <button class="btn add" type="button" data-gv="new" data-method="tickets" data-i18n="dash.gv.newTickets">＋ 🎟️ Ticket giveaway</button>
+      </div>
+      <p class="setting-hint" data-i18n="dash.gv.intro"></p>
+      <div class="al-row" id="gv-settings"></div>
+    </section>
+    <section class="modes-box"><div class="bot-list" id="gv-list"></div></section>
+    <section class="modes-box" id="gv-history-box" hidden>
+      <details id="gv-history-details"><summary id="gv-history-title"></summary><div class="bot-list" id="gv-history"></div></details>
+    </section>
+  </div>
+</div>
+
 <!-- 🤖 Chat bot: commands and timers, instead of Nightbot (server/bot.js) -->
 <div class="tab-page" id="tab-bot" role="tabpanel" aria-labelledby="tabbtn-bot" hidden>
   <div class="modes-page">
@@ -1653,6 +1691,7 @@ function connect() {
       else if (m.type === 'outfits') { outfits.status = m; paintOutfits(); }
       else if (m.type === 'alert') onAlertMessage(m.alert);
       else if (m.type === 'reward-effects') onEffectsMessage(m.status);
+      else if (m.type === 'giveaways') onGiveaways(m.status);
       else if (m.type === 'rewards-changed') onRewardsChanged();
       else if (m.type === 'ending-raid') onEndingRaid(m);
       else if (m.type === 'settings') applyLook(m);
@@ -2670,7 +2709,7 @@ async function pollLeihu() {
 
 // ── Tabs ── Each tab is a button in .tabs and a .tab-page; #leihu in the address keeps the tab
 // on reload. Planned: OBS / Streamlabs control — add them here and in the markup.
-const TABS = ['queue', 'leihu', 'chat', 'modes', 'outfits', 'alerts', 'rewards', 'bot'];
+const TABS = ['queue', 'leihu', 'chat', 'modes', 'outfits', 'alerts', 'rewards', 'giveaway', 'bot'];
 let currentTab = 'queue';
 
 function showTab(name) {
@@ -2693,6 +2732,7 @@ function showTab(name) {
   if (name === 'alerts') loadAlerts();
   if (name === 'rewards') { loadRewards(); loadMood(); }
   if (name === 'bot') loadBot();
+  if (name === 'giveaway') loadGiveaways();
   paintOutfitPick();
 }
 
@@ -2973,6 +3013,7 @@ const chat = {
   hideBots: true, unread: 0, newCount: 0, atBottom: true,
   manageable: new Set(),   // rewards whose redemptions ✓ / ↩ can change (the app made them)
   songRewards: new Set(),  // song request / random song rewards: not something to announce
+  ticketRewards: new Set(),  // 🎁 giveaway tickets: not to announce, settled by their giveaway
   session: { since: null, records: [], seen: new Set() },   // this stream session, for "to announce"
   canSend: false, sendMax: 500, replyTo: null,   // the message box (needs user:write:chat); the message it answers
   mod: { can: {}, pinned: null, raid: null },   // moderation buttons allowed, the pinned message, a raid on its way
@@ -2996,6 +3037,7 @@ async function loadManageable() {
     const m = await (await fetch('/api/redemptions/manageable')).json();
     chat.manageable = new Set(m.ids || []);
     chat.songRewards = new Set(m.songRewards || []);
+    chat.ticketRewards = new Set(m.ticketRewards || []);
     chat.channel = chat.channel || m.channel || null;
   } catch(_) {}
 }
@@ -3140,7 +3182,7 @@ function chatMatches(rec) {
     case 'first': return isFirstChat(rec);
     case 'highlight': return rec.type === 'channel_points_highlighted' || !!rec.bits;
     case 'redeems': return rec.kind === 'redeem';
-    case 'waiting': return rec.kind === 'redeem' && rec.status === 'unfulfilled';
+    case 'waiting': return rec.kind === 'redeem' && rec.status === 'unfulfilled' && !chat.ticketRewards.has(rec.rewardId);
     case 'events': return rec.kind === 'notice' || rec.kind === 'follow';
     default: return true;
   }
@@ -3214,6 +3256,7 @@ function redeemActions(rec) {
   if (rec.status === 'fulfilled') return `<span class="chat-tag">${esc(t('dash.chat.redeemDone'))}</span>`;
   if (rec.status === 'canceled') return `<span class="chat-tag">${esc(t('dash.chat.redeemRefunded'))}</span>`;
   if (rec.status !== 'unfulfilled') return '';
+  if (chat.ticketRewards.has(rec.rewardId)) return `<span class="chat-tag">${esc(t('dash.gv.ticket'))}</span>`;
   if (chat.manageable.has(rec.rewardId)) {
     return `<button class="chat-act done" data-redeem="done" data-id="${esc(rec.id)}">${esc(t('dash.chat.redeemMarkDone'))}</button>`
       + `<button class="chat-act" data-redeem="refund" data-id="${esc(rec.id)}">${esc(t('dash.chat.redeemRefund'))}</button>`;
@@ -3496,8 +3539,10 @@ function paintRewards() {
     const cells = `<span class="reward-cell"><span class="reward-name">${esc(r.title)}</span>`
         + (r.enabled ? '' : `<span class="chat-tag">${esc(t('dash.chat.rewardOff'))}</span>`) + '</span>'
       + `<span class="reward-cost">${r.cost}</span>`
-      + `<span class="reward-cell one-line"><select class="modes-input" data-rw-use aria-label="${esc(t('dash.rewards.col.use'))}"${song ? ` disabled title="${esc(t('dash.rewards.songFixed'))}"` : ''}>${uses}</select>`
-        + (r.role === 'outfit' ? go('outfits', 'dash.rewards.goOutfits') : '') + '</span>'
+      + (r.role === 'giveaway'
+        ? `<span class="reward-cell one-line"><span>${esc(t('dash.rewards.use.giveaway'))}</span>${go('giveaway', 'dash.rewards.goGiveaway')}</span>`
+        : `<span class="reward-cell one-line"><select class="modes-input" data-rw-use aria-label="${esc(t('dash.rewards.col.use'))}"${song ? ` disabled title="${esc(t('dash.rewards.songFixed'))}"` : ''}>${uses}</select>`
+          + (r.role === 'outfit' ? go('outfits', 'dash.rewards.goOutfits') : '') + '</span>')
       + `<span class="reward-cell one-line"><label class="reward-fx"><input type="checkbox" data-rw-fx${r.effect ? ' checked' : ''}> ${esc(t('dash.rewards.effect'))}</label>`
         + (r.effect ? go('alerts', 'dash.rewards.goEffect') : '') + '</span>';
     const under = (r.role === 'random' || song ? `<div class="reward-more">${esc(t(song ? 'dash.rewards.songTabs' : 'dash.rewards.tabs'))} ${offeredTabs().map(n =>
@@ -4055,7 +4100,7 @@ const ANNOUNCE_NOTICES = ['sub', 'resub', 'sub_gift', 'community_sub_gift', 'gif
 
 function isAnnounce(rec) {
   if (rec.kind === 'follow') return true;
-  if (rec.kind === 'redeem') return !chat.songRewards.has(rec.rewardId);   // song requests go to the queue, not to thank
+  if (rec.kind === 'redeem') return !chat.songRewards.has(rec.rewardId) && !chat.ticketRewards.has(rec.rewardId);   // song requests go to the queue, tickets to their giveaway
   // A gift of several subs: the one community_sub_gift line, not each viewer's
   if (rec.kind === 'notice') return ANNOUNCE_NOTICES.includes(rec.notice) && !(rec.notice === 'sub_gift' && rec.communityGift);
   if (rec.kind !== 'chat' || rec.deleted) return false;
@@ -4752,6 +4797,225 @@ function onEffectsMessage(status) {
   if (currentTab === 'alerts') paintEffectStatus();
 }
 
+// ── 🎁 Giveaway tab (server/giveaway.js) ── Each change saves at once (on leaving a field). While a field
+// has focus, updates from the server (a new entry…) wait, so typing isn't lost. Removing, canceling and
+// refunding ask once more in the button itself.
+const gvView = { status: null, later: false, open: new Set() };   // open: ids of giveaways with their entry list shown
+
+async function loadGiveaways() {
+  const st = await botRequest('GET', '/api/giveaways');
+  if (st) { gvView.status = st; paintGiveaways(); }
+}
+
+function onGiveaways(st) {
+  gvView.status = st;
+  if (currentTab === 'giveaway') paintGiveaways();
+}
+
+const gvTab = () => document.getElementById('tab-giveaway');
+const gvBusy = () => gvTab().contains(document.activeElement) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+gvTab().addEventListener('focusout', () => setTimeout(() => { if (gvView.later && !gvBusy()) paintGiveaways(); }, 0));
+
+// datetime-local ⇄ ms, in this PC's time
+const gvLocal = (ms) => ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+
+function gvChecks(field, all, chosen, label, disabled) {
+  return `<span class="gv-groups" data-f="${field}">` + all.map(x =>
+    `<label><input type="checkbox" value="${esc(x)}"${chosen.includes(x) ? ' checked' : ''}${disabled ? ' disabled' : ''}> ${esc(label(x))}</label>`).join('') + '</span>';
+}
+
+function gvTicket(g, tk) {
+  const draft = g.state === 'draft';
+  return `<div class="gv-sub" data-ticket="${esc(tk.id)}">`
+    + `<div class="al-row"><input class="modes-input gv-wide" data-f="name" maxlength="45" value="${esc(tk.name)}" placeholder="${esc(t('dash.gv.ticketName'))}" aria-label="${esc(t('dash.gv.ticketName'))}"${draft ? '' : ' disabled'}>`
+    + `<label>${esc(t('dash.gv.cost'))} <input type="number" class="cooldown-input" data-f="cost" min="1" value="${tk.cost}"${draft ? '' : ' disabled'}></label>`
+    + `<label>${esc(t('dash.gv.limit'))} <input type="number" class="cooldown-input" data-f="limit" min="1" max="1000" value="${tk.limit}"${['draft', 'open'].includes(g.state) ? '' : ' disabled'}></label>`
+    + (g.state === 'draft' ? '' : `<span class="bot-meta">${esc(t('dash.gv.ticketCount', { entries: tk.entries, people: tk.people }))}</span>`)
+    + (draft ? `<button class="btn danger" type="button" data-gv="remove-ticket" title="${esc(t('dash.gv.remove'))}">✕</button>` : '') + '</div>'
+    + gvChecks('groups', gvView.status.groups, tk.groups, x => t('dash.gv.group.' + x), !draft) + '</div>';
+}
+
+function gvPrize(g, p) {
+  const draft = g.state === 'draft';
+  const drawable = ['closed', 'drawing'].includes(g.state) && p.won < p.winners;
+  const last = [...g.rounds].reverse().find(r => r.prize === p.id);
+  const pool = g.method === 'tickets'
+    ? gvChecks('pool', g.tickets.map(x => x.id), p.pool, id => (g.tickets.find(x => x.id === id) || {}).name || id, !draft)
+    : gvChecks('pool', gvView.status.groups, p.pool, x => t('dash.gv.group.' + x), !draft);
+  return `<div class="gv-sub" data-prize="${esc(p.id)}">`
+    + `<div class="al-row"><input class="modes-input gv-wide" data-f="name" maxlength="60" value="${esc(p.name)}" aria-label="${esc(t('dash.gv.prizeName'))}">`
+    + `<label>${esc(t('dash.gv.winners'))} <input type="number" class="cooldown-input" data-f="winners" min="1" max="100" value="${p.winners}"></label>`
+    + `<select class="modes-input" data-f="game">${gvView.status.games.map(x => `<option value="${x}"${x === p.game ? ' selected' : ''}>${esc(t('dash.gv.game.' + x))}</option>`).join('')}</select>`
+    + `<select class="modes-input" data-f="length">${gvView.status.lengths.map(x => `<option value="${x}"${x === p.length ? ' selected' : ''}>${esc(t('dash.gv.length.' + x))}</option>`).join('')}</select>`
+    + (g.state === 'draft' ? '' : `<span class="bot-meta">${esc(t('dash.gv.poolInfo', { people: p.poolPeople, tickets: p.poolTickets }))} · ${esc(t('dash.gv.won', { won: p.won, winners: p.winners }))}</span>`)
+    + (drawable ? `<button class="btn add" type="button" data-gv="draw">${esc(t(last && last.lucky ? 'dash.gv.redraw' : 'dash.gv.draw'))}</button>` : '')
+    + (draft ? `<button class="btn danger" type="button" data-gv="remove-prize" title="${esc(t('dash.gv.remove'))}">✕</button>` : '') + '</div>'
+    + `<div class="al-row"><span>${esc(t('dash.gv.pool'))}</span>${pool}</div>`
+    + (p.game === 'wheel' && p.poolPeople > 40 ? `<div class="reward-warn">${esc(t('dash.gv.wheelBig'))}</div>` : '') + '</div>';
+}
+
+function gvRound(g, r) {
+  const prize = (id) => (g.prizes.find(p => p.id === id) || {}).name || '?';
+  if (r.lucky) return `<div class="gv-round lucky">${esc(t('dash.gv.roundLucky', { name: r.name, prize: prize(r.prize), had: prize(r.luckyWith) }))}</div>`;
+  if (r.forfeit) return `<div class="gv-round forfeit">${esc(t('dash.gv.roundForfeit', { name: r.name }))}</div>`;
+  let reply = '';
+  if (g.replySeconds) {
+    reply = r.repliedAt ? t('dash.gv.replied') : Date.now() - r.at < g.replySeconds * 1000 ? t('dash.gv.waitingReply') : t('dash.gv.noReply');
+    reply = ` <span class="chat-tag">${esc(reply)}</span>`;
+  }
+  return `<div class="gv-round" data-round="${esc(r.id)}">${esc(t('dash.gv.roundWin', { name: r.name, prize: prize(r.prize), tickets: r.tickets, of: r.of }))}${reply}`
+    + (g.state === 'drawing' ? ` <button class="btn" type="button" data-gv="forfeit" title="${esc(t('dash.gv.forfeitTip'))}">${esc(t('dash.gv.forfeit'))}</button>` : '') + '</div>';
+}
+
+// Two clicks for what can't be undone: the first turns the button into "Sure?"
+const gvSure = (act, label, sure, tip) => `<button class="btn danger" type="button" data-gv="${act}" data-sure="${esc(t(sure))}" title="${esc(t(tip || label))}">${esc(t(label))}</button>`;
+
+function gvCard(g) {
+  const st = gvView.status;
+  const over = ['done', 'canceled'].includes(g.state);
+  const actions = {
+    draft: `<button class="btn add" type="button" data-gv="open" title="${esc(t('dash.gv.openTip'))}">${esc(t('dash.gv.open'))}</button>` + gvSure('remove', 'dash.gv.remove', 'dash.gv.removeSure'),
+    open: `<button class="btn" type="button" data-gv="close">${esc(t('dash.gv.close'))}</button>` + gvSure('cancel', 'dash.gv.cancel', 'dash.gv.cancelSure', 'dash.gv.cancelTip'),
+    closed: `<button class="btn" type="button" data-gv="finish" title="${esc(t('dash.gv.finishTip'))}">${esc(t('dash.gv.finish'))}</button>` + gvSure('cancel', 'dash.gv.cancel', 'dash.gv.cancelSure', 'dash.gv.cancelTip'),
+    done: '', canceled: '',
+  };
+  actions.drawing = actions.closed;
+  if (over) {
+    actions[g.state] = (g.tickets.some(x => x.rewardId) ? gvSure('delete-rewards', 'dash.gv.deleteRewards', 'dash.gv.removeSure') : '') + gvSure('remove', 'dash.gv.remove', 'dash.gv.removeSure');
+  }
+  const live = g.method === 'tickets' && g.state === 'open' && !st.live ? `<span class="reward-warn">${esc(t('dash.gv.pausedOffline'))}</span>` : '';
+  let body = '';
+  if (g.method === 'keyword') {
+    body += `<div class="gv-sub" data-part="keyword"><div class="al-row"><label>${esc(t('dash.gv.keyword'))} <input class="modes-input" data-f="text" maxlength="25" value="${esc(g.keyword.text)}"${over ? ' disabled' : ''}></label>`
+      + `<label><input type="checkbox" data-f="confirm"${g.keyword.confirm ? ' checked' : ''}${over ? ' disabled' : ''}> ${esc(t('dash.gv.confirm'))}</label></div>`
+      + `<div class="al-row"><span>${esc(t('dash.gv.keywordGroups'))}</span>${gvChecks('groups', st.groups, g.keyword.groups, x => t('dash.gv.group.' + x), g.state !== 'draft')}</div></div>`;
+  } else {
+    body += `<h4>${esc(t('dash.gv.tickets'))}</h4>` + g.tickets.map(tk => gvTicket(g, tk)).join('')
+      + (g.state === 'draft' ? `<div><button class="btn add" type="button" data-gv="add-ticket">${esc(t('dash.gv.addTicket'))}</button></div>` : '');
+  }
+  body += `<h4>${esc(t('dash.gv.prizes'))}</h4>` + g.prizes.map(p => gvPrize(g, p)).join('')
+    + (g.state === 'draft' ? `<div><button class="btn add" type="button" data-gv="add-prize">${esc(t('dash.gv.addPrize'))}</button></div>` : '');
+  if (!over) {
+    body += `<div class="al-row"><label>${esc(t('dash.gv.replySeconds'))} <input type="number" class="cooldown-input" data-f="replySeconds" min="0" max="600" value="${g.replySeconds}"> ${esc(t('dash.gv.replyHint'))}</label></div>`
+      + `<div class="al-row"><label class="gv-line">${esc(t('dash.gv.winnerText'))} <input class="modes-input gv-wide" data-f="winnerText" maxlength="200" value="${esc(g.texts.winner)}" placeholder="${esc(t('dash.gv.winnerTextHint'))}"></label></div>`;
+  }
+  if (g.rounds.length) body += `<h4>${esc(t('dash.gv.rounds'))}</h4>` + g.rounds.map(r => gvRound(g, r)).join('');
+  if (g.unchecked.length) {
+    body += `<div class="reward-warn">${esc(t('dash.gv.unchecked', { n: g.unchecked.length }))} <button class="btn" type="button" data-gv="catch-up">${esc(t('dash.gv.checkAgain'))}</button></div>`;
+  }
+  if (g.settleFailed) body += `<div class="reward-warn">${esc(t('dash.gv.settleFailed', { n: g.settleFailed }))}</div>`;
+  if (g.state !== 'draft') {
+    const tname = (id) => id === 'keyword' ? g.keyword.text : (g.tickets.find(x => x.id === id) || {}).name || '';
+    const rows = g.entries.slice().reverse().map(e => `<div data-entry="${esc(e.id)}"><span>${esc(e.name)}</span><span class="bot-meta">${esc(tname(e.ticket))} · ${esc(clockTime(e.at))}</span>`
+      + (over ? '' : `<button class="chat-act" type="button" data-gv="refund" data-sure="${esc(t('dash.gv.refundSure'))}" title="${esc(t('dash.gv.refundTip'))}">${esc(t('dash.gv.refund'))}</button>`) + '</div>').join('');
+    const refused = g.refused.slice().reverse().map(r => `<div><span>${esc(r.name)}</span><span class="bot-meta">${esc(tname(r.ticket))} · ${esc(t('dash.gv.refusedWhy.' + r.why))} · ${esc(clockTime(r.at))}</span></div>`).join('');
+    body += `<details data-gv-entries${gvView.open.has(g.id) ? ' open' : ''}><summary>${esc(t('dash.gv.entries', { n: g.entries.length }))}</summary><div class="gv-entries">${rows}</div>`
+      + (g.refusedCount ? `<details><summary>${esc(t('dash.gv.refused', { n: g.refusedCount }))}</summary><div class="gv-entries">${refused}</div></details>` : '') + '</details>';
+  }
+  return `<div class="bot-item gv-item${over ? ' off' : ''}" data-gid="${esc(g.id)}">`
+    + `<div class="al-row"><input class="modes-input gv-name" data-f="name" maxlength="60" value="${esc(g.name)}" aria-label="${esc(t('dash.gv.name'))}"${over ? ' disabled' : ''}>`
+    + `<span class="chat-tag">${esc(t('dash.gv.method.' + g.method))}</span>`
+    + `<span class="gv-state ${esc(g.state)}">${esc(t('dash.gv.state.' + g.state))}</span>`
+    + (g.state === 'draft' ? '' : `<span class="bot-meta">${esc(t('dash.gv.summary', { entries: g.entries.length, people: g.people }))}</span>`)
+    + `<span class="bot-meta right"></span>${actions[g.state] || ''}</div>`
+    + (['draft', 'open'].includes(g.state) ? `<div class="al-row"><label title="${esc(t('dash.gv.closeAtTip'))}">${esc(t('dash.gv.closeAt'))} <input type="datetime-local" class="modes-input" data-f="closeAt" value="${gvLocal(g.closeAt)}"></label>${live}</div>` : live)
+    + body + '</div>';
+}
+
+function paintGiveaways() {
+  const st = gvView.status;
+  if (!st) return;
+  if (gvBusy()) { gvView.later = true; return; }
+  gvView.later = false;
+  const m = st.settings.myTickets;
+  document.getElementById('gv-settings').innerHTML = `<label><input type="checkbox" data-gv-set="on"${m.on ? ' checked' : ''}> ${esc(t('dash.gv.myTicketsOn'))}</label>`
+    + `<input class="modes-input" data-gv-set="name" maxlength="25" value="${esc(m.name)}"> <span class="bot-meta">${esc(t('dash.gv.myTicketsHint'))}</span>`;
+  const on = st.giveaways.filter(g => !['done', 'canceled'].includes(g.state)).reverse();
+  const past = st.giveaways.filter(g => ['done', 'canceled'].includes(g.state)).reverse();
+  document.getElementById('gv-list').innerHTML = on.length ? on.map(gvCard).join('') : `<p class="setting-hint">${esc(t('dash.gv.none'))}</p>`;
+  document.getElementById('gv-history-box').hidden = !past.length;
+  document.getElementById('gv-history-title').textContent = t('dash.gv.history', { n: past.length });
+  document.getElementById('gv-history').innerHTML = past.map(gvCard).join('');
+}
+
+// The reply check: "⏳ waiting" turns into "⌛ no answer yet" by itself
+setInterval(() => {
+  if (currentTab !== 'giveaway' || !gvView.status || document.hidden) return;
+  if (gvView.status.giveaways.some(g => g.state === 'drawing' && g.replySeconds)) paintGiveaways();
+}, 5000);
+
+const gvUrl = (card, rest = '') => '/api/giveaways/' + encodeURIComponent(card.dataset.gid) + rest;
+async function gvDo(method, url, body) {
+  const out = await botRequest(method, url, body);
+  loadGiveaways();   // what's saved now (refused: back to it); the server also sends it to every dashboard
+  return out;
+}
+
+gvTab().addEventListener('toggle', (e) => {
+  if (!e.target.matches('[data-gv-entries]')) return;
+  const id = e.target.closest('[data-gid]').dataset.gid;
+  if (e.target.open) gvView.open.add(id); else gvView.open.delete(id);
+}, true);
+
+gvTab().addEventListener('change', async (e) => {
+  const el = e.target;
+  if (el.dataset.gvSet) {
+    const v = el.type === 'checkbox' ? el.checked : el.value;
+    await gvDo('POST', '/api/giveaways/settings', { myTickets: { [el.dataset.gvSet]: v } });
+    return;
+  }
+  const card = el.closest('[data-gid]');
+  if (!card) return;
+  const holder = el.closest('[data-f]');
+  if (!holder) return;
+  const f = holder.dataset.f;
+  // a list of ticked boxes (groups, a prize's pool)
+  const value = holder.classList.contains('gv-groups')
+    ? [...holder.querySelectorAll('input:checked')].map(x => x.value)
+    : el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
+  const ticket = el.closest('[data-ticket]'), prize = el.closest('[data-prize]'), keyword = el.closest('[data-part="keyword"]');
+  if (ticket) await gvDo('POST', gvUrl(card, '/tickets/' + encodeURIComponent(ticket.dataset.ticket)), { [f]: value });
+  else if (prize) await gvDo('POST', gvUrl(card, '/prizes/' + encodeURIComponent(prize.dataset.prize)), { [f]: value });
+  else if (keyword) await gvDo('POST', gvUrl(card), { keyword: { [f]: value } });
+  else if (f === 'closeAt') await gvDo('POST', gvUrl(card), { closeAt: el.value ? Date.parse(el.value) : null });
+  else if (f === 'winnerText') await gvDo('POST', gvUrl(card), { texts: { winner: value } });
+  else await gvDo('POST', gvUrl(card), { [f]: value });
+});
+
+gvTab().addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-gv]');
+  if (!b) return;
+  if (b.dataset.sure && !b.dataset.armed) {   // first click: "Sure?"
+    b.dataset.armed = '1';
+    b.dataset.was = b.textContent;
+    b.textContent = b.dataset.sure;
+    setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = b.dataset.was; } }, 4000);
+    return;
+  }
+  const act = b.dataset.gv;
+  if (act === 'new') {
+    const out = await gvDo('POST', '/api/giveaways', { method: b.dataset.method, name: t('dash.gv.newName') + ' ' + (gvView.status.giveaways.length + 1) });
+    if (out) setTimeout(() => document.querySelector(`[data-gid="${CSS.escape(out.id)}"] .gv-name`)?.select(), 50);
+    return;
+  }
+  const card = b.closest('[data-gid]');
+  if (!card) return;
+  b.disabled = true;
+  try {
+    if (act === 'add-ticket') await gvDo('POST', gvUrl(card, '/tickets'), {});
+    else if (act === 'add-prize') await gvDo('POST', gvUrl(card, '/prizes'), {});
+    else if (act === 'remove-ticket') await gvDo('DELETE', gvUrl(card, '/tickets/' + encodeURIComponent(b.closest('[data-ticket]').dataset.ticket)));
+    else if (act === 'remove-prize') await gvDo('DELETE', gvUrl(card, '/prizes/' + encodeURIComponent(b.closest('[data-prize]').dataset.prize)));
+    else if (act === 'remove') await gvDo('DELETE', gvUrl(card));
+    else if (['open', 'close', 'finish', 'cancel', 'delete-rewards', 'catch-up'].includes(act)) await gvDo('POST', gvUrl(card, '/' + act));
+    else if (act === 'draw') {
+      const out = await gvDo('POST', gvUrl(card, '/prizes/' + encodeURIComponent(b.closest('[data-prize]').dataset.prize) + '/draw'));
+      if (out && !out.round.lucky) showToast(t('dash.gv.drawn', { name: out.round.name }));
+    } else if (act === 'forfeit') await gvDo('POST', gvUrl(card, '/rounds/' + encodeURIComponent(b.closest('[data-round]').dataset.round) + '/forfeit'));
+    else if (act === 'refund') await gvDo('DELETE', gvUrl(card, '/entries/' + encodeURIComponent(b.closest('[data-entry]').dataset.entry)));
+  } finally { if (b.isConnected) b.disabled = false; }
+});
+
 // ── 👕 Outfits (server/outfits.js, veadotube.js) ───────────────────────────────
 // veadotube's windows and their avatar states as pictures: a click wears one, ☆ makes it the default
 // (the outfit the time limit goes back to; its window is the outfit window). A redemption of an
@@ -4931,6 +5195,7 @@ const PERM_FEATURES = {
   'user:write:chat': 'chat', 'moderator:read:followers': 'followers', 'bits:read': 'bits',
   'moderator:manage:banned_users': 'mod', 'moderator:manage:shoutouts': 'mod', 'channel:manage:raids': 'mod', 'moderator:manage:chat_messages': 'mod',
   'channel:read:redemptions': 'rewards', 'channel:manage:redemptions': 'rewards', 'user:read:chat': 'chatRead',
+  'channel:read:subscriptions': 'giveaway', 'channel:read:vips': 'giveaway',
 };
 const permWarn = { missing: [], hidden: false };
 async function loadPermissions() {

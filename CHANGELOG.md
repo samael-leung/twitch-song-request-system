@@ -9,6 +9,54 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 ---
 
+## 2026.12-1 — unreleased
+
+### 繁體中文
+
+#### ⚠ 需要動手
+
+- **重新啟動**程式，並重新整理控制台。
+- 想讓抽獎券只給訂閱者或 VIP：控制台上方會出現權限提示，按「**重新授權 →**」，讓 Twitch 多給兩項權限（讀取訂閱者和 VIP）。
+  只用追隨者或關鍵字抽獎的話不需要。
+
+#### 新功能
+
+- **🎁 抽獎**：新的「**🎁 抽獎**」分頁，可以同時開好幾個抽獎。
+  - **💬 關鍵字抽獎**：在一場直播內，觀眾在聊天室打關鍵字（例如 `!抽獎`）就參加，每人一次；可以選誰能參加
+    （追隨者、T1／T2／T3 訂閱、VIP 任意組合）。
+  - **🎟️ 抽獎券抽獎**：可以跨好幾場直播（例如兩週）。每種抽獎券是一個兌換項目（開始抽獎時由程式建立），各自設定點數、
+    哪些群組可以買、每人最多幾張；**只有直播中才能買**。買的人不符合、超過上限或抽獎已截止，會自動退還點數並在聊天室說明。
+    抽獎券會留在 Twitch 等待，抽完標成完成、取消就全部退還。
+  - **獎品和抽獎池**：每個獎品設定從哪些抽獎券（或群組）抽、抽幾位。機率依張數。
+  - **🍀 LUCKY**：已經中過的人還是可能被抽到 —— 不會拿到這個獎，準備好再按「🔁 重抽」。
+  - 可以設定自動截止的時間、得獎人要在聊天室回應的秒數、得獎時發到聊天室的話。觀眾可以用 `!我的抽獎券` 查自己有幾張。
+  - 抽獎券不會出現在聊天室的「要宣讀」和「待處理兌換」；片尾名單照樣算在兌換。
+
+### English
+
+#### ⚠ Action needed
+
+- **Restart** the app and refresh the dashboard.
+- For giveaway tickets only subs or VIPs can buy: press **Authorize again →** in the permission notice at the top of the
+  dashboard, so Twitch gives two more permissions (reading subscribers and VIPs). Not needed for followers or keyword giveaways.
+
+#### What's new
+
+- **🎁 Giveaways**: a new **🎁 Giveaway** tab; several giveaways can be open at once.
+  - **💬 Keyword giveaway**: within one stream, viewers type the keyword (e.g. `!抽獎`) in chat to enter, once each; you pick
+    who may enter (followers, Tier 1 / 2 / 3 subs, VIPs, any mix).
+  - **🎟️ Ticket giveaway**: can run over several streams (e.g. two weeks). Each ticket type is a reward (made by the app when the
+    giveaway opens) with its own points, the groups that may buy it and a limit per viewer; **buyable only while you're live**.
+    A ticket from someone outside its groups, over the limit, or after the close is refunded, with the reason in chat. Tickets
+    wait on Twitch: done when the giveaway is finished, all refunded if it's canceled.
+  - **Prizes and pools**: each prize draws from the ticket types (or groups) you pick, with how many winners. Odds go by tickets.
+  - **🍀 LUCKY**: someone who already won can be drawn again — they don't get that prize, and you press **🔁 Redraw** when ready.
+  - A closing time, a reply check (the winner answers in chat within N seconds) and the winner's chat line can be set. Viewers can
+    check their tickets with `!我的抽獎券`.
+  - Tickets aren't in the Chat tab's "to announce" and "waiting redemptions"; the ending roll still counts them as redemptions.
+
+---
+
 ## 2026.11-4 — 2026-11-28
 
 ### 繁體中文

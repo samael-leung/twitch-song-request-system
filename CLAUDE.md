@@ -86,6 +86,14 @@ vtuber-song-queue/
 │   ├── redemptions.js     Redemptions done / refunded (Chat tab, queue songs); taking over rewards made on Twitch
 │   ├── first-chat.js      Anonymous read-only IRC: Twitch's first-msg flag → chat-log markFirst
 │   ├── chat-send.js       The Chat tab's message box: Helix POST /chat/messages (replies too)
+│   ├── giveaway.js        🎁 Giveaway tab: keyword (one stream, once each) or ticket giveaways (rewards the
+│                          app makes, buyable only while live, a limit per viewer per ticket type, over one stream or
+│                          weeks); groups follower/t1/t2/t3/vip checked once when entering (literal: T3 isn't t1);
+│                          prizes draw from pools (ticket types or groups), weighted by tickets; an earlier winner
+│                          drawn again is 🍀 LUCKY (shown, not given; the streamer redraws). Tickets stay unfulfilled
+│                          until finish (done) / cancel (refunded); catchUp() on start / reconnect; giveaways.json.
+│                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'
+│   ├── giveaway-check.js  🎁 A viewer's groups from Helix (followers, subscriptions, vips), cached 5 min
 │   ├── mood.js            🎭 情境點歌: Claude (Opus 5.5, @anthropic-ai/sdk, ANTHROPIC_API_KEY) picks a song for a viewer's
 │                          mood (MOOD_REWARDS); waits in Pending Review (entry.mood) until the streamer sends it (queued +
 │                          line posted), 🔁 / ✕; mood tags from Leihu lyrics via a Message Batch, mood-tags.json; logPick → mood-picks.jsonl
@@ -141,7 +149,7 @@ vtuber-song-queue/
 
 **Never commit** (all gitignored): `.env`, `google-credentials.json`, `song-cache.json`,
 `setup-progress.json`, `queue-state.json`, `song-links.json`, `leihu-home.json`, `chat-logs/`, `link-search.json`, `package-lock.json`,
-`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `stream-modes.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`,
+`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `stream-modes.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`, `giveaways.json`,
 `reward-effects.json`, `alert-media/`, `logs/`, `.env` backups.
 `setup-progress.json`, `queue-state.json` and `package-lock.json` contain personal info.
 

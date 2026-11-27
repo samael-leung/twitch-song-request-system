@@ -1,0 +1,222 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'giveaway-'));
+process.env.GIVEAWAYS_FILE = path.join(dir, 'giveaways.json');
+const gv = require('../server/giveaway');
+
+// Twitch and chat, faked: nothing is created, paused, refunded or posted for real
+let fake;
+function setup({ live = true, groups = {} } = {}) {
+  gv._reset();
+  fake = {
+    live, groups, rewards: [], paused: {}, settled: [], said: [], waiting: {}, failCheck: false, nextReward: 1,
+  };
+  gv.init({
+    groupsOf: async (userId, needed) => {
+      if (fake.failCheck) throw Object.assign(new Error('Twitch is down'), { messageCode: 'giveawayCheckFailed' });
+      return new Set((fake.groups[userId] || []).filter(x => needed.has(x)));
+    },
+    settle: async (rewardId, id, action) => { fake.settled.push([id, action]); },
+    createReward: async ({ title, cost, paused }) => { const id = 'rw' + fake.nextReward++; fake.rewards.push({ id, title, cost }); fake.paused[id] = paused; return { id, title }; },
+    setPaused: async (id, paused) => { fake.paused[id] = paused; },
+    deleteReward: async (id) => { fake.rewards = fake.rewards.filter(r => r.id !== id); },
+    unfulfilled: async (id) => fake.waiting[id] || [],
+    say: async (text) => { fake.said.push(text); },
+    live: () => fake.live,
+    language: () => 'zh-TW',
+    broadcasterId: () => 'me',
+    toDashboards: () => {},
+  });
+}
+test.after(() => { gv._reset(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+const redeem = (rewardId, n, user, at = Date.now()) => ({
+  id: 'red' + n, reward: { id: rewardId }, user_id: user, user_login: user, user_name: user.toUpperCase(), redeemed_at: new Date(at).toISOString(),
+});
+const chat = (user, text, badges = []) => ({ chatter_user_id: user, chatter_user_login: user, chatter_user_name: user.toUpperCase(), message: { text }, badges });
+const settle = async (g) => { await gv._idle(g.id); await new Promise(r => setImmediate(r)); };
+const get = (id) => gv.status().giveaways.find(x => x.id === id);
+
+// The example: 「全體」 for everyone, 「T3／VIP」 for Tier 3 subs and VIPs; prize A from both, B from T3／VIP only
+async function ticketGiveaway() {
+  const g = gv.create({ name: '生日活動', method: 'tickets' });
+  const all = gv.addTicket(g.id, { name: '全體', cost: 100, groups: ['follower', 't1', 't2', 't3', 'vip'], limit: 3 });
+  const top = gv.addTicket(g.id, { name: 'T3／VIP', cost: 500, groups: ['t3', 'vip'], limit: 1 });
+  const a = gv.addPrize(g.id, { name: 'A', pool: [all.id, top.id], winners: 2 });
+  const b = gv.addPrize(g.id, { name: 'B', pool: [top.id], winners: 1, game: 'wheel' });
+  await gv.open(g.id);
+  const v = get(g.id);
+  return { g: v, all: v.tickets[0], top: v.tickets[1], a, b };
+}
+
+test('opening makes each ticket a reward, buyable only while live and open', async () => {
+  setup({ live: false });
+  const { g, all, top } = await ticketGiveaway();
+  assert.deepStrictEqual(fake.rewards.map(r => [r.title, r.cost]), [['全體', 100], ['T3／VIP', 500]]);
+  assert.strictEqual(fake.paused[all.rewardId], true, 'offline: paused');
+  fake.live = true;
+  await gv.setLive();
+  assert.deepStrictEqual([fake.paused[all.rewardId], fake.paused[top.rewardId]], [false, false]);
+  await gv.close(g.id);
+  assert.strictEqual(fake.paused[all.rewardId], true, 'closed: paused, even live');
+  assert.ok(gv.isTicketReward(all.rewardId) && !gv.isTicketReward('other'));
+  assert.throws(() => gv.updatePrize(g.id, g.prizes[0].id, { pool: [] }), { messageCode: 'giveawayLocked' });
+});
+
+test('a ticket is checked when it comes in: groups, the limit per viewer, the close', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['t3'], cat: [] } });
+  const { g, all, top } = await ticketGiveaway();
+  for (let i = 1; i <= 4; i++) gv.onRedemption(redeem(all.rewardId, i, 'amy'));   // the 4th is over the limit of 3
+  gv.onRedemption(redeem(top.rewardId, 5, 'amy'));   // a follower, not T3 / VIP
+  gv.onRedemption(redeem(top.rewardId, 6, 'ben'));
+  gv.onRedemption(redeem(all.rewardId, 7, 'cat'));   // in no group
+  gv.onRedemption(redeem(all.rewardId, 8, 'me'));    // the broadcaster
+  await settle(g);
+  const v = get(g.id);
+  assert.deepStrictEqual(v.entries.map(e => [e.name, e.ticket]), [['AMY', all.id], ['AMY', all.id], ['AMY', all.id], ['BEN', top.id]]);
+  assert.deepStrictEqual(fake.settled, [['red4', 'refund'], ['red5', 'refund'], ['red7', 'refund'], ['red8', 'refund']]);
+  assert.match(fake.said[0], /@AMY 「全體」每人最多 3 張/);
+  assert.match(fake.said[1], /「T3／VIP」是給T3 訂閱者／VIP的抽獎券/);
+  assert.strictEqual(gv.onRedemption(redeem('not-a-ticket', 9, 'amy')), false, 'other rewards are left to their own use');
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));   // the same redemption again (replayed after a drop): once
+  await settle(g);
+  assert.strictEqual(get(g.id).entries.length, 4);
+  await gv.close(g.id);
+  gv.onRedemption(redeem(all.rewardId, 10, 'ben', Date.now() + 1000));   // bought after the close
+  await settle(g);
+  assert.deepStrictEqual(fake.settled.at(-1), ['red10', 'refund'], 'after the close');
+});
+
+test('Twitch can\'t check: the ticket waits and is checked on the next catch-up, with ones bought while the app was closed', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['vip'] } });
+  const { g, all, top } = await ticketGiveaway();
+  fake.failCheck = true;
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));
+  await settle(g);
+  assert.deepStrictEqual([get(g.id).entries.length, get(g.id).unchecked.length, fake.settled.length], [0, 1, 0], 'not refunded for that');
+  fake.failCheck = false;
+  fake.waiting[all.rewardId] = [redeem(all.rewardId, 1, 'amy')];
+  fake.waiting[top.rewardId] = [redeem(top.rewardId, 2, 'ben')];   // came in while the app was closed
+  await gv.catchUp();
+  assert.deepStrictEqual(get(g.id).entries.map(e => e.name).sort(), ['AMY', 'BEN']);
+  assert.strictEqual(get(g.id).unchecked.length, 0);
+});
+
+test('a ticket refunded on Twitch by hand leaves the giveaway; the dashboard\'s ✕ refunds one', async () => {
+  setup({ groups: { amy: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));
+  gv.onRedemption(redeem(all.rewardId, 2, 'amy'));
+  await settle(g);
+  gv.onRedemptionUpdate({ id: 'red1', reward: { id: all.rewardId }, status: 'canceled' });
+  assert.deepStrictEqual(get(g.id).entries.map(e => e.redemptionId), ['red2']);
+  await gv.removeEntry(g.id, get(g.id).entries[0].id);
+  assert.deepStrictEqual([get(g.id).entries.length, fake.settled.at(-1)], [0, ['red2', 'refund']]);
+});
+
+test('the draw: weighted by tickets, a winner\'s line in chat, 🍀 LUCKY for someone who already won, full prizes', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['t3'], cat: ['follower'] } });
+  const { g, all, top, a, b } = await ticketGiveaway();
+  for (let i = 1; i <= 3; i++) gv.onRedemption(redeem(all.rewardId, i, 'amy'));
+  gv.onRedemption(redeem(top.rewardId, 4, 'ben'));
+  gv.onRedemption(redeem(all.rewardId, 5, 'cat'));
+  await settle(g);
+  await assert.rejects(gv.draw(g.id, a.id), { messageCode: 'giveawayNotClosed' });
+  await gv.close(g.id);
+  const pool = gv.poolOf(get(g.id), get(g.id).prizes[0]);
+  assert.deepStrictEqual(pool.map(p => [p.name, p.tickets]), [['AMY', 3], ['BEN', 1], ['CAT', 1]], 'A: both ticket types, tickets as weight');
+  assert.deepStrictEqual(gv.poolOf(get(g.id), get(g.id).prizes[1]).map(p => p.name), ['BEN'], 'B: T3／VIP only');
+  // amy holds tickets 0-2 of 5, ben 3, cat 4
+  const at = (n) => () => n;
+  const first = await gv.draw(g.id, b.id, at(0));
+  assert.deepStrictEqual([first.round.name, first.round.lucky], ['BEN', false]);
+  assert.match(fake.said.at(-1), /🎉 恭喜 @BEN 抽中「B」！/);
+  await assert.rejects(gv.draw(g.id, b.id, at(0)), { messageCode: 'giveawayPrizeFull' });
+  const lucky = await gv.draw(g.id, a.id, at(3));   // ben again: already won B
+  assert.deepStrictEqual([lucky.round.lucky, lucky.round.luckyWith], [true, b.id]);
+  const saidBefore = fake.said.length;
+  assert.strictEqual(get(g.id).prizes[0].won, 0, 'LUCKY: not given the prize; nothing posted');
+  assert.strictEqual(fake.said.length, saidBefore);
+  const second = await gv.draw(g.id, a.id, at(2));   // the streamer pressed Redraw
+  assert.strictEqual(second.round.name, 'AMY');
+  // amy doesn't answer: forfeited, out of A's pool
+  gv.forfeit(g.id, second.round.id);
+  assert.deepStrictEqual(gv.poolOf(get(g.id), get(g.id).prizes[0]).map(p => p.name), ['BEN', 'CAT']);
+  await gv.draw(g.id, a.id, at(1));
+  assert.deepStrictEqual(get(g.id).prizes.map(p => p.won), [1, 1]);
+  await gv.finish(g.id);
+  assert.deepStrictEqual(fake.settled.map(([id, act]) => act), ['done', 'done', 'done', 'done', 'done'], 'every ticket: done');
+  await gv.deleteRewards(g.id);
+  assert.deepStrictEqual(fake.rewards, []);
+});
+
+test('weighted pick: a viewer with 3 tickets of 4 wins about 3 times in 4', () => {
+  const pool = [{ userId: 'a', tickets: 3 }, { userId: 'b', tickets: 1 }];
+  const wins = { a: 0, b: 0 };
+  for (let i = 0; i < 4000; i++) wins[gv.pick(pool).userId]++;
+  assert.ok(wins.a > 2800 && wins.a < 3200, `a won ${wins.a} of 4000`);
+});
+
+test('cancel refunds every ticket', async () => {
+  setup({ groups: { amy: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));
+  gv.onRedemption(redeem(all.rewardId, 2, 'amy'));
+  await settle(g);
+  await gv.cancel(g.id);
+  assert.deepStrictEqual(fake.settled, [['red1', 'refund'], ['red2', 'refund']]);
+  assert.strictEqual(get(g.id).state, 'canceled');
+  assert.strictEqual(fake.paused[all.rewardId], true);
+});
+
+test('a keyword giveaway: once per viewer, groups from badges (and Twitch for following), not the broadcaster', async () => {
+  setup({ groups: { fol: ['follower'] } });
+  const g = gv.create({ name: '快抽', method: 'keyword' });
+  gv.update(g.id, { keyword: { text: '+1', groups: ['follower', 't2', 'vip'] } });
+  const p = gv.addPrize(g.id, { name: '貼圖', pool: ['t2', 'vip'] });
+  await gv.open(g.id);
+  gv.onChat(chat('sub2', '+1', [{ set_id: 'subscriber', id: '2012' }]));
+  gv.onChat(chat('sub2', '+1', [{ set_id: 'subscriber', id: '2012' }]));   // again: once
+  gv.onChat(chat('vip', '+1 hi', [{ set_id: 'vip', id: '1' }]));
+  gv.onChat(chat('fol', '+1'));                                           // following: asked of Twitch
+  gv.onChat(chat('nobody', '+1'));
+  gv.onChat(chat('sub1', '+1', [{ set_id: 'subscriber', id: '12' }]));    // Tier 1: not accepted
+  gv.onChat(chat('me', '+1'));
+  gv.onChat(chat('vip', 'hello +1'));                                     // not at the start
+  await settle(g);
+  const v = get(g.id);
+  assert.deepStrictEqual(v.entries.map(e => [e.name, e.groups]), [['SUB2', ['t2']], ['VIP', ['vip']], ['FOL', ['follower']]]);
+  assert.ok(gv.reserved().includes('+1 '), 'the bot can\'t take the keyword while it\'s open');
+  await gv.close(g.id);
+  assert.deepStrictEqual(gv.poolOf(get(g.id), get(g.id).prizes[0]).map(x => x.name), ['SUB2', 'VIP'], 'the prize: T2 and VIP only');
+  assert.ok(p.id);
+});
+
+test('!我的抽獎券 lists a viewer\'s tickets in the open giveaways', async () => {
+  setup({ groups: { amy: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));
+  gv.onRedemption(redeem(all.rewardId, 2, 'amy'));
+  await settle(g);
+  gv.onChat(chat('amy', '!我的抽獎券'));
+  gv.onChat(chat('amy', '!我的抽獎券'));   // within 30 s: once
+  gv.onChat(chat('zed', '!我的抽獎券'));
+  await new Promise(r => setImmediate(r));
+  assert.deepStrictEqual(fake.said, ['@AMY 你有 2 張「全體」', '@ZED 你還沒有抽獎券']);
+});
+
+test('closing at its time, and the file is kept', async () => {
+  setup({ groups: { amy: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));
+  await settle(g);
+  gv.update(g.id, { closeAt: Date.now() - 1000 });
+  await gv.autoClose();
+  assert.strictEqual(get(g.id).state, 'closed');
+  const saved = JSON.parse(fs.readFileSync(process.env.GIVEAWAYS_FILE, 'utf8'));
+  assert.deepStrictEqual([saved.giveaways[0].state, saved.giveaways[0].entries.length], ['closed', 1]);
+});

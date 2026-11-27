@@ -18,9 +18,10 @@ const idList = (v) => (v || '').split(',').map(s => s.trim()).filter(Boolean);
 const outfitList = (env) => idList(env.OUTFIT_REWARDS);
 const moodList = (env) => idList(env.MOOD_REWARDS);
 
-// '' | 'song' | 'random' | 'outfit' | 'mood'
+// '' | 'song' | 'random' | 'outfit' | 'mood' | 'giveaway' (a 🎁 giveaway's ticket: set by the giveaway, not here)
 function useOf(id, env = process.env) {
   if (!id) return '';
+  if (require('./giveaway').isTicketReward(id)) return 'giveaway';
   if (id === env.TWITCH_REWARD_ID) return 'song';
   if (randomList(env).some(r => r.id === id)) return 'random';
   if (outfitList(env).includes(id)) return 'outfit';
@@ -41,6 +42,7 @@ function change(id, title, use, tabs, env = process.env) {
   if (!/^[\w-]{1,100}$/.test(String(id || ''))) throw new UserError('rewardUseBad', {}, 'id is missing');
   if (!USES.includes(use)) throw new UserError('rewardUseBad', {}, `use must be one of ${USES.filter(Boolean).join(', ')} or empty`);
   const was = useOf(id, env);
+  if (was === 'giveaway') throw new UserError('rewardIsTicket', {}, 'This reward is a giveaway ticket: change it in the 🎁 Giveaway tab');
   if (was === 'song' && use !== 'song') throw new UserError('rewardSongNeeded', {}, 'There must be a song-request reward: choose 🎤 for another reward instead');
   const values = {};
   if (use === 'song' && was !== 'song') values.TWITCH_REWARD_ID = id;

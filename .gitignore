@@ -26,5 +26,7 @@ alerts.json
 bot.json
 mood-tags.json
 mood-picks.jsonl
+giveaways.json
+giveaways.json.tmp
 reward-effects.json
 alert-media/

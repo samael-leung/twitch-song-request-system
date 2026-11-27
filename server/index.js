@@ -17,6 +17,7 @@ const { connect: connectTwitch, setEventHandler, setChatHandler, setModerationHa
 const { registerCommand, handleChatEvent, prefixes: commandPrefixes } = require('./chat-router');
 const bot = require('./bot');
 const mood = require('./mood');
+const giveaway = require('./giveaway');
 const { songKey } = require('../shared/song-key');
 const chatLog = require('./chat-log');
 const chatBadges = require('./chat-badges');
@@ -139,7 +140,9 @@ async function activateServiceIfReady() {
   // re-auth after token expiry. connect() is idempotent: it no-ops when a
   // socket already exists, so this is safe to call on any config change.
   await connectTwitch();
-  streamSession.refresh();
+  await streamSession.refresh();
+  // 🎁 tickets bought while the app was closed, ones not checked yet, and closing times that passed
+  giveaway.catchUp().then(() => giveaway.setLive()).catch(err => console.error('[giveaway] Catching up:', err.message));
   // Twitch's "first message in the channel" flag, for the Chat tab
   firstChat.start(redemptions.channelLogin, chatLog.markFirst)
     .catch(err => console.error('[first-chat] Could not start:', err.message));
@@ -164,13 +167,15 @@ bot.init({
   send: text => chatSend.send(text),
   session: () => streamSession.get(),
   language: () => overlayLanguage(),   // $(uptime) / $(followage) words: what viewers see
-  reserved: commandPrefixes,
+  reserved: () => [...commandPrefixes(), ...giveaway.reserved()],   // and 🎁 !我的抽獎券, keywords
   token: () => require('./twitch').ensureFreshToken(),
 });
 setChatHandler((event) => {
   try { chatLog.addChat(event, songNotes.check); } catch (err) { console.error('[chat-log] Could not log a message:', err.message); }
   if (bot.isOwn(event)) return;   // the bot's own reply or timer: never a command, even if it starts with "!"
   handleChatEvent(event);
+  giveaway.noteReply(event);
+  giveaway.onChat(event);
   bot.onChat(event).catch(err => console.error('[bot] Could not answer a command:', err.message));
 });
 setModerationHandler(chatLog.onModeration);
@@ -191,6 +196,7 @@ setBitsHandler((event) => {
 setRewardHandler((type, event) => {
   if (type === 'channel.channel_points_custom_reward.remove') return redemptions.onRewardRemoved(event);
   if (event.status !== 'unfulfilled') forgetRedemption(event.id);
+  giveaway.onRedemptionUpdate(event);   // a 🎁 ticket refunded on Twitch by hand leaves its giveaway
   try { chatLog.setRedeemStatus(event.id, event.status, event.redeemed_at); } catch (err) { console.error('[chat-log] Could not log a redemption update:', err.message); }
 });
 setRedemptionHook(redemptions.settle);
@@ -205,14 +211,31 @@ setReconnectHandler(async ({ since }) => {
   const missed = await redemptions.missedSince(since - 30000);
   const handed = missed.filter(replayRedemption);
   if (handed.length) console.log(`[event] ${handed.length} redemption(s) made while disconnected, handled now`);
+  giveaway.catchUp().catch(err => console.error('[giveaway] Catching up:', err.message));
 });
-streamSession.init(session => sendChat({ type: 'chat-session', ...session }));
+streamSession.init((session) => {
+  sendChat({ type: 'chat-session', ...session });
+  giveaway.setLive().catch(err => console.error('[giveaway] Going live / offline:', err.message));   // 🎁 tickets: buyable only while live
+});
 singCheck.init(msg => sendChat(msg));   // before modes.init: it tells sing-check the modes
 modes.init(msg => sendChat(msg));   // after mediaQueue.init: a mode may hold clips
 endingRaid.init(msg => sendChat(msg));
 outfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 alerts.init(msg => sendAlerts(msg));
 rewardEffects.init({ toOverlays: msg => sendEffects(msg), toDashboards: msg => sendChat(msg) });
+// 🎁 Giveaways: tickets checked with giveaway-check.js, settled and paused through redemptions.js, lines posted as you
+giveaway.init({
+  groupsOf: (userId, needed) => require('./giveaway-check').groupsOf(userId, needed),
+  settle: (rewardId, id, action) => redemptions.setStatus(rewardId, id, action),
+  createReward: (o) => redemptions.createReward(o),
+  setPaused: (rewardId, paused) => redemptions.setRewardPaused(rewardId, paused),
+  deleteReward: (rewardId) => redemptions.deleteReward(rewardId),
+  unfulfilled: (rewardId) => redemptions.unfulfilledOf(rewardId),
+  say: (text) => chatSend.send(text),
+  live: () => streamSession.get().live,
+  language: () => overlayLanguage(),
+  toDashboards: (msg) => sendChat(msg),
+});
 
 // Returns the matching random-reward config object if the given rewardId is
 // a configured random reward, or null if it isn't.
@@ -239,6 +262,7 @@ setEventHandler(async (event) => {
 
   console.log(`[event] Redemption from @${requester}: "${requestText}" (reward: ${rewardId})`);
   try { chatLog.addRedemption(event); } catch (err) { console.error('[chat-log] Could not log a redemption:', err.message); }
+  if (giveaway.onRedemption(event)) return;   // 🎁 a giveaway ticket: checked, entered or refunded
   if (outfits.onRedemption(event)) return;   // 👕 waits for the streamer's pick in the dashboard
   if (require('./reward-uses').useOf(rewardId) === 'mood') { startMoodPick({ requester, text: requestText || '', redemption }); return; }
 
@@ -1085,12 +1109,13 @@ app.get('/api/credits', async (req, res) => {
 // ── Channel-point redemptions (redemptions.js) ─────────────────────────────────
 // Which rewards' redemptions the Chat tab can mark done / refund, and the channel for Twitch's own queue
 app.get('/api/redemptions/manageable', async (req, res) => {
-  res.json({ ids: [...await redemptions.manageableIds()], channel: await redemptions.channelLogin(), songRewards: [...redemptions.songRewardIds()] });
+  res.json({ ids: [...await redemptions.manageableIds()], channel: await redemptions.channelLogin(), songRewards: [...redemptions.songRewardIds()], ticketRewards: giveaway.ticketRewardIds() });
 });
 // { id, rewardId, action: 'done' | 'refund' }
 app.post('/api/redemptions/status', async (req, res) => {
   const { id, rewardId, action } = req.body;
   if (!id || !rewardId || !['done', 'refund'].includes(action)) return res.status(400).json({ error: 'id, rewardId and action (done | refund) are needed' });
+  if (giveaway.isTicketReward(String(rewardId))) return res.status(400).json(message('redemptionIsTicket', {}, 'This is a giveaway ticket: it\'s done or refunded with its giveaway (🎁 Giveaway tab).'));
   try {
     const result = await redemptions.setStatus(String(rewardId), String(id), action);
     forgetRedemption(String(id));
@@ -1099,6 +1124,29 @@ app.post('/api/redemptions/status', async (req, res) => {
     res.status(err.messageCode ? 400 : 500).json(errorBody(err));
   }
 });
+// 🎁 Giveaways (server/giveaway.js): every giveaway with its tickets, prizes, entries and draws; each change
+// also goes to the dashboards ({ type: 'giveaways' })
+const gvRoute = (fn) => async (req, res) => {
+  try { res.json(await fn(req.body || {}, req.params)); } catch (err) { res.status(err.messageCode ? 400 : 500).json(errorBody(err)); }
+};
+app.get('/api/giveaways', (req, res) => res.json(giveaway.status()));
+app.post('/api/giveaways', gvRoute(b => giveaway.create(b)));
+app.post('/api/giveaways/settings', gvRoute(b => giveaway.updateSettings(b)));
+app.post('/api/giveaways/:id', gvRoute((b, p) => giveaway.update(p.id, b)));
+app.delete('/api/giveaways/:id', gvRoute((b, p) => giveaway.remove(p.id)));
+for (const act of ['open', 'close', 'finish', 'cancel']) app.post(`/api/giveaways/:id/${act}`, gvRoute((b, p) => giveaway[act](p.id)));
+app.post('/api/giveaways/:id/delete-rewards', gvRoute((b, p) => giveaway.deleteRewards(p.id)));
+app.post('/api/giveaways/:id/catch-up', gvRoute(async () => { await giveaway.catchUp(); return giveaway.status(); }));
+app.post('/api/giveaways/:id/tickets', gvRoute((b, p) => giveaway.addTicket(p.id, b)));
+app.post('/api/giveaways/:id/tickets/:tid', gvRoute((b, p) => giveaway.updateTicket(p.id, p.tid, b)));
+app.delete('/api/giveaways/:id/tickets/:tid', gvRoute((b, p) => giveaway.removeTicket(p.id, p.tid)));
+app.post('/api/giveaways/:id/prizes', gvRoute((b, p) => giveaway.addPrize(p.id, b)));
+app.post('/api/giveaways/:id/prizes/:pid', gvRoute((b, p) => giveaway.updatePrize(p.id, p.pid, b)));
+app.delete('/api/giveaways/:id/prizes/:pid', gvRoute((b, p) => giveaway.removePrize(p.id, p.pid)));
+app.post('/api/giveaways/:id/prizes/:pid/draw', gvRoute((b, p) => giveaway.draw(p.id, p.pid)));
+app.post('/api/giveaways/:id/rounds/:rid/forfeit', gvRoute((b, p) => giveaway.forfeit(p.id, p.rid)));
+app.delete('/api/giveaways/:id/entries/:eid', gvRoute((b, p) => giveaway.removeEntry(p.id, p.eid)));
+
 // 👕 Outfits (server/outfits.js): veadotube's avatar states, the redemptions waiting for a pick, the settings
 app.get('/api/outfits', (req, res) => res.json(outfits.status()));
 app.get('/api/outfits/thumb', async (req, res) => {
