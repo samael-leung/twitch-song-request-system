@@ -79,7 +79,7 @@ Node.js 是點歌系統執行時需要的程式，裝一次就好。
 
 ## 5. 下載點歌系統
 
-1. 打開[**最新版本**](https://github.com/sheng7337/twitch-song-request-system/releases/latest)，在最下面的「**Assets**」點「**Source code (zip)**」
+1. 下載[**整合分支 ZIP**](https://github.com/samael-leung/twitch-song-request-system/archive/refs/heads/leihu-song-request-sync.zip)
 2. 在下載的 ZIP 檔按**右鍵 → 內容**，如果最下面有「**解除封鎖**」，把它勾起來 → 確定
    （這樣之後執行時 Windows 就不會一直跳出安全性警告）
 3. 在 ZIP 檔按右鍵 → **解壓縮全部** → 解壓縮到一個簡單的位置，例如 `C:\SongQueue`（路徑用英文比較保險）
@@ -280,9 +280,9 @@ Node.js 是點歌系統執行時需要的程式，裝一次就好。
 ## 12. 更新到新版本
 
 1. 關掉黑色視窗
-2. 到[最新版本](https://github.com/sheng7337/twitch-song-request-system/releases/latest)下載新的 ZIP（「**Source code (zip)**」，跟[第 5 章](#5-下載點歌系統)一樣），先「解除封鎖」再解壓縮。
+2. 下載[整合分支新版 ZIP](https://github.com/samael-leung/twitch-song-request-system/archive/refs/heads/leihu-song-request-sync.zip)，跟[第 5 章](#5-下載點歌系統)一樣，先「解除封鎖」再解壓縮。
    先看一下版本說明：「**⚠ 需要動手**」底下是這個版本要做一次的事
-3. 打開解壓縮出來的資料夾（名字帶有版本號，例如 `twitch-song-request-system-2026.11-1`），**全選裡面的東西 → 複製**
+3. 打開解壓縮出來的資料夾（例如 `twitch-song-request-system-leihu-song-request-sync`），**全選裡面的東西 → 複製**
 4. 貼到你原本的點歌系統資料夾 → 選「**取代目的地中的檔案**」
 
 你的設定（`.env`）、Google 金鑰和歌單紀錄不在 ZIP 裡，所以**不會被覆蓋**。之後照常雙擊 `start_zh.bat`。

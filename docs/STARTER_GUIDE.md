@@ -83,7 +83,7 @@ Node.js is what the song queue runs on. You install it once.
 
 ## 5. Download the song queue
 
-1. Open [**the latest release**](https://github.com/sheng7337/twitch-song-request-system/releases/latest) and, under **Assets** at the bottom, click **Source code (zip)**
+1. Download [**the integration branch ZIP**](https://github.com/samael-leung/twitch-song-request-system/archive/refs/heads/leihu-song-request-sync.zip)
 2. Right-click the ZIP → **Properties**. If there's an **Unblock** box at the bottom, tick it → OK
    (so Windows doesn't warn you every time you start it)
 3. Right-click the ZIP → **Extract All** → pick a simple place, e.g. `C:\SongQueue`
@@ -303,10 +303,10 @@ channel and type a title. It shows up on the dashboard within seconds.
 ## 12. Updating to a new version
 
 1. Close the black window
-2. Download the new version from [the latest release](https://github.com/sheng7337/twitch-song-request-system/releases/latest) (**Source code (zip)**, as in
-   [chapter 5](#5-download-the-song-queue)), **Unblock** it, and extract it. Read its notes first: anything
+2. Download [the integration branch ZIP](https://github.com/samael-leung/twitch-song-request-system/archive/refs/heads/leihu-song-request-sync.zip), **Unblock** it, and extract it as in
+   [chapter 5](#5-download-the-song-queue). Read CHANGELOG.md first: anything
    under **⚠ Action needed** is a one-time step for that version
-3. Open the extracted folder (named after the version, e.g. `twitch-song-request-system-2026.11-1`),
+3. Open the extracted folder (e.g. `twitch-song-request-system-leihu-song-request-sync`),
    **select everything in it → Copy**
 4. Paste into your song queue folder → **Replace the files in the destination**
 
