@@ -1,3 +1,7 @@
+# 整合分支更新（2026-11-29）
+
+合併上游 2026.11-4 與各分頁說明（bdd83ed），保留雙向選歌、永久配對、點歌者／KEY、Clip 即時取消暫停、獨立視窗修正、舊 CLI 設定與兩個 ZIP 修復工具。新增機器人指令／計時器、情境點歌、獎勵用途與分頁範圍、手機提詞器及 Clip 響度／最新選項。說明連結改用本分支，提詞器網址使用實際連接埠。既有相依套件鎖定版本不變，只加入上游要求的 Anthropic SDK。
+
 # 整合分支修復（2026-11-25）
 
 修正 `/api/stream-window` 使用作用域外 `listeningPort`，導致 Windows 啟動腳本無法開啟獨立控制台。現在使用伺服器實際監聽的連接埠，並記錄開視窗失敗的原因；保留 Chrome／Edge、語言、控制台／練唱分頁與初次設定流程。提供會備份且只替換已知錯誤運算式的 ZIP 修復工具，保留所有既有自訂功能與資料。
@@ -18,6 +22,182 @@
 Versions are `YYYY.MM-W`: the year, the month (two digits) and which release weekend of that month it
 is, counted by its Saturday. A hotfix between weekends adds `.N` (`2026.11-1.1`). The version shows in
 the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action needed** before updating.
+
+---
+
+## 2026.11-4 — 2026-11-28
+
+### 繁體中文
+
+**搭配**：Node.js LTS · 雷虎練唱台 1.6.x–2.3.x（以 2.3.5 確認過）· 模式需要 Streamlabs Desktop 或 OBS Studio 30
+以上 · 換裝需要 veadotube mini 2.1 以上。
+
+#### ⚠ 需要動手
+
+- **重新啟動**程式（關掉後再執行 `start.bat`／`start_zh.bat`），並重新整理控制台。
+- 兌換項目的設定搬到新的「**🎟️ 兌換**」分頁；原本的設定都會保留，不用重設。
+- 想讓片尾名單也感謝用在 Power-ups 的小奇點：控制台上方會出現權限提示，按「**重新授權 →**」，讓 Twitch 多給一項權限
+  （讀取小奇點）。不授權也沒關係，其他都照常。
+
+#### 新功能
+
+- **🤖 聊天機器人（取代 Nightbot）**：新的「**🤖 機器人**」分頁可以設定自己的**指令**和**定時訊息**。
+  - 指令：名稱和其他名稱、回覆內容、誰可以用（所有人／訂閱者以上／VIP 以上／管理員）、全體和每位觀眾的冷卻時間。
+    回覆可以用 `$(user)` `$(touser)` `$(query)` `$(count)` `$(uptime)` `$(followage)` `$(sheet)`（歌單連結）
+    `$(commands)` `$(pick a|b)` `$(random 1-100)` 等變數；「▶ 試試看」可以先看會說什麼，不會發出去。
+  - 定時訊息：每幾分鐘發一次，可以設定「聊天室至少幾句」才發、只在直播中發；一次只發一則，間隔至少 2 分鐘。
+  - 預設有 `!歌單`（歌單試算表連結）和 `!commands`。用你的 Twitch 帳號發言，只有程式開著時才會運作。
+  - 設定好之後，**記得把 Nightbot 裡相同的指令和定時訊息關掉**，不然會發兩次。
+- **🎭 情境點歌（AI 依心情選歌）**：觀眾兌換設成「🎭 情境點歌」的項目、寫下心情（例如「今天好寂寞」），
+  Claude（Anthropic 的 AI）會從歌單挑一首，並寫一句要發到聊天室的話（中文和英文各一句）。**一定要你看過才會送出**：
+  選好的歌在「待審核」等你，可以修改，按「✓ 加入佇列，發中文」或「發英文」才會加入佇列並把那一句發到聊天室；也可以「🔁 換一首」，或按 ✕ 退還點數。
+  - 到「🎟️ 兌換」分頁把一個兌換項目設為「🎭 情境點歌」（記得在 Twitch 開啟「要求觀眾輸入文字」），並在下方輸入你的
+    Anthropic API 金鑰（使用你自己的 Anthropic 帳號計費，每次選歌約 0.01–0.05 美元）。
+  - 「🏷 幫歌曲標記心情」：Claude 讀雷虎練唱台裡的歌詞，幫每首歌記下心情，選歌會更準（整批半價，幾百首約 1–3 美元，做一次就好）。
+  - 每次選歌都會記在 `mood-picks.jsonl`：觀眾寫的話、選了哪首、原因、花費，以及你發了中文、英文還是改過的那句，或退還了，
+    方便直播後回顧。
+- **⚠ 缺少 Twitch 權限的提示**：Twitch 授權是在某項功能加入之前做的，控制台上方會說明哪些功能因此無法使用，並提供「重新授權 →」。
+- **🔊 統一 Clip 音量**：!so 和 !watch 的 Clip 會用差不多的音量播放：太小聲的調大、太大聲的調小，
+  突然很大聲的片段（例如尖叫）會在播放時壓低。Clip 開始前只多等不到 0.1 秒。可以在「💬 聊天室 → ⚙ → Shoutout Clip」關閉。
+  開啟後請在 OBS 重新調一次 Clip 播放器的音量。需要 ffmpeg（裝了雷虎練唱台就有）；沒有的話仍會壓低大聲的片段。
+- **＋ 新增兌換項目**：在「🎟️ 兌換」分頁直接建立新的兌換項目（名稱、點數、用途、說明、是否要輸入文字）。
+  由 App 建立，所以一建立就由點歌系統管理（可以完成和退還），不用再「交給點歌系統管理」。
+- **🎟️ 兌換特效可以用兌換項目的圖示**：圖片可以選「🎟️ 兌換項目的圖示」，就是 Twitch 上那個項目的圖示（112 × 112；
+  沒有自己的圖示就用 Twitch 預設的）。新加上特效的兌換項目會先用它，大小 10%（圖示很小，放大會糊）。原本的特效不會變。
+  在 Twitch 換了圖示，特效也會跟著換。
+- **🎟️ 兌換分頁**：頻道上每個兌換項目在這裡設定用途 ——「🎤 點歌」、「🎲 隨機點歌」（和要抽的歌單分頁）、「👕 換裝」、「🎭 情境點歌」或無 ——
+  另外可以勾選「🎟️ 特效」，單獨使用或加在主要用途上（例如換裝時加一個音效）。完成和退還由主要用途決定。原本分散在「💬 聊天室 ⚙」
+  （交給點歌系統管理）、「👕 換裝」（勾選會換裝的獎勵）和「🔔 通知」（加入兌換項目）的設定都搬到這裡。
+  點歌、隨機點歌或換裝的項目如果沒辦法退還點數（還沒交給點歌系統管理，或在 Twitch 開了「略過獎勵請求佇列」），會顯示 ⚠ 和解決方法。
+- **🎬 `!so` 播較新的 Clip**：以前只會從對方觀看次數最高的 20 個 Clip 裡挑，所以老是那幾個舊的；現在預設從最新的 50 個裡隨機挑。
+  想用原本的方式，到聊天分頁 ⚙ →「**Shoutout 的 Clip**」選「觀看次數最高的 20 個」。
+- **📋 練習分頁和每個兌換項目的分頁**：「🎵 點歌佇列 → ⚙ → 歌單分頁」改成選一個「**練習分頁**」（原本取消勾選的那個，
+  會自動帶過來）：待審核的「＋ 加入」加到這裡，這裡的歌不會被點或抽到，但**雷虎練唱台的「全部準備」和 🔗 連結搜尋現在也會處理它們**，
+  練歌時伴奏已經準備好。🎤 點歌可以用哪些分頁，現在和 🎲 一樣在「🎟️ 兌換」分頁勾選（都不勾 = 練習分頁以外全部）。
+- **🎤 忘了切唱歌模式的提醒**：雷虎練唱台在不是唱歌的模式下播放歌曲時（例如聊天模式的 BGM 還開著），控制台最上面會出現提醒和
+  「**切到 🎤 唱歌**」按鈕；按了才會切換，直播畫面不會自己改變。哪些模式算唱歌，在「🎛 模式」→ 編輯 →「**🎤 唱歌用**」設定；
+  原本會暫停 Clip 的模式預設勾選。需要雷虎練唱台 1.4.3 以上。
+- **📱 提詞機：在平板上看歌詞和聊天室**：給防噴罩擋住螢幕時用。平板或手機（和電腦連同一個 Wi-Fi）開 `http://<這台電腦>:3000/prompter`，
+  會顯示雷虎練唱台正在播的歌詞（跟著唱的位置上色）、歌曲進度條和聊天室；直放時聊天室在下面，橫放時在右邊。
+  歌詞和聊天室的字可以各自放大縮小，也可以隱藏聊天室。只是顯示，不會改到雷虎練唱台或直播。網址在「🎤 雷虎練唱台 → ⚙」。
+- **📖 每個分頁的使用說明**：控制台每個分頁現在都有自己的說明頁（[docs/README_zh_TW.md](docs/README_zh_TW.md)），另外還有 🎭 情境點歌、
+  🎬 Clip 和感謝名單、🖼 疊加層的說明。分頁列右邊的「**❓**」會打開目前分頁的說明（跟著控制台的語言）。`SETUP_zh_TW.md` 現在只放安裝、
+  設定和問題排解。
+
+#### 修正
+
+- 一個兌換項目同時有特效和其他功能時，兩邊都可能標成完成或退還，互相蓋掉。現在只有主要用途會處理。
+- 交給點歌系統管理的項目，換裝和特效的設定現在也會跟著換到複本（之前只有點歌和隨機點歌會）。
+- 手機上的分頁列改成可以左右滑動，不會把分頁名稱擠成直的。
+- 暫停清單、🤖 定時訊息、🔔 通知和 🎭 標記心情的時間，現在跟著控制台的語言顯示（之前跟著 Windows 的語言）。
+- 🎭 情境點歌在片尾名單算點歌（之前算在兌換），聊天室也不會再把它標成要感謝的兌換。
+- 揪團次數用完時，現在會說明 Twitch 每 10 分鐘只能揪團 10 次（被拒絕的也算），而不是只說「操作太頻繁」；被拒絕的揪團也會記在紀錄裡。
+- 雷虎練唱台排隊的工作很多時（例如直播中它暫停背景處理），排在第 30 個以後的歌在歌單卡片上會顯示成失敗；現在只有雷虎練唱台
+  真的回報錯誤才算失敗，其他都顯示處理中。
+- 雷虎練唱台 2.3.1 起，YouTube 下載預設關閉：點歌系統會說明怎麼開啟（在雷虎練唱台 3 秒內點左上角標題五下），開啟前不會匯入，
+  歌也不會被標成失敗。
+- `!endingtk` 片尾名單：贈送訂閱的觀眾在「感謝訂閱」的名字後面會標出送了幾份（🎁×5）；收到的觀眾一樣列在「感謝訂閱」。
+- `!endingtk` 片尾名單：用在 Power-ups（訊息特效、放大表情、慶祝特效）和連擊的小奇點，現在也算進「感謝小奇點」
+  （之前只算聊天室裡的 Cheer）。需要重新授權一次，見上面。
+- 🛡 管理 → 🚀 揪團：確認改成一個清楚的框，寫出要揪到哪裡（是否直播中、幾位觀眾、片尾名單何時播），下面有「**🚀 確定出發**」和「**先不要**」；
+  之前是按鈕本身變成問句，看不出要再按一次。
+
+### English
+
+**Works with:** Node.js LTS · Leihu Singsing 1.6.x–2.3.x (checked with 2.3.5) · for modes, Streamlabs
+Desktop or OBS Studio 30+ · for outfits, veadotube mini 2.1+.
+
+#### ⚠ Action needed
+
+- **Restart** the app (close it, run `start.bat` / `start_zh.bat` again) and refresh the dashboard.
+- Reward settings moved to the new **🎟️ Rewards** tab; what you had set up is kept, nothing to redo.
+- For the ending roll to thank Bits spent on Power-ups: press **Authorize again →** in the permission notice at the
+  top of the dashboard, so Twitch gives one more permission (reading Bits). Without it everything else works as before.
+
+#### What's new
+
+- **🤖 Chat bot (instead of Nightbot)**: the new **🤖 Bot** tab sets up your own **commands** and **timers**.
+  - Commands: a name and other names, the reply, who may use it (everyone / subscribers and up / VIPs and up /
+    mods), and a cooldown for everyone and for each viewer. Replies can use `$(user)` `$(touser)` `$(query)`
+    `$(count)` `$(uptime)` `$(followage)` `$(sheet)` (the song list link) `$(commands)` `$(pick a|b)`
+    `$(random 1-100)`; **▶ Try** shows what it would say without posting it.
+  - Timers: a message every so many minutes, optionally only after enough chat lines and only while live; one at a
+    time, at least 2 minutes apart.
+  - `!歌單` (the song sheet link) and `!commands` come ready. It posts as your Twitch account, only while the app runs.
+  - Once it's set up, **turn the same commands and timers off in Nightbot**, or chat gets them twice.
+- **🎭 Mood requests (情境點歌, AI picks a song for a mood)**: a viewer redeems a reward set to 🎭 and writes how
+  they feel ("I'm feeling lonely today"); Claude (Anthropic's AI) picks one song from your list and writes a line for
+  chat, in 中文 and in English. **Nothing goes out before you've seen it**: the pick waits in Pending Review, where you
+  can change the lines and press **✓ Queue + post 中文** or **English** to queue the song and post that line, **🔁 Another** for a different song, or ✕ to refund.
+  - In the **🎟️ Rewards** tab, set a reward to 🎭 Mood request (turn on "Require Viewer to Enter Text" for it on
+    Twitch) and enter your Anthropic API key below the list (billed to your own Anthropic account, about
+    US$0.01–0.05 per pick).
+  - **🏷 Tag songs by mood**: Claude reads the lyrics in Leihu Singsing and notes each song's moods, for better picks
+    (one batch at half price, roughly US$1–3 for a few hundred songs, once).
+  - Every pick is written to `mood-picks.jsonl`: the viewer's words, the song, why, what it cost, and whether you
+    sent the 中文, English or a changed line, or refunded it, to look back on after a stream.
+- **⚠ Missing Twitch permissions notice**: when the Twitch authorization is older than a feature that needs it, the
+  top of the dashboard says which features can't work and offers **Authorize again →**.
+- **🔊 Even clip volume**: clips from !so and !watch play at about the same volume — quiet ones turned up,
+  loud ones down, and loud moments (a scream) turned down as they play. A clip starts less than 0.1 s later.
+  Turn it off in 💬 Chat → ⚙ → Shoutout clips. Set the clip player's volume in OBS once after updating.
+  Needs ffmpeg (there with Leihu Singsing); without it, loud moments are still turned down.
+- **＋ New reward**: create a reward right in the **🎟️ Rewards** tab (name, points, use, description, whether
+  viewers type something). The app makes it, so the app manages it from the start (done and refund) — no
+  taking over needed.
+- **🎟️ Reward effects can show the reward's icon**: pick "🎟️ The reward's icon" as the picture: the reward's icon
+  on Twitch (112 × 112; Twitch's standard one when it has none). A reward that gets an effect now starts with it,
+  at 10 % (the icon is small and blurs when larger). Existing effects stay as they are. Change the icon on Twitch
+  and the effect follows.
+- **🎟️ Rewards tab**: every reward on your channel gets its use here — 🎤 song request, 🎲 random song (and the
+  sheet tabs it draws from), 👕 outfit, 🎭 mood request or none — and a 🎟️ Effect tick, on its own or on top of the main use (e.g.
+  an outfit change with a sound). The main use decides done and refund. What was spread over 💬 Chat ⚙ (handing
+  rewards over), 👕 Outfits (ticking outfit rewards) and 🔔 Alerts (adding a reward) is all here now. A song,
+  random-song or outfit reward that can't give points back (not handed over yet, or “Skip Reward Requests Queue”
+  on at Twitch) shows a ⚠ with how to fix it.
+- **🎬 `!so` plays newer clips**: it used to pick from the broadcaster's 20 most-viewed clips only, so the same old
+  ones kept coming up; now it picks at random from their newest 50 by default. For the old way, Chat tab ⚙ →
+  **Shoutout clips** → **The 20 most viewed**.
+- **📋 A practice tab, and tabs per reward**: 🎵 Song Queue → ⚙ → Sheet tabs now picks one **practice tab** (the tab
+  you had unticked carries over): Pending's "＋ Add to" adds there, and its songs can't be requested or drawn, but
+  **Leihu's "Prepare all" and the 🔗 link finder now take them too**, so the backing track is ready when you practise.
+  Which tabs 🎤 song requests take is now ticked in the 🎟️ Rewards tab, like 🎲 (none = every tab but the practice tab).
+- **🎤 A reminder when you forget the singing mode**: when Leihu plays a song while the mode on isn't a singing one
+  (e.g. a talking mode's BGM still on), a banner at the top of the dashboard says so, with **Switch to 🎤 Sing**;
+  nothing on stream changes until you click. Which modes are for singing: 🎛 Modes → Edit → **🎤 For singing**,
+  ticked by default on modes that hold clips. Needs Leihu 1.4.3+.
+- **📱 Prompter: lyrics and chat on a tablet**: for when a mic shield hides the screen. On a tablet or phone on the
+  same Wi-Fi, open `http://<this PC>:3000/prompter`: Leihu's lyrics as they play (filled as you sing), the song's
+  progress and the chat — below in portrait, beside in landscape. Lyrics and chat each have their own text size, and
+  the chat can be hidden. It only shows; nothing on it changes Leihu or the stream. Its address: 🎤 Leihu → ⚙.
+- **📖 A how-to page for each tab**: every dashboard tab now has its own page ([docs/README.md](docs/README.md)), plus
+  pages for 🎭 mood requests, 🎬 clips and rolls, and 🖼 overlays. **❓** at the right of the tab bar opens the page of the
+  tab you're on (in the dashboard's language). `SETUP.md` is now installing, configuration and fixing problems only.
+
+#### Fixes
+
+- A reward with an effect and another use could be marked done by one and refunded by the other. Now only the
+  main use does.
+- Times in the held list, 🤖 timers, 🔔 alerts and 🎭 mood tagging now follow the dashboard's language (before,
+  Windows' language).
+- 🎭 Mood requests count as song requests on the ending roll (before, as redemptions), and the Chat tab no longer
+  marks them as redemptions to thank.
+- When raids run out, the dashboard now says Twitch allows 10 raid tries per 10 minutes, refused ones included
+  (before, just "too many requests"). Refused raids are also written to the log.
+- A reward handed over to the app now keeps its outfit and effect settings on the copy too (before, only song
+  request and random song did).
+- On a phone the tab bar scrolls sideways instead of squeezing the tab names into a column.
+- With many jobs waiting in Leihu (e.g. while it pauses background work during a stream), songs past the 30th
+  showed as failed on the queue cards; now only an error Leihu reports counts as failed, the rest show processing.
+- From Leihu 2.3.1, YouTube downloads start off: the song queue says how to turn them on (click Leihu's title, top
+  left, five times within 3 seconds); until then nothing is imported, and songs aren't marked failed.
+- `!endingtk` ending roll: a viewer who gifted subs shows how many after their name under Subscribers (🎁×5);
+  the viewers they gifted are listed there too.
+- `!endingtk` ending roll: Bits spent on Power-ups (message effects, gigantified emotes, celebrations) and combos now
+  count under Cheers (before, only cheers in chat did). Needs authorizing once more, see above.
+- 🛡 Moderate → 🚀 Raid: the confirmation is now a clear box saying where the viewers go (live or not, viewers,
+  when the ending roll plays), with **🚀 Raid now** and **Not now**; before, the button itself turned into a
+  question, and nothing said to click it again.
 
 ---
 

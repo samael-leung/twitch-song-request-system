@@ -16,7 +16,7 @@
   找不到的歌先放到「待審核」，由你決定。
 - **隨機點歌**獎勵：可以只從某個分頁抽（例如「隨機日語歌」），最近唱過的歌會冷卻幾天；很久沒被點的歌比較容易抽到。
 - 每首歌記錄上次被點的時間和點歌的人，卡片上直接看得到；直播中重新啟動也不會弄丟歌單。
-- 在控制台勾選哪些分頁可以被點（還在練的歌放在「待練勿點」就不會被點到）。
+- 在控制台勾選哪些分頁可以被點、被抽（還在練的歌放在「待練勿點」就不會被點到，但雷虎練唱台照樣會準備）。
 
 <img src="docs/images/overlay-zh.png" width="320" alt="直播畫面上的歌單">
 
@@ -54,6 +54,16 @@
 - `!tk` 感謝名單、`!endingtk` 片尾名單：揪團、訂閱、小奇點、新追隨、兌換、點歌和最活躍的觀眾。
 - **搭配片尾名單揪團**：系統算好時間播片尾名單，名單結束 10 秒後剛好出發。
 
+### 🎭 情境點歌
+觀眾寫下心情，Claude（Anthropic 的 AI）從你的歌單挑一首，並寫一句要發到聊天室的話（中文和英文）。你看過才會送出。
+使用你自己的 Anthropic API 金鑰（每次選歌約 0.01–0.05 美元）。
+
+### 🤖 聊天機器人（取代 Nightbot）
+自己的指令（`!歌單` → 歌單試算表連結），有變數和冷卻時間；定時訊息會等聊天室有人講話才發。用你的帳號發言。
+
+### 📱 提詞機
+在防噴罩後面的平板上看雷虎練唱台正在播的歌詞和聊天室。
+
 ### 👕 換裝（veadotube mini）
 觀眾兌換獎勵後跳出卡片，點一下要穿的衣服；可以設定幾分鐘後換回預設服裝。
 
@@ -90,7 +100,7 @@
 
 **更新到新版本**：到[最新版本](https://github.com/samael-leung/twitch-song-request-system/archive/refs/heads/leihu-song-request-sync.zip)先看「⚠ 需要動手」，再照[新手入門第 12 章](docs/STARTER_GUIDE_zh_TW.md#12-更新到新版本)的步驟 —— 你的設定不會被覆蓋。
 
-> 完整說明請見 [SETUP_zh_TW.md](SETUP_zh_TW.md)；不用安裝精靈的手動設定見 [SETUP_MANUAL.md](SETUP_MANUAL.md)。
+> 每個分頁怎麼用：[docs/README_zh_TW.md](docs/README_zh_TW.md)。安裝和設定：[SETUP_zh_TW.md](SETUP_zh_TW.md)；不用安裝精靈的手動設定見 [SETUP_MANUAL.md](SETUP_MANUAL.md)。
 
 ---
 
@@ -148,6 +158,8 @@ body { background-color: rgba(0, 0, 0, 0) !important; margin: 0px auto; overflow
 
 ## 雷虎練唱台雙向同步
 
-本分支以 [sheng7337/twitch-song-request-system](https://github.com/sheng7337/twitch-song-request-system) 的 2026.11-3（`fa90879`）為上游，保留原生雷虎整合、聊天室、模式切換與佇列保存，再加入練唱台 1.6.9 使用的 `/api/integrations/leihu/selection`。修復畫面的同步 404 不需要重裝練唱台或安裝 ngrok；已下載原作者 ZIP 者可直接套用相容修復包。兩個整合 repo 都只更新 `leihu-song-request-sync` 分支。部署與修復方式見 [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md)。
+本分支以 [sheng7337/twitch-song-request-system](https://github.com/sheng7337/twitch-song-request-system) 的 2026.11-4（`bdd83ed`）為上游，保留原生雷虎整合、聊天室、模式切換與佇列保存，再加入練唱台 1.6.9 使用的 `/api/integrations/leihu/selection`。修復畫面的同步 404 不需要重裝練唱台或安裝 ngrok；已下載原作者 ZIP 者可直接套用相容修復包。兩個整合 repo 都只更新 `leihu-song-request-sync` 分支。部署與修復方式見 [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md)。
 
 本次合併新增聊天室顯示層、主題／字體、造型切換、片尾揪團、提醒、兌換特效、記錄檔與斷線恢復，保留原本的同步、配對、佇列、Clip 即時恢復及命令列設定精靈（`setup*.bat` / `setup*.ps1`）。
+
+2026-11-29：合併 2026.11-4 及各分頁說明，保留全部自訂整合與獨立視窗修正。新增機器人指令／計時器、獎勵用途與情境點歌、手機提詞、Clip 音量處理及最新 Clip 選項；說明連結使用本整合分支。

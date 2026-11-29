@@ -51,6 +51,8 @@ vtuber-song-queue/
 │                          watchdog, re-subscribes a half-subscribed session, setReconnectHandler({ since })
 │                          after a drop (index.js: stream-session refresh + redemptions.missedSince → replayRedemption)
 │   ├── twitch-clips.js    Clip lookup + signed playback URLs for !so / !watch
+│   ├── clip-level.js      Clips' talking level (median ebur128 short-term, silence out) on /api/clip-stream's buffer → X-Clip-Gain-Db (to -18 LUFS);
+│   │                      the clip player adds the gain + compressor + limiter (Web Audio). CLIP_LEVEL=0 off
 │   ├── setup-routes.js    All /setup/api/* endpoints for the web setup wizard
 │   ├── request-guard.js   Blocks cross-site and DNS-rebinding requests (HTTP + WebSocket)
 │   ├── sheets.js          Reads song list from Google Sheets, caches to song-cache.json
@@ -68,27 +70,36 @@ vtuber-song-queue/
 │   ├── app-log.js         logs/<start time>/: app.log (the console, secrets blanked) + leihu.log; 30 runs / 14 days
 │   ├── chat-log.js        Chat + redemption log for the dashboard Chat tab, chat-logs/YYYY-MM-DD.jsonl
 │   ├── song-notes.js      Song overlay note "last sung N days ago" when chat names a sheet song
-│   ├── song-tabs.js       Song Queue ⚙: sheet tabs left out (EXCLUDED_TABS, kept in order) and the random pick mode
+│   ├── song-tabs.js       Which tabs each use takes: practice tab (PRACTICE_TAB), 🎤 (TWITCH_REWARD_TABS), 🎲; pick mode
 │   ├── look.js            🎨 Look & overlays: dashboard / overlay themes and text sizes (.env), checked
 │   ├── media-queue.js     Clip player queue (max 3; 10 while a mode holds it), mediaId matching, watchdog;
 │                          waiting() while held → dashboard top bar "⏸ N waiting" (media-waiting, /api/media/waiting/play|drop)
 │   ├── media-history.js   Last played media, for !replay
 │   ├── shoutout-history.js  Broadcasters shouted out since the last !tk (restore(): a dropped roll's go back)
+│   ├── newest-clips.js    A broadcaster's newest N clips for !so (Twitch sorts by views: walks back by date windows); clipPool() = SHOUTOUT_CLIPS newest|top
 │   ├── sponsor-voice.js   Generates the Japanese sponsor-roll voice line on first run
 │   ├── messages.js        Message codes for errors/notes the web pages show translated
 │   ├── node-check.js      Is Node.js below the secure minimum (`secureNode` in package.json)
-│   ├── ending-credits.js  Who !endingtk thanks, from the chat log (groups, avatars, ending-credits.json)
+│   ├── ending-credits.js  Who !endingtk thanks, from the chat log (groups, avatars, ending-credits.json);
+│                          subs cards carry `gifts` (🎁×n); `bits_use` notices (channel.bits.use, bits:read) count as cheers
 │   ├── ending-raid.js     Raid with the ending roll: times the roll and the raid so it goes 10 s after the roll
 │   ├── redemptions.js     Redemptions done / refunded (Chat tab, queue songs); taking over rewards made on Twitch
 │   ├── first-chat.js      Anonymous read-only IRC: Twitch's first-msg flag → chat-log markFirst
 │   ├── chat-send.js       The Chat tab's message box: Helix POST /chat/messages (replies too)
+│   ├── mood.js            🎭 情境點歌: Claude (Opus 5.5, @anthropic-ai/sdk, ANTHROPIC_API_KEY) picks a song for a viewer's
+│                          mood (MOOD_REWARDS); waits in Pending Review (entry.mood) until the streamer sends it (queued +
+│                          line posted), 🔁 / ✕; mood tags from Leihu lyrics via a Message Batch, mood-tags.json; logPick → mood-picks.jsonl
+│   ├── bot.js             🤖 Bot tab: the streamer's commands + timers (instead of Nightbot), posted via chat-send; bot.json;
+│                          isOwn() keeps its own posts from running commands; $(…) variables filled once, no fetch / eval
 │   ├── chat-mod.js        The Chat tab's ban / timeout / unban, Twitch Shoutout, raid / cancel, pin / unpin (Helix)
 │   ├── chat-badges.js     Badge pictures for the chat on stream (Helix /chat/badges, global + channel, read once)
 │   ├── veadotube.js       veadotube mini windows (~/.veadotube/instances → WebSocket): avatar states, set, thumbnails
 │   ├── outfits.js         👕 Outfit rewards: redemptions wait for the streamer's pick; time limit back to the default
 │   ├── alerts.js          🔔 Alerts from chat-log records (follow / sub / gift / cheer / raid); alerts.json
 │   ├── reward-effects.js  🎟️ Reward effects: a reward plays sounds / a picture (queue, pause, done / refund); reward-effects.json
+│   ├── reward-uses.js     🎟️ Rewards tab: each reward's main use (song / random + tabs / outfit, in .env); moved() for takeovers
 │   ├── modes.js           Modes (🎛 tab, top-bar buttons): save / apply the streaming app's state + this app's part
+│   ├── sing-check.js      Leihu playing outside a 🎤 mode → dashboard banner
 │   ├── stream-app.js      Streamlabs Desktop (Remote Control JSON-RPC) / OBS (obs-websocket 5) on this PC
 │   ├── stream-session.js  When the stream went live (stream.online / Helix /streams), for "to announce";
 │                          a go-live within 15 min of the end (a dropped stream) keeps the session
@@ -99,7 +110,7 @@ vtuber-song-queue/
 │                          themes as role tokens: --accent, --good, --warn…, *-rgb for tints) and theme.js
 │                          (Theme.apply / scale / nameColor; ?theme= on an overlay URL), loudness.js
 │                          (the overlays even out every sound file to −16 LUFS as it plays; maths tested in Node)
-├── dashboard/i18n-dashboard.js, dashboard/i18n-links.js   Page strings, EN + zh-TW
+├── dashboard/i18n-dashboard.js, i18n-links.js, i18n-prompter.js   Page strings, EN + zh-TW
 ├── setup/                 Web setup wizard (index.html, setup.css, setup.js, i18n.js — EN + zh-TW)
 ├── overlay/index.html     OBS Browser Source — song queue, in the overlay theme (Neon: cyberpunk dark/neon)
 ├── overlay/chat.html      OBS Browser Source — the chat on stream (?style=panel | bubble | list | row)
@@ -108,6 +119,7 @@ vtuber-song-queue/
 ├── overlay/break.html     OBS Browser Source — "休息中 / ON BREAK" card; ?card=opening "準備中 / STARTING SOON" (?min=N / ?at=HH:MM count down)
 ├── dashboard/index.html   Streamer control panel — tabs (Song Queue: 2×2 panels, drag/drop, history, manual add; Leihu; Chat), ⚙ per tab
 ├── dashboard/links.html   YouTube link finder review page
+├── dashboard/prompter.html   📱 Lyrics + progress + chat for a tablet behind the mic shield (/prompter)
 ├── clip-player/
 │   ├── index.html         OBS Browser Source — clips, YouTube, sponsor roll (!tk)
 │   ├── hls.min.js
@@ -116,18 +128,20 @@ vtuber-song-queue/
 ├── tools/find-videos.py   Lyric-site + YouTube search, run with Leihu Singsing's bundled Python
 ├── tools/make-song-template.py  Builds docs/song-list-template.xlsx (standard library only)
 ├── docs/                  Starter guide (STARTER_GUIDE.md / _zh_TW.md, images/), song-list-template.xlsx;
-│                          served at /docs (the wizard links the template)
+│                          served at /docs (the wizard links the template). How-to pages: docs/README(_zh_TW).md,
+│                          docs/tabs/<data-tab>(_zh_TW).md (the dashboard's ❓ opens these by tab name),
+│                          docs/features/ (mood-requests, clips-and-rolls, overlays)
 ├── tools/build-han-readings.js  Rebuilds server/data/han-readings.json from Unihan_Readings.txt
 ├── start.ps1 / start_zh.ps1   Every-stream startup: starts server, opens browser when ready
 ├── *.bat                  Double-click launchers (avoid PowerShell execution-policy issues)
-├── SETUP.md / SETUP_zh_TW.md / SETUP_MANUAL.md   User guides (docs/STARTER_GUIDE*.md for newcomers)
+├── SETUP.md / SETUP_zh_TW.md / SETUP_MANUAL.md   Install, configuration, troubleshooting (how tabs work: docs/)
 ├── SKILL.md               Notes on Twitch/Google APIs and PowerShell gotchas
 └── .env.example           All environment variable descriptions (pure ASCII)
 ```
 
 **Never commit** (all gitignored): `.env`, `google-credentials.json`, `song-cache.json`,
 `setup-progress.json`, `queue-state.json`, `song-links.json`, `leihu-home.json`, `chat-logs/`, `link-search.json`, `package-lock.json`,
-`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `stream-modes.json`, `alerts.json`,
+`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `stream-modes.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`,
 `reward-effects.json`, `alert-media/`, `logs/`, `.env` backups.
 `setup-progress.json`, `queue-state.json` and `package-lock.json` contain personal info.
 
@@ -173,12 +187,16 @@ vtuber-song-queue/
   file (at = the redemption's time), applied on load, pushed as `{type: 'chat-redeem'}`. Sources:
   `channel.channel_points_custom_reward_redemption.update` (any reward, done here or on Twitch)
   and the app's own PATCH response
-- Takeover of a reward made on Twitch (Chat ⚙ → Channel-point rewards): `startTakeover` creates a
+- Each reward's main use is reward-uses.js (`useOf` = `roleOf`): one of TWITCH_REWARD_ID (always one: `change`
+  refuses to take it away, choosing 🎤 elsewhere moves it), TWITCH_RANDOM_REWARDS, OUTFIT_REWARDS. A 🎟️ effect
+  (reward-effects.json) can sit on any reward; with a main use, reward-effects.js only plays (`settleIfOurs`):
+  done / refund is the main use's
+- Takeover of a reward made on Twitch (🎟️ Rewards tab): `startTakeover` creates a
   disabled copy (`copyOf`: cost, prompt, color, text input, skip-queue, limits, cooldown — the icon
   can't be set by apps) named `<title> (new)` (titles must be unique). The streamer deletes the
   original on Twitch; `channel.channel_points_custom_reward.remove` (or "I've deleted it", or
   `listRewards` noticing it's gone) runs `finishTakeover`: the copy gets the original's title and
-  enabled / paused state, and `TWITCH_REWARD_ID` / the `TWITCH_RANDOM_REWARDS` entry switch to it.
+  enabled / paused state, and its use (`reward-uses.moved`) and effect (`reward-effects.moveReward`) switch to it.
   reward-takeovers.json keeps finished ones so ending-credits.js still counts the old ID as song
   requests. `cancelTakeover` deletes the copy
 
@@ -196,7 +214,8 @@ vtuber-song-queue/
 - Cooldown uses live history; weighting uses the startup snapshot
 
 ### Google Sheets
-- Song list: read-only, all tabs loaded except `EXCLUDED_TABS` (.env). Range strings
+- Song list: read-only, every tab loaded (songs carry `tab`); song-tabs.js decides which tabs requests
+  (`canRequest`: matcher, chat-log) and random picks (`takes`) use. Leihu and the link finder use all. Range strings
   quote the tab name (`'Rock ''n'' Roll'!A:Z`)
 - Column headers configurable in `.env`: `SHEET_SONG_COLUMN`, `SHEET_ARTIST_COLUMN`,
   `SHEET_KEY_COLUMN` (default `key`). Matching is case-insensitive
@@ -256,13 +275,22 @@ vtuber-song-queue/
     Transforms sent back without read-only sizes, and bounds only when used (0 is refused).
   - The socket's message handler is attached before it opens: OBS's Hello can arrive in the same tick
 - modes.js: a mode = `{ id, name, icon, app, canvas, scene, items: [{ scene, item: {id, sourceId, name}, visible,
-  place, move }], audio: [{ id, name, muted, volume }], chat, holdClips, tab }` in stream-modes.json. `capture` takes
+  place, move }], audio: [{ id, name, muted, volume }], chat, holdClips, pauseEffects, sing, tab }` in stream-modes.json. `capture` takes
   the current scene, the scenes / groups inside it (`sceneTree`) and the audio heard there (`heard`: their sources' audio + devices in no scene).
   - `resolve`: finds things by ID first, then by name (only when one matches). It writes the found IDs and
     names back into the mode. Missing ones are skipped and listed; `check` also lists `extra` (in the mode's
     scenes but not in the mode).
   - `apply`: only what differs is sent (items, 📍 places unless the canvas changed, then the scene, then
     audio); then hold / chat / active. The `modes` broadcast to dashboards carries `switched.tab`.
+  - sing-check.js: leihu.js reads Leihu's `GET /api/overlay` (`playing`, `sid`, `title`; its live-lyrics state)
+    each poll; with a 🎤 mode (`sing`, or `holdClips` when unset) existing and another (or none) on, the dashboard
+    gets `{type:'sing-check', wrong:true, …}` and shows a banner (`GET /api/sing-check` on connect). Remind only.
+  - Prompter (dashboard/prompter.html, `/prompter`, strings in dashboard/i18n-prompter.js): for a tablet behind the
+    mic shield. `GET /api/prompter?ver=` = leihu.playback(): Leihu's `/api/overlay` passed through (lines only for a
+    new `ver`) + `duration` from the library; it polls 4×/s and runs its own clock between reads, like Leihu's
+    overlay. Chat: `/api/chat/recent` + `chat-subscribe` (bots and !commands left out). Display only — Leihu has no
+    seek / play API (only `/api/remote/open` and global hotkeys), so the progress bar can't jump yet.
+    `GET /api/prompter/addresses`: this PC's LAN URLs for the 🎤 Leihu ⚙ section.
   - A mode saved from the other app gets `modeOtherApp`. Without a streaming app, modes are this app's part only
 
 ### Leihu Singsing integration (leihu.js) — optional
@@ -313,8 +341,8 @@ vtuber-song-queue/
   download, so Leihu retries the same song instead of adding a new one
 - Dashboard tabs: `TABS` in dashboard/index.html, each a `.tabs` button + `.tab-page` with its own settings
   (`.tab-config-btn` ⚙ at the right end of the tab's top row → `#config-<tab>` panel, `toggleTabConfig`; no
-  global settings popover: Song Queue holds the random cooldown + overlay look, Chat the song-notes switch, the
-  `!endingtk` preview (`/api/credits`) and channel-point rewards); `#leihu` / `#chat` in the URL selects
+  global settings popover: Song Queue holds the random cooldown + overlay look, Chat the song-notes switch and the
+  `!endingtk` preview (`/api/credits`)); the 🎟️ Rewards tab (`#rewards`) is every reward's use, effect and takeover; `#leihu` / `#chat` in the URL selects
   the tab. Planned tab: OBS / Streamlabs control. The Leihu tab shows Leihu's own UI
   with Leihu's settings (auto-prepare, auto-start, the two steps below) in its ⚙ panel (bulk progress
   also shows in the header), the UI in an iframe from `url` in `/api/leihu/status`
@@ -376,7 +404,8 @@ vtuber-song-queue/
   missing ones turn their buttons off with a re-authorize link. The pinned message (GET on load, the pin
   result after 📌) and a raid's 90-second countdown (from the click) show in `#chat-banners`; neither
   is pushed between dashboards. Shoutout = commands/shoutout.js `shoutout()` (also `!so`): Twitch's
-  Shoutout, then the clip even when Twitch refused (`twitch` = the refusal as an error body)
+  Shoutout, then the clip even when Twitch refused (`twitch` = the refusal as an error body). The clip is a
+  random one of the broadcaster's newest 50, or of the 20 most viewed (SHOUTOUT_CLIPS, Chat tab ⚙; newest-clips.js)
 - Message box (chat-send.js): posts as the authorized account (sender = broadcaster), `↪ Reply` on a
   row sets `reply_parent_message_id`. The message comes back through EventSub chat, so nothing is added
   locally. `canSend()` checks the token's scopes via `/oauth2/validate` (true cached 5 min; missing
@@ -409,6 +438,12 @@ vtuber-song-queue/
   Stops as `paused` when Leihu reports `yt_pause.on`; Leihu's `redownload` lifts that pause, so a
   bulk retry re-reads `/api/status` first. Starting again calls Leihu's `POST /api/youtube/resume`;
   the songs Leihu queues again join the run as already sent.
+- Leihu 1.6.3+ lists only the first 30 queued `process` jobs in `/api/status` (`queued_total` has all): when
+  more wait than are listed, an unfinished song with no listed job and no error counts as processing.
+- Leihu 2.3.1+ gates `POST /api/youtube` (and batch / sheet imports) behind `yt_enabled`, shown as
+  `/api/status` `yt` and turned on by the streamer clicking Leihu's title five times (with a YouTube-terms
+  notice). Never call its `/api/yt-unlock`. While `yt === false`: no imports (prepare skips, bulk pauses,
+  import throws `leihuYoutubeOff`), `youtubeOff` in `/api/leihu/status` for the dashboard notice.
 - Leihu 1.6.1 runs a `fine` clean-up pass (label `fine`) after songs with heavy backing vocals,
   and key renders after processing: a song whose steps are all done counts as ready/nolyrics even
   while such a job runs. Progress is
@@ -472,8 +507,8 @@ vtuber-song-queue/
   has it) and saves a manual link (song-links.json) under title + artist. Language: kana → 日語
   (`guessTab`); Chinese characters stay automatic (can't tell 國語 from 台語). Nothing is imported
   before the streamer accepts
-- "Add to <tab>": `linkFinder.addToSheet` appends title, artist and YTLink to the first
-  `EXCLUDED_TABS` tab (creating YTLink there if missing); skips a song already in that tab; needs
+- "Add to <tab>": `linkFinder.addToSheet` appends title, artist and YTLink to the
+  practice tab (`song-tabs.practiceTab`) (creating YTLink there if missing); skips a song already in that tab; needs
   Editor access. The request stays pending, marked `addedTo`
 
 ### Languages: English + 繁體中文 (shared/i18n.js)
@@ -602,7 +637,9 @@ register it in index.js.
 | POST | `/api/modes/connection` | `{app, port?, secret?}` → writes .env, reconnects, answers like GET |
 | GET | `/api/redemptions/manageable` | `{ids, channel, songRewards}` — rewards whose redemptions the Chat tab can change; the song ones (not to announce) |
 | POST | `/api/redemptions/status` | `{id, rewardId, action: 'done' \| 'refund'}` |
-| GET | `/api/rewards` | Chat ⚙: every reward with `role`, `manageable`, `skipsQueue`, `takeover` |
+| GET | `/api/rewards` | 🎟️ tab: every reward with `role`, `tabs`, `needsText`, `effect`, `manageable`, `skipsQueue`, `takeover` |
+| POST | `/api/rewards/use` | `{id, title, use: '' \| 'song' \| 'random' \| 'outfit', tabs?}` (reward-uses.js); pushes `rewards-changed` |
+| POST | `/api/rewards/effect` | `{id, title, on}` — the reward gets an empty 🎟️ effect, or loses it |
 | POST | `/api/rewards/takeover` | `{id, action: 'start' \| 'finish' \| 'cancel'}` |
 | POST | `/api/stream-window` | Open the dashboard in its own browser window `{tab?: 'queue', lang?}` (409 until setup is done) |
 | POST | `/api/open-in-browser` | From the stream window: open a /setup or twitch.tv link in the usual browser `{url}` |
@@ -634,11 +671,12 @@ See `.env.example` for full descriptions.
 - `GOOGLE_SHEET_ID` — song list sheet
 - `SHEET_SONG_COLUMN` / `SHEET_ARTIST_COLUMN` / `SHEET_KEY_COLUMN` — column headers (e.g. `曲名`, `歌手名`, `key`)
 - `HISTORY_SHEET_ID` — request history sheet (needs Editor access)
-- `EXCLUDED_TABS` — tabs left out of requests, random picks and the link finder, comma-separated.
-  Unset = `待練勿點`; empty = none. Read through `config.EXCLUDED_TABS` (a getter, so it follows .env)
+- `PRACTICE_TAB` — where "＋ Add to" puts songs; never requested or drawn. Unset = `待練勿點`; empty = none.
+  Song Queue ⚙ sets it (one of sheets.getTabs()). `TWITCH_REWARD_TABS` — JSON list of tabs 🎤 requests take
+  (🎟️ Rewards tab; [] = all but the practice tab). The old `EXCLUDED_TABS` is turned into these once at
+  startup (`song-tabs.migrate`, after the first sheet read); until then its first tab is the practice tab.
 - `PORT` — default 3000
-- `RANDOM_PICK_MODE` — `weighted` or `pure`. Song Queue ⚙ sets it and `EXCLUDED_TABS` (Sheet tabs: a tick per
-  tab from sheets.getTabs(); server/song-tabs.js keeps the left-out tabs in order, the first being the practice tab)
+- `RANDOM_PICK_MODE` — `weighted` or `pure`. Song Queue ⚙ sets it and `PRACTICE_TAB`
 - `RANDOM_COOLDOWN_DAYS`, `OVERLAY_PANEL_BG_ALPHA`, `OVERLAY_TEXT_BRIGHTNESS`, `OVERLAY_LANGUAGE` (`en` / `zh-TW`) — also adjustable from the dashboard
 - `DASHBOARD_THEME`, `OVERLAY_THEME` (`neon` / `daylight` / `contrast` / `ocean` / `coffee`), `DASHBOARD_TEXT_SCALE` (0.85–1.4), `OVERLAY_SONG_TEXT_SCALE` (0.8–1.25), `OVERLAY_BREAK_TEXT_SCALE` (0.8–1.1) — 🎨 Look & overlays (top bar; the app-wide panel #config-app: themes, overlay opacity / brightness / language, Browser Source addresses, version)
 - Themes: pages use only the tokens in `shared/themes.css` (test/themes.test.js fails on a typed colour; black / white / greys and lines marked `any theme` are allowed). A new page links themes.css + theme.js; an overlay sets `<html data-surface="overlay">`; text that should follow a size setting uses `calc(Npx * var(--ts))`
@@ -746,6 +784,9 @@ rewards → history sheet (optional) → OBS instructions → done.
   the same Twitch scopes
 - docs/STARTER_GUIDE*.md walk newcomers through the wizard with screenshots (docs/images, taken with
   fake data): when a wizard step or dashboard label changes, update the guide text (and screenshots)
+- A feature change updates its page in docs/tabs or docs/features, in both languages (same outline: what it's
+  for · set up once · during a stream · ⚙ settings · when something goes wrong). A new tab needs
+  docs/tabs/<data-tab>.md and _zh_TW.md, or its ❓ opens a missing page
 - validate-sheet turns two common first-time errors into plain messages: an .xlsx opened from Drive
   (`sheetIsExcel`) and the Sheets API not enabled (`sheetsApiOff`)
 

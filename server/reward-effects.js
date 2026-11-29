@@ -6,10 +6,14 @@
 //
 // An effect that played marks its redemption done; one that doesn't play is refunded — the new one when
 // another is playing and "skip" is set, all while turned off, past the queue's limit, and the waiting
-// ones on Clear. Twitch lets the app do that only for the rewards it manages (redemptions.js).
+// ones on Clear. Twitch lets the app do that only for the rewards it manages (redemptions.js). A reward
+// with a main use too (🎤 / 🎲 / 👕, reward-uses.js) is left to it: the effect only plays.
+// Effects are added and removed in the 🎟️ Rewards tab (attach / detach), and set up in the 🔔 Alerts tab.
 // Nothing plays while paused (here or by a mode, modes.js) or while no reward-effects overlay is open:
 // redemptions wait. The overlay says when an effect ended; the queue is in memory only — after a restart,
 // waiting redemptions stay in Twitch's queue. Settings are kept in reward-effects.json.
+// The picture '@reward' is the reward's own icon on Twitch (112 × 112, Twitch's standard one when it has
+// none), served by /api/reward-effects/icon/:id; a newly attached effect starts with it, at the smallest size.
 
 const fs = require('fs');
 const path = require('path');
@@ -18,6 +22,7 @@ const { UserError } = require('./messages');
 
 const FILE = process.env.REWARD_EFFECTS_FILE || path.join(__dirname, '..', 'reward-effects.json');   // tests use a temp file
 const SOUND = /\.(mp3|wav|ogg|m4a)$/i;
+const REWARD_ICON = '@reward';
 const PLACES = ['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right', 'random'];
 const TOGETHER = ['queue', 'overlap', 'skip'];
 const STATES = ['on', 'paused', 'off'];
@@ -34,6 +39,7 @@ let data = load();
 let toOverlays = () => {};
 let toDashboards = () => {};
 let settle = (redemption, action) => require('./redemptions').settle(redemption, action);
+let hasMainUse = (rewardId) => !!require('./reward-uses').useOf(rewardId);
 let modePaused = false;
 let overlays = 0;
 let queue = [];               // [{ id, effect, redemption }] waiting
@@ -52,11 +58,19 @@ function save() {
   try { fs.writeFileSync(FILE, JSON.stringify(data, null, 1)); } catch (err) { console.error('[reward-effects] Could not save reward-effects.json:', err.message); }
 }
 
-// { toOverlays, toDashboards, settle? } — settle is redemptions.settle (tests pass their own)
+// { toOverlays, toDashboards, settle?, hasMainUse? } — redemptions.settle and reward-uses (tests pass their own)
 function init(opts) {
   toOverlays = opts.toOverlays || toOverlays;
   toDashboards = opts.toDashboards || toDashboards;
   if (opts.settle) settle = opts.settle;
+  if (opts.hasMainUse) hasMainUse = opts.hasMainUse;
+}
+
+// Done / refunded here only when the reward has no main use (that one decides)
+function settleIfOurs(redemption, action) {
+  if (hasMainUse(redemption.rewardId)) return false;
+  settle(redemption, action);
+  return true;
 }
 
 const paused = () => data.state === 'paused' || modePaused;
@@ -89,7 +103,8 @@ function checkEffect(e, files) {
   if (!Array.isArray(sounds) || sounds.length > SOUNDS_MAX) throw bad(`sounds must be a list of up to ${SOUNDS_MAX}`);
   for (const s of sounds) if (!SOUND.test(String(s)) || !files.includes(String(s))) throw bad(`${s} is not a sound in the alert-media folder`);
   out.sounds = [...new Set(sounds.map(String))];
-  if (e.image) {
+  if (e.image === REWARD_ICON) out.image = REWARD_ICON;
+  else if (e.image) {
     if (SOUND.test(String(e.image)) || !files.includes(String(e.image))) throw bad(`${e.image} is not a picture or video in the alert-media folder`);
     out.image = String(e.image);
   }
@@ -140,7 +155,9 @@ function payload(item) {
   return {
     id: item.id,
     sound: e.sounds.length ? e.sounds[Math.floor(Math.random() * e.sounds.length)] : '',
-    image: e.image, place: e.place, size: e.size, seconds: e.seconds,
+    image: e.image === REWARD_ICON ? '' : e.image,
+    icon: e.image === REWARD_ICON ? `/api/reward-effects/icon/${encodeURIComponent(e.rewardId)}` : '',
+    place: e.place, size: e.size, seconds: e.seconds,
     volume: Math.round(e.volume * data.volume / 100),
     name: e.showName && item.redemption ? item.redemption.name : '',
     text: e.showName && item.redemption ? item.redemption.text : '',
@@ -172,15 +189,15 @@ function ended(id) {
   if (!p) return;
   clearTimeout(p.timer);
   playing.delete(id);
-  if (p.item.redemption) settle(p.item.redemption, 'done');
+  if (p.item.redemption) settleIfOurs(p.item.redemption, 'done');
   advance();
   changed();
 }
 
 function refund(item, why) {
   if (!item.redemption) return;
-  console.log(`[reward-effects] Refunded (${why}): ${item.effect.title} for ${item.redemption.name}`);
-  settle(item.redemption, 'refund');
+  if (settleIfOurs(item.redemption, 'refund')) console.log(`[reward-effects] Refunded (${why}): ${item.effect.title} for ${item.redemption.name}`);
+  else console.log(`[reward-effects] Not played (${why}): ${item.effect.title} for ${item.redemption.name}`);
 }
 
 // From the chat log: a redemption of a reward with an effect
@@ -225,6 +242,32 @@ function clear() {
   changed();
 }
 
+// 🎟️ Rewards tab: this reward gets an effect (nothing to play yet: set up in the Alerts tab), or loses it
+function attach(rewardId, title) {
+  if (!/^[\w-]{1,100}$/.test(String(rewardId || ''))) throw bad('rewardId is missing');
+  // the reward's icon to start with: 112 px, so at the smallest size (larger looks blurry)
+  if (!data.effects.some(e => e.rewardId === rewardId)) data.effects.push({ ...EFFECT, rewardId: String(rewardId), title: String(title || '').slice(0, 60), image: REWARD_ICON, size: LIMITS.size[0] });
+  save();
+  changed();
+  return status();
+}
+
+function detach(rewardId) {
+  data.effects = data.effects.filter(e => e.rewardId !== rewardId);
+  save();
+  changed();
+  return status();
+}
+
+const hasEffect = (rewardId) => data.effects.some(e => e.rewardId === rewardId);
+
+// A taken-over reward's copy (redemptions.js) keeps the effect
+function moveReward(oldId, newId) {
+  let moved = false;
+  for (const e of data.effects) if (e.rewardId === oldId) { e.rewardId = newId; moved = true; }
+  if (moved) { save(); changed(); }
+}
+
 // A mode's ⏸ (modes.js); the waiting ones play when it's off
 function setModePause(on) {
   modePaused = !!on;
@@ -244,4 +287,4 @@ function _reset() {
   data = load(); queue = []; playing = new Map(); modePaused = false; overlays = 0;
 }
 
-module.exports = { init, status, update, fromRecord, test, ended, skip, clear, setModePause, setOverlays, PLACES, _reset };
+module.exports = { init, status, update, fromRecord, test, ended, skip, clear, setModePause, setOverlays, attach, detach, hasEffect, moveReward, PLACES, REWARD_ICON, _reset };

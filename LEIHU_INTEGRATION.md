@@ -1,6 +1,6 @@
 # 雷虎練唱台雙向選歌
 
-點歌系統上游為 [sheng7337/twitch-song-request-system](https://github.com/sheng7337/twitch-song-request-system)，目前已合併 `master` 的 `fa90879`（2026.11-3）。保留原生雷虎匯入、下載、歌詞、遠端開歌、聊天室、模式切換、點數兌換及佇列保存；兩個整合儲存庫均只更新 **`leihu-song-request-sync`** 分支。
+點歌系統上游為 [sheng7337/twitch-song-request-system](https://github.com/sheng7337/twitch-song-request-system)，目前已合併 `master` 的 `bdd83ed`（2026.11-4）。保留原生雷虎匯入、下載、歌詞、遠端開歌、聊天室、模式切換、點數兌換及佇列保存；兩個整合儲存庫均只更新 **`leihu-song-request-sync`** 分支。
 
 練唱台 1.6.9 顯示「點歌系統回應錯誤（404）」時，是正在執行的點歌伺服器缺少 `/api/integrations/leihu/selection`。原作者的 `/api/leihu/status`、`/api/leihu/open` 是另一組 API，更新練唱台或 npm 不會補上選歌路由。
 
@@ -71,3 +71,7 @@ Invoke-RestMethod 'http://127.0.0.1:3000/api/integrations/leihu/selection'
 2026-11-21 整合驗證：157 項 Node 測試全部通過；瀏覽器實測目前模式取消暫停後 Clip 播放及自然結束、新主題保存與 WebSocket 同步、聊天室顯示／重載／刪除訊息。雙向同步模組、Clip 暫停修正及四個舊版 CLI 設定檔與前版逐位元組相同；既有 HTTP 路由全部保留。
 
 2026-11-23：合併 2026.11-3 的提醒、兌換特效、記錄檔、響度處理與斷線恢復；保留 Clip 即時取消暫停，並讓目前模式的兌換特效暫停設定即時生效。舊版 SO 修復工具固定使用內附舊版相容 payload，不依賴新版兌換特效模組。
+
+2026-11-29：合併最新上游 2026.11-4（bdd83ed），保留開窗 API 使用實際監聽連接埠的修正、Clip 即時取消暫停、雙向選歌與舊版修復包。提詞器透過唯讀 API 跟隨練唱台；機器人及情境點歌遵循上游控制流程，不覆寫既有設定。
+
+本次驗證：230 項 Node 測試全數通過，包含獨立視窗的實際 HTTP 路徑與兩個修復工具；所有既有 HTTP 路由保留。瀏覽器實測新機器人設定／預覽、獎勵與情境點歌待審核／確認、提詞器跟隨練唱台、提醒／特效、Clip 手動立即播放及取消暫停。Claude、Twitch 使用測試替身，未發送真實聊天室訊息；另外以實際 ffmpeg 分析合成音訊並驗證快取。既有鎖定套件未升降版，只增加 Anthropic SDK 及其必要相依。練唱台上游仍為 2.3.5，現有整合版 2.3.6 與 Update.exe 維持適用。

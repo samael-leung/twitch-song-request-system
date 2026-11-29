@@ -15,6 +15,8 @@ test('merged server preserves setup, dashboard, new upstream routes and Leihu se
       GOOGLE_SHEET_ID: '', HISTORY_SHEET_ID: '', LEIHU_AUTOSTART: '0',
       APP_LOG_DIR: path.join(dir, 'logs'), ALERTS_FILE: path.join(dir, 'alerts.json'),
       REWARD_EFFECTS_FILE: path.join(dir, 'reward-effects.json'), ALERT_MEDIA_DIR: path.join(dir, 'alert-media'),
+      BOT_FILE: path.join(dir, 'bot.json'), MOOD_TAGS_FILE: path.join(dir, 'mood-tags.json'),
+      MOOD_PICKS_FILE: path.join(dir, 'mood-picks.jsonl'), ANTHROPIC_API_KEY: '',
       LEIHU_LINKS_FILE: path.join(dir, 'song-links.json'), QUEUE_STATE_FILE: path.join(dir, 'queue-state.json'),
       CHAT_LOG_DIR: path.join(dir, 'chat-logs'), LEIHU_HOME_FILE: path.join(dir, 'leihu-home.json') }, stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -45,6 +47,15 @@ test('merged server preserves setup, dashboard, new upstream routes and Leihu se
   assert.equal((await fetch(base + '/overlay/index.html')).status, 200);
   for (const page of ['alerts', 'reward-effects']) assert.equal((await fetch(base + `/overlay/${page}.html`)).status, 200);
   for (const api of ['alerts', 'reward-effects']) assert.equal((await fetch(base + `/api/${api}`)).status, 200);
+  for (const page of ['/dashboard/prompter.html', '/dashboard/i18n-prompter.js', '/docs/tabs/bot_zh_TW.md', '/docs/tabs/rewards.md']) {
+    assert.equal((await fetch(base + page)).status, 200, page);
+  }
+  assert.equal((await fetch(base + '/prompter', { redirect: 'manual' })).headers.get('location'), '/dashboard/prompter.html');
+  const addresses = await (await fetch(base + '/api/prompter/addresses')).json();
+  assert.ok(addresses.length > 0);
+  assert.ok(addresses.every(url => new URL(url).port === String(port)));
+  for (const api of ['bot', 'mood', 'sing-check']) assert.equal((await fetch(base + `/api/${api}`)).status, 200, api);
+  assert.equal((await fetch(base + '/api/mood')).status, 200);
   assert.ok((await (await fetch(base + '/api/logs')).json()).folder.startsWith(dir));
   const status = await (await fetch(base + '/setup/api/status')).json();
   assert.equal(typeof status.configured.twitch, 'boolean');

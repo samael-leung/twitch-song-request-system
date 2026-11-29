@@ -17,7 +17,7 @@ stream, and one dashboard runs the requests, the chat and your stream's scenes. 
 - A **random song** reward, optionally from one tab only (e.g. "Random Japanese song"); songs sung recently cool
   down for a few days, and songs nobody has asked for in a while come up more often.
 - Each song shows when it was last requested and by whom; the queue survives a restart mid-stream.
-- Tick which sheet tabs can be requested (songs you're still practising stay out).
+- Tick which sheet tabs can be requested or drawn (songs you're still practising stay out, but Leihu still prepares them).
 
 <img src="docs/images/overlay-en.png" width="320" alt="The song list on stream">
 
@@ -60,6 +60,17 @@ positions and audio — and can hold clips, post in chat and switch the dashboar
   the most active chatters.
 - **Raid with the ending roll**: the roll is timed so the raid goes 10 seconds after it ends.
 
+### 🎭 Mood requests (情境點歌)
+A viewer writes how they feel; Claude (Anthropic's AI) picks a song from your list and writes a line for chat, in 中文
+and English. Nothing goes out before you've read it. Uses your own Anthropic API key (about US$0.01–0.05 a pick).
+
+### 🤖 Chat bot (instead of Nightbot)
+Your own commands (`!歌單` → your song sheet's link) with variables and cooldowns, and timed messages that wait until
+chat has moved on. They post as your account.
+
+### 📱 Prompter
+Leihu's lyrics as they play and the chat, on a tablet behind the mic shield.
+
 ### 👕 Outfits (veadotube mini)
 Viewers redeem a reward, a card pops up, and you click the outfit to wear; it can go back to your default after a few minutes.
 
@@ -96,7 +107,7 @@ and adjustable text sizes that keep the layout. The dashboard works on a phone t
 
 **Updating**: read **⚠ Action needed** in [the latest release](https://github.com/samael-leung/twitch-song-request-system/archive/refs/heads/leihu-song-request-sync.zip), then follow [Updating to a new version](docs/STARTER_GUIDE.md#12-updating-to-a-new-version) — your settings aren't overwritten.
 
-> The full guide is [SETUP.md](SETUP.md); setting up by hand without the wizard: [SETUP_MANUAL.md](SETUP_MANUAL.md).
+> How each tab works: [docs/README.md](docs/README.md). Installing and configuration: [SETUP.md](SETUP.md); setting up by hand without the wizard: [SETUP_MANUAL.md](SETUP_MANUAL.md).
 
 ---
 
@@ -144,4 +155,6 @@ is picked at random each time. Restart to pick up new ones. With none there, the
 
 ## Integration branch
 
-This branch merges upstream 2026.11-3 (`fa90879`) and retains bidirectional Leihu selection, saved links, requester and queue state, secure dependencies, the legacy CLI setup wizard, and the active-mode Clip hold fix. Turning off Hold clips on the active mode immediately resumes held `!so` clips without reapplying scenes or sending chat. Only `leihu-song-request-sync` is updated. See [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md).
+This branch merges upstream 2026.11-4 (`bdd83ed`) and retains bidirectional Leihu selection, saved links, requester and queue state, secure dependencies, the legacy CLI setup wizard, and the active-mode Clip hold fix. Turning off Hold clips on the active mode immediately resumes held `!so` clips without reapplying scenes or sending chat. Only `leihu-song-request-sync` is updated. See [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md).
+
+2026-11-29: merged upstream 2026.11-4 and per-tab help. Bot commands/timers, reward roles and mood requests, the prompter, clip loudness and newest-clip selection coexist with all custom integrations and the independent-window fix. Help links target this integration branch.

@@ -128,12 +128,38 @@ function copyOf(r) {
   return body;
 }
 
-function roleOf(id) {
-  if (id && id === process.env.TWITCH_REWARD_ID) return 'song';
-  try { if (JSON.parse(process.env.TWITCH_RANDOM_REWARDS || '[]').some(r => r.id === id)) return 'random'; } catch {}
-  if (id && (process.env.OUTFIT_REWARDS || '').split(',').includes(id)) return 'outfit';
-  return '';
+// A new reward from the 🎟️ Rewards tab (Create Custom Rewards): made by the app, so the app manages it.
+// Starts on, in Twitch's queue (so it can be refunded), with Twitch's default color.
+const PROMPT_MAX = 200;   // Twitch's limit
+function newRewardBody({ title, cost, prompt, textRequired } = {}) {
+  const name = String(title || '').trim();
+  if (!name) throw new UserError('rewardTitleMissing', {}, 'A reward needs a name');
+  if ([...name].length > TITLE_MAX) throw new UserError('rewardTitleLong', { max: TITLE_MAX }, `Reward names are at most ${TITLE_MAX} characters`);
+  const points = Math.round(Number(cost));
+  if (!Number.isFinite(points) || points < 1) throw new UserError('rewardCostBad', {}, 'The cost must be at least 1 point');
+  const text = String(prompt || '').replace(/[\r\n]+/g, ' ').trim();
+  if ([...text].length > PROMPT_MAX) throw new UserError('rewardPromptLong', { max: PROMPT_MAX }, `The description is at most ${PROMPT_MAX} characters`);
+  return { title: name, cost: points, prompt: text, is_enabled: true, is_user_input_required: !!textRequired, should_redemptions_skip_request_queue: false };
 }
+
+async function createReward(input) {
+  const body = newRewardBody(input);
+  let data;
+  try {
+    ({ data } = await axios.post(API, body, { ...await helix(), params: { broadcaster_id: broadcaster() } }));
+  } catch (err) {
+    const reason = err.response?.data?.message || err.message;
+    if (/DUPLICATE/i.test(reason)) throw new UserError('rewardTitleTaken', { title: body.title }, `There is already a reward called "${body.title}"`);
+    throw new UserError('rewardCreateFailed', { message: reason }, `Twitch did not create the reward: ${reason}`);
+  }
+  manageable.at = 0;
+  const r = data.data[0];
+  console.log(`[redemptions] Created the reward "${r.title}" (${r.cost} points)`);
+  return { id: r.id, title: r.title };
+}
+
+// The reward's main use (reward-uses.js): 'song' | 'random' | 'outfit' | ''
+const roleOf = (id) => require('./reward-uses').useOf(id);
 
 // Undefined when Twitch has no such reward (deleted)
 async function getReward(id) {
@@ -171,8 +197,11 @@ async function listRewards() {
     channel: await channelLogin(),
     rewards: rewards.filter(r => !copies.has(r.id)).map(r => ({
       id: r.id, title: r.title, cost: r.cost, enabled: r.is_enabled, role: roleOf(r.id),
+      tabs: require('./reward-uses').tabsOf(r.id),   // a 🎲 reward's sheet tabs
+      needsText: !!r.is_user_input_required,          // a 🎤 reward needs the viewer's text
       manageable: manageable.ids.has(r.id),
       skipsQueue: !!r.should_redemptions_skip_request_queue,
+      icon: (r.image || r.default_image || {}).url_4x || '',   // 112 × 112; Twitch's standard icon when it has none
       takeover: takeovers[r.id] && !takeovers[r.id].done ? { startedAt: takeovers[r.id].startedAt } : null,
     })).sort((a, b) => (b.role ? 1 : 0) - (a.role ? 1 : 0)),
   };
@@ -194,7 +223,7 @@ async function startTakeover(id) {
 }
 
 // Step 2, once the original is deleted on Twitch: the copy takes its name and state, and the
-// song request system uses the copy
+// song request system uses the copy: its main use (reward-uses.js) and its effect move over
 async function finishTakeover(id) {
   const takeovers = loadTakeovers();
   const t = takeovers[id];
@@ -211,11 +240,9 @@ async function finishTakeover(id) {
     }
     throw err;
   }
-  const { writeEnvValues } = require('./setup-routes');   // here, so tests of this module don't load setup
-  if (process.env.TWITCH_REWARD_ID === id) writeEnvValues({ TWITCH_REWARD_ID: t.copyId });
-  let random = [];
-  try { random = JSON.parse(process.env.TWITCH_RANDOM_REWARDS || '[]'); } catch {}
-  if (random.some(r => r.id === id)) writeEnvValues({ TWITCH_RANDOM_REWARDS: JSON.stringify(random.map(r => r.id === id ? { ...r, id: t.copyId } : r)) });
+  const values = require('./reward-uses').moved(id, t.copyId);
+  if (Object.keys(values).length) require('./setup-routes').writeEnvValues(values);   // here, so tests of this module don't load setup
+  require('./reward-effects').moveReward(id, t.copyId);
   takeovers[id] = { ...t, done: true, doneAt: Date.now() };
   saveTakeovers(takeovers);
   manageable.at = 0;
@@ -285,15 +312,18 @@ function missedFrom(list, since) {
     }));
 }
 
+// The rewards that request a song: 🎤, 🎲 and 🎭 (a mood pick is a song request too): the ending roll's
+// requesters, and not a redemption to thank in the Chat tab
 function songRewardIds() {
   const ids = new Set([process.env.TWITCH_REWARD_ID].filter(Boolean));
   try { for (const r of JSON.parse(process.env.TWITCH_RANDOM_REWARDS || '[]')) if (r.id) ids.add(r.id); } catch {}
+  for (const id of (process.env.MOOD_REWARDS || '').split(',').map(s => s.trim()).filter(Boolean)) ids.add(id);
   for (const id of originalsOf(ids)) ids.add(id);
   return ids;
 }
 
 module.exports = {
-  manageableIds, channelLogin, setStatus, settle, listRewards,
+  manageableIds, channelLogin, setStatus, settle, listRewards, newRewardBody, createReward,
   startTakeover, finishTakeover, cancelTakeover, onRewardRemoved, originalsOf, songRewardIds, copyOf, tempTitle,
   missedSince, missedFrom,
 };

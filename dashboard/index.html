@@ -206,6 +206,7 @@
   .tab.dock-btn { margin-left: auto; }
   .tab.dock-btn[aria-pressed="true"] { color: var(--accent); }
   .tab.dock-btn[hidden] { display: none; }
+  .tab.dock-btn[hidden] + .help-btn { margin-left: auto; }
   .chat-view { flex: 1; background: var(--bg-panel); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; position: relative; }
   .chat-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); }
   .chat-tools input[type="search"] {
@@ -277,6 +278,29 @@
   .reward-row .reward-state.ok { color: var(--good); }
   .reward-row .reward-steps { flex-basis: 100%; color: var(--warn); line-height: 1.5; }
   .reward-row .btn { font-size: calc(12px * var(--ts)); padding: 3px 9px; text-decoration: none; }
+  a.btn { text-decoration: none; }   /* a link that looks like a button */
+  /* 🎟️ Rewards tab: the same columns in every row, under a header; extra lines span the row */
+  #tab-rewards .reward-rows { --rw-cols: minmax(7em, 1.2fr) 4.5em 13em 13em minmax(11em, 1.6fr); }
+  #tab-rewards .reward-row, .reward-head { display: grid; grid-template-columns: var(--rw-cols); align-items: center; gap: 6px 12px; }
+  .reward-head { padding: 0 9px; color: var(--text-dim); font-size: calc(12px * var(--ts)); }
+  .reward-head > :nth-child(2), .reward-row .reward-cost { text-align: right; }
+  .reward-row .reward-cost { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  .reward-row .reward-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+  .reward-row .reward-cell.one-line { flex-wrap: nowrap; }
+  .reward-row .reward-cell select { flex: 1 1 auto; min-width: 0; }
+  .reward-row .reward-go { padding: 3px 7px; }
+  .reward-row .reward-name { overflow-wrap: anywhere; }
+  .reward-row .reward-fx { display: inline-flex; align-items: center; gap: 4px; }
+  .reward-row .reward-more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--text-dim); }
+  .reward-row .reward-more label { display: inline-flex; align-items: center; gap: 3px; }
+  .reward-row .reward-warn { grid-column: 1 / -1; color: var(--warn); line-height: 1.5; }
+  #tab-rewards .reward-row .reward-steps { grid-column: 1 / -1; }
+  #tab-rewards .reward-row .reward-state { flex: 1 1 auto; }
+  @media (max-width: 900px) {
+    .reward-head { display: none; }
+    #tab-rewards .reward-row { grid-template-columns: minmax(0, 1fr) auto; }
+    #tab-rewards .reward-row .reward-cell:not(:first-child) { grid-column: 1 / -1; }
+  }
   .chat-more {
     position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
     background: var(--accent); color: var(--bg); border: none; border-radius: 14px; padding: 5px 14px;
@@ -321,6 +345,13 @@
   .mod-check { display: flex; align-items: center; gap: 6px; font-size: calc(12px * var(--ts)); color: var(--text-dim); cursor: pointer; }
   .mod-menu .mod-check input { padding: 0; }
   .mod-note { color: var(--warn); font-size: calc(12px * var(--ts)); }
+  /* Raid: where the viewers would go, with its own Go / Not now buttons */
+  .mod-confirm {
+    display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; border-radius: 6px;
+    border: 1px solid rgba(var(--warn-rgb), 0.5); background: rgba(var(--warn-rgb), 0.08);
+  }
+  .mod-confirm-text { color: var(--text); font-size: calc(13px * var(--ts)); line-height: 1.45; }
+  .mod-menu .chat-act.go { color: var(--bg); background: var(--warn); border-color: var(--warn); font-weight: 700; }
   .mod-note a { color: var(--info); }
   .chat-compose[hidden], .chat-compose [hidden] { display: none; }
   .chat-replying { display: flex; align-items: center; gap: 6px; font-size: calc(12px * var(--ts)); color: var(--text-dim); margin-bottom: 6px; }
@@ -357,6 +388,8 @@
     .chat-list { flex: none; height: 75vh; }
     .workspace { display: block; }
     .chat-dock, .tab.dock-btn { display: none !important; }   /* no room: the Chat tab only */
+    .tabs { overflow-x: auto; padding: 0 8px; }   /* the tabs scroll sideways instead of squeezing */
+    .tab { flex: none; white-space: nowrap; padding: 9px 10px; }
   }
 
   /* ── Column panels ── */
@@ -484,6 +517,17 @@
     transition: all .15s;
   }
   .pending-del:hover { background: rgba(var(--danger-rgb), 0.15); color: var(--danger); border-color: rgba(var(--danger-rgb), 0.5); }
+
+  /* 🎭 情境點歌: Claude's pick waits here for the streamer (song, why, the line for chat) */
+  .pending-card.mood-card { border-left-color: var(--accent); }
+  .mood-state { font-size: calc(13px * var(--ts)); color: var(--text-dim); margin-bottom: 6px; }
+  .mood-state.err { color: var(--danger); }
+  .mood-song { font-size: calc(15px * var(--ts)); color: var(--text); font-weight: 700; }
+  .mood-song small { font-weight: 400; color: var(--text-dim); }
+  .mood-tags { font-size: calc(12px * var(--ts)); color: var(--text-dim); }
+  .mood-reason { font-size: calc(12px * var(--ts)); color: var(--text-dim); margin: 2px 0 6px; }
+  .mood-line { min-height: 3.2em; resize: vertical; line-height: 1.4; margin-bottom: 6px; }
+  .mood-line-label { font-size: calc(12px * var(--ts)); color: var(--text-dim); }
 
   /* 🔍 Find: lyric sites + YouTube search for a song not on the sheet */
   .find-btn {
@@ -792,6 +836,7 @@
   .fx-state .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--text-strong); background: rgba(var(--accent-rgb), 0.18); }
   .fx-sounds { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .fx-chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--border); border-radius: 10px; padding: 1px 2px 1px 8px; font-size: 12px; color: var(--text); }
+  .fx-icon { vertical-align: middle; border-radius: 4px; }
   .fx-chip button { background: none; border: 0; color: var(--text-dim); cursor: pointer; font-size: 11px; padding: 0 4px; }
   .fx-note { font-size: 12px; color: var(--text-dim); }
   .fx-note.warn, .fx-status.warn { color: var(--warn); }
@@ -868,6 +913,11 @@
   .mode-bar.busy .mode-chip { opacity: 0.5; pointer-events: none; }
   .mode-chip.on { color: var(--bg); background: var(--accent); border-color: var(--accent); }
   .mode-chip.on:hover { background: var(--accent); }
+  /* Leihu playing outside a 🎤 mode (server/sing-check.js): a banner under the top bar */
+  .sing-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 16px;
+    background: color-mix(in srgb, var(--warn) 18%, var(--bg-panel)); border-bottom: 2px solid var(--warn); color: var(--text); }
+  .sing-warn[hidden] { display: none; }
+  .sing-warn .sing-warn-text { flex: 1 1 18em; font-weight: 600; }
   /* What a mode holds (top bar): "⏸ N waiting", the list under it */
   .held-box { position: relative; }
   .held-box[hidden] { display: none; }
@@ -909,6 +959,34 @@
   .modes-status.err { color: var(--danger); }
   .modes-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .modes-head .col-title { flex: 1; }
+  /* 🤖 Bot tab: one card per command / timer */
+  .bot-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .bot-head h3 { flex: 1; }
+  /* 🎟️ Rewards: ＋ New reward */
+  .rw-new { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); }
+  .rw-new[hidden] { display: none; }
+  .rw-new label { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: calc(13px * var(--ts)); color: var(--text-dim); }
+  .rw-new .al-row .btn { margin-left: 0; }
+  .rw-new-wide { width: 100%; }
+  .rw-new-wide .modes-input { flex: 1; min-width: 12em; }
+  .bot-list { display: flex; flex-direction: column; gap: 8px; }
+  .bot-item { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; background: var(--bg-card); }
+  .bot-item.off > :not(.mod-confirm) { opacity: 0.6; }
+  .bot-item .al-row .btn { margin-left: 0; }
+  .bot-item .bot-name { width: 9em; font-weight: 700; }
+  .bot-item .bot-aliases { flex: 1; min-width: 8em; max-width: none; }
+  .bot-item .bot-text { width: 100%; resize: vertical; min-height: 2.4em; line-height: 1.4; }
+  .bot-meta { font-size: calc(12px * var(--ts)); color: var(--text-dim); }
+  .bot-meta.right { margin-left: auto; }
+  .bot-preview { font-size: calc(13px * var(--ts)); color: var(--text); overflow-wrap: anywhere; }
+  .bot-preview:empty { display: none; }
+  .bot-warn { color: var(--warn); font-size: calc(13px * var(--ts)); }
+  .bot-warn[hidden] { display: none; }
+  .bot-vars { font-size: calc(13px * var(--ts)); color: var(--text-dim); }
+  .bot-vars summary { cursor: pointer; color: var(--text); }
+  .bot-vars dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin-top: 6px; }
+  .bot-vars dt { font-family: monospace; color: var(--accent); }
+  @media (max-width: 600px) { .bot-vars dl { grid-template-columns: 1fr; } .bot-vars dd { margin-bottom: 4px; } }
   .mode-card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px; }
   .mode-card.active { border-color: var(--accent); }
   .mode-card.dragging { opacity: 0.6; border-style: dashed; }
@@ -985,6 +1063,11 @@
   </button>
 </div>
 
+<!-- Leihu plays while the mode on isn't for singing (server/sing-check.js): switch with one click -->
+<div class="sing-warn" id="sing-warn" role="alert" hidden></div>
+<!-- Twitch permissions the login lacks (authorized before the app asked for them): what waits, and authorize again -->
+<div class="sing-warn" id="perm-warn" role="alert" hidden></div>
+
 <!-- 🎨 Look & overlays (top bar): what isn't one tab's — the dashboard's and the overlays' themes and text
      sizes (shared/themes.css, server/look.js), the overlays' opacity / brightness / language, every overlay's
      Browser Source address, and the version -->
@@ -1049,7 +1132,7 @@
   <section>
     <h3 data-i18n="dash.set.versionTitle">Version</h3>
     <p class="setting-hint"><span id="app-version">…</span> ·
-      <a href="https://github.com/sheng7337/twitch-song-request-system/releases" target="_blank" rel="noopener" data-i18n="dash.set.releases">What's new in each release</a> ·
+      <a href="https://github.com/samael-leung/twitch-song-request-system/blob/leihu-song-request-sync/CHANGELOG.md" target="_blank" rel="noopener" data-i18n="dash.set.releases">What's new in each release</a> ·
       <a href="#" onclick="openLogs(event)" data-i18n="dash.set.logs" data-i18n-title="dash.set.logsTip">📂 This run's logs</a></p>
   </section>
 </div>
@@ -1062,8 +1145,12 @@
   <button class="tab" role="tab" id="tabbtn-modes" data-tab="modes" aria-controls="tab-modes" onclick="showTab('modes')" data-i18n="dash.tab.modes">🎛 Modes</button>
   <button class="tab" role="tab" id="tabbtn-outfits" data-tab="outfits" aria-controls="tab-outfits" onclick="showTab('outfits')"><span data-i18n="dash.tab.outfits">👕 Outfits</span><span class="tab-count" id="outfit-count" hidden></span></button>
   <button class="tab" role="tab" id="tabbtn-alerts" data-tab="alerts" aria-controls="tab-alerts" onclick="showTab('alerts')" data-i18n="dash.tab.alerts">🔔 Alerts</button>
+  <button class="tab" role="tab" id="tabbtn-rewards" data-tab="rewards" aria-controls="tab-rewards" onclick="showTab('rewards')" data-i18n="dash.tab.rewards">🎟️ Rewards</button>
+  <button class="tab" role="tab" id="tabbtn-bot" data-tab="bot" aria-controls="tab-bot" onclick="showTab('bot')" data-i18n="dash.tab.bot">🤖 Bot</button>
   <!-- The chat beside the other tabs: open / close (placeChat) -->
   <button class="tab dock-btn" id="dock-btn" type="button" onclick="toggleChatDock()" aria-pressed="false">💬<span class="tab-count" id="dock-unread" hidden></span> <span id="dock-arrow">◂</span></button>
+  <!-- ❓ How the open tab works: its page in docs/tabs, in the dashboard's language (openHelp) -->
+  <button class="tab help-btn" id="help-btn" type="button" onclick="openHelp()" data-i18n-title="dash.helpTip" data-i18n-aria-label="dash.helpTip">❓</button>
 </nav>
 
 <!-- Node.js lacks security fixes (server/node-check.js). Closing it hides it until the page is opened again. -->
@@ -1127,6 +1214,15 @@
         <p class="setting-hint" id="obs-sound-hint"></p>
         <div class="step-buttons">
           <button class="btn" id="obs-sound-open" onclick="openStreamWindow()" data-i18n="dash.set.obsSoundOpen">🔊 Open the stream window</button>
+        </div>
+      </section>
+      <!-- The prompter (dashboard/prompter.html): lyrics, progress and chat on a tablet behind the mic shield -->
+      <section id="settings-prompter">
+        <h3 data-i18n="dash.set.prompterTitle">📱 Lyrics and chat on a tablet</h3>
+        <p class="setting-hint" data-i18n="dash.set.prompterHint">For a tablet or phone behind the mic shield: Leihu's lyrics as they play, the song's progress and the chat. It only shows — nothing on it changes Leihu or the stream. Open the address on the device (same Wi-Fi as this PC); on an iPad, Share → Add to Home Screen opens it full screen.</p>
+        <ul class="setting-hint" id="prompter-addresses"></ul>
+        <div class="step-buttons">
+          <a class="btn" style="text-decoration:none" href="/prompter" target="_blank" rel="noopener" data-i18n="dash.set.prompterOpen">📱 Open the prompter here</a>
         </div>
       </section>
       <section id="settings-ready">
@@ -1222,18 +1318,30 @@
       </label>
       <p class="setting-hint" data-i18n="dash.chat.songNotesHint">When chat names a song from the sheet, the song overlay briefly shows when it was last sung.</p>
     </section>
+    <!-- Which clips !so picks from (server/newest-clips.js) -->
+    <section>
+      <h3 data-i18n="dash.chat.soClipsTitle">Shoutout clips (!so)</h3>
+      <label class="setting">
+        <span class="setting-name" data-i18n="dash.chat.soClips">Pick from</span>
+        <select class="lang-select" id="so-clips" onchange="saveShoutoutClips()">
+          <option value="newest" data-i18n="dash.chat.soNewest">The newest 50</option>
+          <option value="top" data-i18n="dash.chat.soTop">The 20 most viewed</option>
+        </select>
+      </label>
+      <p class="setting-hint" data-i18n="dash.chat.soClipsHint"></p>
+      <label class="setting">
+        <input type="checkbox" id="clip-level" checked onchange="saveClipLevel()" />
+        <span data-i18n="dash.chat.clipLevel">🔊 Even out clip volume</span>
+      </label>
+      <p class="setting-hint" data-i18n="dash.chat.clipLevelHint"></p>
+    </section>
     <!-- !endingtk (server/ending-credits.js) -->
     <section>
       <h3 data-i18n="dash.chat.creditsTitle">Ending roll (!endingtk)</h3>
       <p class="setting-hint" data-i18n="dash.chat.creditsHint"></p>
       <p class="setting-hint" id="credits-now"></p>
       <p class="setting-hint" id="credits-follows"></p>
-    </section>
-    <!-- Channel-point rewards: which the app manages (✓ / ↩ in the chat), taking over ones made on Twitch (server/redemptions.js) -->
-    <section>
-      <h3 data-i18n="dash.chat.rewardsTitle">Channel-point rewards</h3>
-      <p class="setting-hint" data-i18n="dash.chat.rewardsHint"></p>
-      <div class="reward-rows" id="reward-rows"></div>
+      <p class="setting-hint" id="credits-bits"></p>
     </section>
   </div>
 </div>
@@ -1277,7 +1385,7 @@
       <div class="al-row" id="fx-controls"></div>
       <p class="fx-status" id="fx-status"></p>
       <div class="al-kinds" id="fx-list"></div>
-      <div class="al-row"><select class="modes-input" id="fx-add"></select></div>
+      <p class="setting-hint"><span data-i18n="dash.fx.addHere"></span> <a class="btn" href="#rewards" data-i18n="dash.rewards.go">→ 🎟️ Rewards</a></p>
     </section>
     <section class="modes-box">
       <h3 data-i18n="dash.alerts.recentTitle">Latest alerts</h3>
@@ -1298,12 +1406,92 @@
       <h3 data-i18n="dash.outfits.settingsTitle">Redemptions</h3>
       <p class="setting-hint" data-i18n="dash.outfits.rewardsHint"></p>
       <div class="outfit-rewards" id="outfit-rewards"></div>
+      <p class="setting-hint"><span data-i18n="dash.outfits.rewardsWhere"></span> <a class="btn" href="#rewards" data-i18n="dash.rewards.go">→ 🎟️ Rewards</a></p>
       <label class="modes-row">
         <span data-i18n="dash.outfits.minutes">Back to the default outfit after</span>
         <input type="number" class="cooldown-input" id="outfit-minutes" min="0" max="1440" step="1" onchange="saveOutfits({ minutes: Number(this.value) || 0 })" />
         <span id="outfit-minutes-unit"></span>
       </label>
       <p class="setting-hint" data-i18n="dash.outfits.minutesHint"></p>
+    </section>
+  </div>
+</div>
+
+<!-- 🎟️ Rewards: what each channel-point reward is for (server/reward-uses.js), its effect, and taking over
+     ones made on Twitch (server/redemptions.js) -->
+<div class="tab-page" id="tab-rewards" role="tabpanel" aria-labelledby="tabbtn-rewards" hidden>
+  <div class="modes-page">
+    <section class="modes-box">
+      <div class="bot-head">
+        <h3 data-i18n="dash.rewards.title">🎟️ Channel-point rewards</h3>
+        <button class="btn add" type="button" id="rw-new-open" data-i18n="dash.rewards.new">＋ New reward</button>
+      </div>
+      <p class="setting-hint" data-i18n="dash.rewards.intro"></p>
+      <form class="rw-new" id="rw-new" hidden>
+        <div class="al-row">
+          <label><span data-i18n="dash.rewards.newName">Name</span> <input class="modes-input" name="title" maxlength="45" required></label>
+          <label><span data-i18n="dash.rewards.newCost">Points</span> <input type="number" class="cooldown-input" name="cost" min="1" step="1" value="500" required></label>
+          <label><span data-i18n="dash.rewards.col.use">Use</span> <select class="modes-input" name="use"></select></label>
+        </div>
+        <label class="rw-new-wide"><span data-i18n="dash.rewards.newPrompt">Description viewers see (optional)</span>
+          <input class="modes-input" name="prompt" maxlength="200"></label>
+        <label><input type="checkbox" name="textRequired"> <span data-i18n="dash.rewards.newText">Viewers must type something</span></label>
+        <p class="setting-hint" data-i18n="dash.rewards.newHint"></p>
+        <div class="al-row">
+          <button class="btn add" type="submit" data-i18n="dash.rewards.newCreate">＋ Create on Twitch</button>
+          <button class="btn" type="button" id="rw-new-cancel" data-i18n="dash.rewards.newCancel">Cancel</button>
+        </div>
+      </form>
+      <div class="reward-rows" id="reward-rows"></div>
+      <p class="setting-hint" data-i18n="dash.chat.rewardsHint"></p>
+    </section>
+    <section class="modes-box" id="mood-box">
+      <h3 data-i18n="dash.mood.title">🎭 Mood requests</h3>
+      <p class="setting-hint" data-i18n="dash.mood.intro"></p>
+      <div class="modes-row">
+        <span id="mood-key-state"></span>
+        <input type="password" class="modes-input" id="mood-key" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" data-i18n-aria-label="dash.mood.keyLabel">
+        <button class="btn" type="button" data-mood="save-key" data-i18n="dash.mood.saveKey">Save key</button>
+        <button class="btn danger" type="button" data-mood="clear-key" data-i18n="dash.mood.clearKey">Remove key</button>
+      </div>
+      <p class="setting-hint"><span data-i18n="dash.mood.keyHint"></span> <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a></p>
+      <div class="modes-row">
+        <span id="mood-tag-state"></span>
+        <button class="btn" type="button" data-mood="tag" data-i18n="dash.mood.tag">🏷 Tag songs by mood</button>
+      </div>
+      <p class="setting-hint" data-i18n="dash.mood.tagHint"></p>
+      <p class="setting-hint" id="mood-spent"></p>
+    </section>
+  </div>
+</div>
+
+<!-- 🤖 Chat bot: commands and timers, instead of Nightbot (server/bot.js) -->
+<div class="tab-page" id="tab-bot" role="tabpanel" aria-labelledby="tabbtn-bot" hidden>
+  <div class="modes-page">
+    <section class="modes-box">
+      <h3 data-i18n="dash.bot.title">🤖 Chat bot</h3>
+      <p class="setting-hint" data-i18n="dash.bot.intro"></p>
+      <p class="bot-warn" id="bot-warn" hidden></p>
+    </section>
+    <section class="modes-box">
+      <div class="bot-head">
+        <h3 data-i18n="dash.bot.commandsTitle">Commands</h3>
+        <button class="btn add" type="button" data-bot="add-command" data-i18n="dash.bot.addCommand">＋ New command</button>
+      </div>
+      <p class="setting-hint" data-i18n="dash.bot.commandsHint"></p>
+      <div class="bot-list" id="bot-commands"></div>
+      <details class="bot-vars">
+        <summary data-i18n="dash.bot.varsTitle">Variables you can put in a reply</summary>
+        <dl id="bot-vars"></dl>
+      </details>
+    </section>
+    <section class="modes-box">
+      <div class="bot-head">
+        <h3 data-i18n="dash.bot.timersTitle">Timers</h3>
+        <button class="btn add" type="button" data-bot="add-timer" data-i18n="dash.bot.addTimer">＋ New timer</button>
+      </div>
+      <p class="setting-hint" data-i18n="dash.bot.timersHint"></p>
+      <div class="bot-list" id="bot-timers"></div>
     </section>
   </div>
 </div>
@@ -1328,7 +1516,7 @@
   <section>
     <h3 data-i18n="dash.set.tabsTitle">Sheet tabs</h3>
     <div class="tab-picks" id="tab-picks"></div>
-    <p class="setting-hint" data-i18n="dash.set.tabsHint">Ticked tabs can be requested, picked by the random reward and searched by the 🔗 link finder.</p>
+    <p class="setting-hint" data-i18n="dash.set.tabsHint">Songs you're still practising: Pending's "＋ Add to" adds songs here.</p>
   </section>
   <section>
     <h3 data-i18n="dash.set.randomTitle">Random song reward</h3>
@@ -1442,6 +1630,8 @@ function connect() {
     document.getElementById('dot').classList.remove('off'); clearTimeout(reconnectTimer);
     ws.send(JSON.stringify({ type: 'chat-subscribe' }));
     loadWaiting();
+    loadSingCheck();
+    loadPermissions();
     loadChat();   // fills in chat missed while disconnected
     loadModes(currentTab === 'modes');
     loadOutfits();
@@ -1458,10 +1648,12 @@ function connect() {
       else if (m.type === 'chat-announced') applyAnnounced(m.ids, m.done);
       else if (m.type === 'chat-session') loadChatSession().then(() => { linkSession(); rerenderChat(); });
       else if (m.type === 'modes') onModesMessage(m);
+      else if (m.type === 'sing-check') onSingCheck(m);
       else if (m.type === 'media-waiting') onWaiting(m.waiting, true);
       else if (m.type === 'outfits') { outfits.status = m; paintOutfits(); }
       else if (m.type === 'alert') onAlertMessage(m.alert);
       else if (m.type === 'reward-effects') onEffectsMessage(m.status);
+      else if (m.type === 'rewards-changed') onRewardsChanged();
       else if (m.type === 'ending-raid') onEndingRaid(m);
       else if (m.type === 'settings') applyLook(m);
     } catch(_){}
@@ -1568,6 +1760,7 @@ function render() {
   document.getElementById('pending-badge').textContent = pendingList.length;
   document.getElementById('pending-empty').style.display = pendingList.length === 0 ? 'block' : 'none';
   document.getElementById('pending-list').innerHTML = pendingList.map((item, i) => {
+    if (item.mood) return moodCardHtml(item, i);
     const isDragged = !item.originalRequest;  // dragged manually — no viewer input
     const hasMatch = item.confidence !== null;
     const confLabel = hasMatch ? t('dash.pending.match', { n: item.confidence }) : t('dash.pending.noMatch');
@@ -1729,6 +1922,66 @@ function pickCandidate(pendingIndex, candidateIndex) {
   api('accept-pending', { index: pendingIndex, candidateIndex });
 }
 
+// ── 🎭 情境點歌 (server/mood.js) ── Claude's pick for a viewer's mood waits here: the song, why (for you only)
+// and the line for chat in 中文 and English, either of which you can change. ✓ 中文 / ✓ English queues the song and
+// posts that line; 🔁 asks for another
+// song; ✕ refunds. What you type in the line survives the list being redrawn (any queue change).
+const moodDrafts = {};
+const moodDraftKey = (item, lang) => `${item.addedAt}|${lang}|${(item.mood.lines || {})[lang] || ''}`;
+
+function moodCardHtml(item, i) {
+  const m = item.mood;
+  const head = `<div class="pending-top"><span class="pending-original" title="${tHtml('dash.pending.viewerTyped', { text: m.text })}">🎭 ❝ ${esc(m.text || t('dash.mood.noText'))}</span></div>`
+    + `<div class="pending-req">@${esc(item.requester)}</div>`;
+  const repick = `<button class="find-btn" onclick="moodRepick(${i})" title="${esc(t('dash.mood.repickTitle'))}"${m.state === 'thinking' ? ' disabled' : ''}>${esc(t('dash.mood.repick'))}</button>`;
+  const refuse = `<button class="pending-del" onclick="deleteSong('pending',${i})" title="${esc(t('dash.mood.refuseTitle'))}">✕</button>`;
+  let body;
+  if (m.state === 'thinking') {
+    body = `<div class="mood-state">${esc(t('dash.mood.thinking'))}</div><div class="pending-actions">${repick}${refuse}</div>`;
+  } else if (m.state === 'failed') {
+    body = `<div class="mood-state err">${esc(I18N.server(m, 'dash.toast.requestFailed'))}</div><div class="pending-actions">${repick}${refuse}</div>`;
+  } else {
+    const lines = m.lines || {};
+    const box = (lang) => {
+      const key = moodDraftKey(item, lang);
+      return `<label class="mood-line-label" for="mood-line-${lang}-${i}">${esc(t('dash.mood.line.' + lang))}</label>`
+        + `<textarea class="pending-field mood-line" id="mood-line-${lang}-${i}" data-mood-draft="${esc(key)}" maxlength="500">${esc(moodDrafts[key] ?? lines[lang] ?? '')}</textarea>`;
+    };
+    const tags = m.tags ? `<div class="mood-tags">${esc(m.tags.tags.join('、'))} · ${esc(m.tags.about)}</div>` : '';
+    body = `<div class="mood-song">${esc(item.title)}${item.artist ? ` <small>${esc(item.artist)}</small>` : ''}</div>${tags}`
+      + (m.reason ? `<div class="mood-reason">💭 ${esc(m.reason)}</div>` : '')
+      + `<div class="mood-line-label">${esc(t('dash.mood.lineLabel'))}</div>` + box('zh') + box('en')
+      + `<div class="pending-actions"><button class="accept-btn" onclick="moodSend(${i}, 'zh')">${esc(t('dash.mood.sendZh'))}</button>`
+      + `<button class="accept-btn" onclick="moodSend(${i}, 'en')">${esc(t('dash.mood.sendEn'))}</button>${repick}${refuse}</div>`;
+  }
+  return `<div class="pending-card mood-card" id="pending-card-${i}">${head}${body}</div>`;
+}
+
+document.getElementById('pending-list').addEventListener('input', (e) => {
+  if (e.target.dataset.moodDraft) moodDrafts[e.target.dataset.moodDraft] = e.target.value;
+});
+
+async function moodPost(url, body) {
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(I18N.server(out, 'dash.toast.requestFailed'));
+    return out;
+  } catch (err) { showToast(err.message, true); return null; }
+}
+
+async function moodSend(i, lang) {
+  const box = document.getElementById(`mood-line-${lang}-${i}`);
+  const out = await moodPost('/api/accept-pending', { index: i, moodLine: box ? box.value : undefined });
+  if (!out) return;
+  if (out.posted === false) showToast(t('dash.mood.notPosted', { message: I18N.server(out, 'dash.toast.requestFailed') }), true);
+  else showToast(t(out.posted ? 'dash.mood.sent' : 'dash.mood.queued'));
+}
+
+function moodRepick(i) {
+  moodPost('/api/mood/repick', { index: i });
+}
+
 // ── 🔍 Find: songs not on the sheet ────────────────────────────────────────────
 // The video picked (or link pasted) on each pending card, by the request's addedAt,
 // so a re-render (any queue change) keeps the streamer's choice.
@@ -1856,13 +2109,22 @@ async function loadHistory() {
   } catch(_) {}
 }
 
-// This copy's version, in the Song Queue ⚙ and on the title's hover
+// This copy's version, in the Song Queue ⚙ and on the title's hover; ❓ opens the docs of this version
+let appVersion = '';
 async function loadVersion() {
   try {
     const { version } = await (await fetch('/api/version')).json();
+    appVersion = version;
     document.getElementById('app-version').textContent = version;
     document.querySelector('.topbar-title').title = version;
   } catch(_) {}
+}
+
+// Integration releases live on this branch; newer help pages may postdate upstream's release tag.
+function openHelp() {
+  const ref = 'leihu-song-request-sync';
+  const page = currentTab + (I18N.getLang() === 'en' ? '' : '_zh_TW');
+  window.open(`https://github.com/samael-leung/twitch-song-request-system/blob/${ref}/docs/tabs/${page}.md`, '_blank', 'noopener');
 }
 
 let nodeStatus = null;
@@ -1888,8 +2150,11 @@ async function loadSettings() {
     document.getElementById('cooldown-input').value = settings.randomCooldownDays;
     cooldownDays = settings.randomCooldownDays;
     document.getElementById('pick-mode').value = settings.randomPickMode || 'weighted';
-    sheetTabs = { all: settings.sheetTabs || [], excluded: settings.excludedTabs || [] };
+    document.getElementById('so-clips').value = settings.shoutoutClips || 'newest';
+    document.getElementById('clip-level').checked = settings.clipLevel !== false;
+    sheetTabs = { all: settings.sheetTabs || [], practice: settings.practiceTab || '' };
     paintSheetTabs();
+    paintRewards();   // 🎤 / 🎲 rewards' tab ticks
     document.getElementById('chat-song-notes').checked = settings.songNotes !== false;
     if (settings.chatOverlay) paintChatOverlay(settings.chatOverlay);
     document.getElementById('opacity-input').value = settings.panelBgAlpha;
@@ -1985,12 +2250,23 @@ function toggleTabConfig(tab, open) {
   const panel = document.getElementById('config-' + tab);
   if (!panel) return;   // a tab without settings
   panel.hidden = open === undefined ? !panel.hidden : !open;
-  if (tab === 'chat' && !panel.hidden) { loadCredits(); loadRewards(); }
+  if (tab === 'chat' && !panel.hidden) loadCredits();
+  if (tab === 'leihu' && !panel.hidden) loadPrompterAddresses();
   const btn = document.querySelector(`.tab-config-btn[aria-controls="config-${tab}"]`);
   if (!btn) return;
   btn.setAttribute('aria-expanded', String(!panel.hidden));
   // Opens just under the tab's top row, so its ⚙ stays in view
   if (!panel.hidden) panel.style.top = `${Math.max(0, btn.getBoundingClientRect().bottom - panel.parentElement.getBoundingClientRect().top + 8)}px`;
+}
+
+// The prompter's addresses another device on this network can open
+async function loadPrompterAddresses() {
+  const list = document.getElementById('prompter-addresses');
+  try {
+    const urls = await (await fetch('/api/prompter/addresses')).json();
+    list.innerHTML = urls.length ? urls.map(u => `<li><code>${esc(u)}</code></li>`).join('')
+      : `<li>${esc(t('dash.set.prompterNoNetwork'))}</li>`;
+  } catch (_) { list.innerHTML = ''; }
 }
 
 function closeTabConfigs() {
@@ -2036,38 +2312,65 @@ async function savePickMode() {
   }
 }
 
-// Song Queue ⚙ → Sheet tabs (server/song-tabs.js): a tick per tab; unticked ones are left out of requests,
-// random picks and the link finder. The first one left out is where Pending's "＋ Add to" puts songs.
-let sheetTabs = { all: [], excluded: [] };
-
-function paintSheetTabs() {
-  const box = document.getElementById('tab-picks');
-  const all = [...sheetTabs.all, ...sheetTabs.excluded.filter(n => !sheetTabs.all.includes(n))];
-  if (!all.length) { box.innerHTML = `<p class="setting-hint">${esc(t('dash.set.tabsNone'))}</p>`; return; }
-  box.innerHTML = all.map(name => {
-    const note = name === sheetTabs.excluded[0] ? ` <span class="tab-pick-note">${esc(t('dash.set.tabsPractice'))}</span>` : '';
-    return `<label class="setting"><input type="checkbox" data-sheet-tab="${esc(name)}"${sheetTabs.excluded.includes(name) ? '' : ' checked'} onchange="saveSheetTabs()" /> <span>${esc(name)}</span>${note}</label>`;
-  }).join('');
-}
-
-async function saveSheetTabs() {
-  const boxes = [...document.querySelectorAll('#tab-picks [data-sheet-tab]')];
-  if (!boxes.some(b => b.checked)) { showToast(t('dash.toast.tabsAllOff'), true); paintSheetTabs(); return; }
-  boxes.forEach(b => { b.disabled = true; });
+async function saveShoutoutClips() {
+  const sel = document.getElementById('so-clips');
   try {
     const res = await fetch('/api/settings', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ excludedTabs: boxes.filter(b => !b.checked).map(b => b.dataset.sheetTab) }),
+      body: JSON.stringify({ shoutoutClips: sel.value }),
+    });
+    if (!res.ok) throw new Error('save failed');
+    showToast(t('dash.toast.soClipsSet', { name: sel.options[sel.selectedIndex].text }));
+  } catch(_) {
+    showToast(t('dash.toast.soClipsFailed'), true);
+  }
+}
+
+async function saveClipLevel() {
+  const box = document.getElementById('clip-level');
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clipLevel: box.checked }),
+    });
+    if (!res.ok) throw new Error('save failed');
+    showToast(t(box.checked ? 'dash.toast.clipLevelOn' : 'dash.toast.clipLevelOff'));
+  } catch(_) {
+    box.checked = !box.checked;
+    showToast(t('dash.toast.clipLevelFailed'), true);
+  }
+}
+
+// Song Queue ⚙ → Practice tab (server/song-tabs.js): where Pending's "＋ Add to" puts songs; never requested
+// or drawn. Which tabs 🎤 and each 🎲 take is in the 🎟️ Rewards tab.
+let sheetTabs = { all: [], practice: '' };
+const offeredTabs = () => (sheetTabs.all || []).filter(n => n !== sheetTabs.practice);   // for the rewards' ticks
+
+function paintSheetTabs() {
+  const box = document.getElementById('tab-picks');
+  const all = sheetTabs.all.includes(sheetTabs.practice) || !sheetTabs.practice ? sheetTabs.all : [...sheetTabs.all, sheetTabs.practice];
+  if (!all.length) { box.innerHTML = `<p class="setting-hint">${esc(t('dash.set.tabsNone'))}</p>`; return; }
+  box.innerHTML = `<label class="setting"><span class="setting-name">${esc(t('dash.set.practiceTab'))}</span>
+    <select class="modes-input" id="practice-tab" onchange="savePracticeTab(this)">${['', ...all].map(n =>
+      `<option value="${esc(n)}"${n === sheetTabs.practice ? ' selected' : ''}>${esc(n || t('dash.set.practiceNone'))}</option>`).join('')}</select></label>`;
+}
+
+async function savePracticeTab(sel) {
+  sel.disabled = true;
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ practiceTab: sel.value }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(I18N.server(data, 'dash.toast.tabsFailed'));
-    sheetTabs.excluded = data.excludedTabs;
-    loadSongList();
-    showToast(t('dash.toast.tabsSet', { count: data.songCount }));
+    sheetTabs.practice = data.practiceTab;
+    showToast(t('dash.toast.practiceSet', { tab: data.practiceTab || t('dash.set.practiceNone') }));
   } catch (err) {
     showToast(err.message || t('dash.toast.tabsFailed'), true);
   }
   paintSheetTabs();
+  paintRewards();
 }
 
 async function saveCooldown() {
@@ -2365,8 +2668,8 @@ async function pollLeihu() {
 }
 
 // ── Tabs ── Each tab is a button in .tabs and a .tab-page; #leihu in the address keeps the tab
-// on reload. Planned: chat room, rewards, OBS / Streamlabs control — add them here and in the markup.
-const TABS = ['queue', 'leihu', 'chat', 'modes', 'outfits', 'alerts'];
+// on reload. Planned: OBS / Streamlabs control — add them here and in the markup.
+const TABS = ['queue', 'leihu', 'chat', 'modes', 'outfits', 'alerts', 'rewards', 'bot'];
 let currentTab = 'queue';
 
 function showTab(name) {
@@ -2387,6 +2690,8 @@ function showTab(name) {
   if (name === 'modes') loadModes(true);
   if (name === 'outfits') { loadOutfits(); loadOutfitRewards(); }
   if (name === 'alerts') loadAlerts();
+  if (name === 'rewards') { loadRewards(); loadMood(); }
+  if (name === 'bot') loadBot();
   paintOutfitPick();
 }
 
@@ -2541,12 +2846,13 @@ function paintBulk() {
   else if (c.linked < c.songs) step('step1-status', 'dash.set.step1.some', { linked: c.linked, songs: c.songs, missing: c.songs - c.linked });
   else step('step1-status', 'dash.set.step1.all', { songs: c.songs }, true);
   if (!leihuStatus.online) step('step2-status', 'dash.set.step2.offline', {});
+  else if (leihuStatus.youtubeOff) step('step2-status', 'dash.leihuYtOff', {});
   else if (!c || c.todo == null) step('step2-status', null, {});
   else if (!c.linked) step('step2-status', 'dash.set.step2.noLinks', {});
   else if (c.todo) step('step2-status', 'dash.set.step2.todo', { todo: c.todo, ready: c.linked - c.todo, linked: c.linked });
   else step('step2-status', 'dash.set.step2.all', { linked: c.linked }, true);
   document.getElementById('bulk-start').hidden = running;
-  document.getElementById('bulk-start').disabled = !leihuStatus.online || !(c && c.todo);
+  document.getElementById('bulk-start').disabled = !leihuStatus.online || leihuStatus.youtubeOff || !(c && c.todo);
   document.getElementById('bulk-stop').hidden = !running;
   const el = document.getElementById('bulk-progress');
   const p = { done: b.done, failed: b.failed, total: b.total, current: b.current, reason: b.reason };
@@ -2555,10 +2861,11 @@ function paintBulk() {
     : b.state === 'paused' || b.state === 'stopped' ? b.state : null;
   el.hidden = !key;
   el.textContent = key ? t('dash.set.bulk.' + key, p) : '';
-  // While preparing runs (or stopped for YouTube), its progress also shows in the Leihu tab's header
+  // While preparing runs (or stopped for YouTube), its progress also shows in the Leihu tab's header;
+  // so does Leihu 2.3.1+'s YouTube downloads being off
   const mini = document.getElementById('leihu-bulk-mini');
-  mini.hidden = !(running || b.state === 'paused');
-  mini.textContent = mini.hidden ? '' : el.textContent;
+  mini.hidden = !(running || b.state === 'paused' || leihuStatus.youtubeOff);
+  mini.textContent = mini.hidden ? '' : leihuStatus.youtubeOff ? t('dash.leihuYtOff') : el.textContent;
   mini.title = mini.textContent;
 }
 
@@ -2579,6 +2886,7 @@ async function bulkAction(action) {
 }
 
 async function onBadgeClick(entry, st) {
+  if (st.state === 'missing' && leihuStatus.youtubeOff) { showToast(t('dash.leihuYtOff'), true, 8000); return; }
   if (st.state === 'missing' || (st.state === 'failed' && !st.manual)) {
     await fetch('/api/leihu/prepare', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2842,6 +3150,11 @@ function markWords(text, words) {
   if (!words.length) return esc(text);
   const re = new RegExp(`(${words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
   return String(text).split(re).map((s, i) => i % 2 ? `<mark>${esc(s)}</mark>` : esc(s)).join('');
+}
+
+// A time of day in the dashboard's language ("11:40 PM" / "下午11:40"), not Windows'
+function clockTime(at) {
+  return new Date(at).toLocaleTimeString(I18N.getLang(), { hour: '2-digit', minute: '2-digit' });
 }
 
 function chatTime(at) {
@@ -3122,6 +3435,7 @@ async function sendChatMessage(e) {
 async function loadCredits() {
   const now = document.getElementById('credits-now');
   const follows = document.getElementById('credits-follows');
+  const bits = document.getElementById('credits-bits');
   try {
     const c = await (await fetch('/api/credits')).json();
     now.textContent = c.groups.length
@@ -3130,15 +3444,21 @@ async function loadCredits() {
     follows.innerHTML = c.follows === 'on' ? esc(t('dash.chat.followsOn'))
       : c.follows === 'no-permission' ? `${esc(t('dash.chat.followsNoPermission'))} <a href="/setup?reauth=1">${esc(t('dash.chat.followsAuthorize'))}</a>`
       : c.follows === 'failed' ? esc(t('dash.chat.followsFailed')) : '';
+    // Bits spent on Power-ups (bits:read, asked for since 2026.11-4)
+    bits.innerHTML = c.bits === 'on' ? esc(t('dash.chat.bitsOn'))
+      : c.bits === 'no-permission' ? `${esc(t('dash.chat.bitsNoPermission'))} <a href="/setup?reauth=1">${esc(t('dash.chat.followsAuthorize'))}</a>`
+      : c.bits === 'failed' ? esc(t('dash.chat.bitsFailed')) : '';
   } catch(_) {
     now.textContent = '';
     follows.textContent = '';
+    bits.textContent = '';
   }
 }
 
-// Chat ⚙ → Channel-point rewards. Taking over one made on Twitch (server/redemptions.js): the app makes
-// a hidden copy, the streamer deletes the original on Twitch, the copy takes its place (by itself when
-// Twitch reports the delete; "I've deleted it" checks at once).
+// 🎟️ Rewards tab: every reward, what it's for (one main use: 🎤 / 🎲 / 👕, server/reward-uses.js) and its
+// 🎟️ effect (on top of any use; set up in the Alerts tab). Taking over one made on Twitch
+// (server/redemptions.js): the app makes a hidden copy, the streamer deletes the original on Twitch, the
+// copy takes its place (by itself when Twitch reports the delete; "I've deleted it" checks at once).
 let rewardsView = null;
 async function loadRewards() {
   const box = document.getElementById('reward-rows');
@@ -3166,26 +3486,123 @@ function paintRewards() {
   if (!rewardsView) return;
   const ch = rewardsView.channel;
   const page = `https://dashboard.twitch.tv/${ch ? `u/${encodeURIComponent(ch)}/` : ''}viewer-rewards/channel-points/rewards`;
-  document.getElementById('reward-rows').innerHTML = rewardsView.rewards.map(r => {
-    const tags = (r.role ? `<span class="chat-tag">${esc(t('dash.chat.rewardRole.' + r.role))}</span>` : '')
-      + (r.enabled ? '' : `<span class="chat-tag">${esc(t('dash.chat.rewardOff'))}</span>`);
+  const rows = rewardsView.rewards.map(r => {
+    const song = r.role === 'song';
+    const uses = ['', 'song', 'random', 'outfit', 'mood'].map(u =>
+      `<option value="${u}"${r.role === u ? ' selected' : ''}>${esc(t('dash.rewards.use.' + (u || 'none')))}</option>`).join('');
+    const go = (tab, label) => `<a class="btn reward-go" href="#${tab}" data-rw-go="${tab}" title="${esc(t(label))}" aria-label="${esc(t(label))}">⚙</a>`;
+    // name · cost · use · effect · manage, then the lines under the row
+    const cells = `<span class="reward-cell"><span class="reward-name">${esc(r.title)}</span>`
+        + (r.enabled ? '' : `<span class="chat-tag">${esc(t('dash.chat.rewardOff'))}</span>`) + '</span>'
+      + `<span class="reward-cost">${r.cost}</span>`
+      + `<span class="reward-cell one-line"><select class="modes-input" data-rw-use aria-label="${esc(t('dash.rewards.col.use'))}"${song ? ` disabled title="${esc(t('dash.rewards.songFixed'))}"` : ''}>${uses}</select>`
+        + (r.role === 'outfit' ? go('outfits', 'dash.rewards.goOutfits') : '') + '</span>'
+      + `<span class="reward-cell one-line"><label class="reward-fx"><input type="checkbox" data-rw-fx${r.effect ? ' checked' : ''}> ${esc(t('dash.rewards.effect'))}</label>`
+        + (r.effect ? go('alerts', 'dash.rewards.goEffect') : '') + '</span>';
+    const under = (r.role === 'random' || song ? `<div class="reward-more">${esc(t(song ? 'dash.rewards.songTabs' : 'dash.rewards.tabs'))} ${offeredTabs().map(n =>
+          `<label><input type="checkbox" data-rw-tab="${esc(n)}"${(r.tabs || []).includes(n) ? ' checked' : ''}> ${esc(n)}</label>`).join('')}</div>` : '')
+      + (song && !r.needsText ? `<div class="reward-warn">${esc(t('dash.rewards.needsText'))}</div>` : '')
+      + (r.role === 'mood' && !r.needsText ? `<div class="reward-warn">${esc(t('dash.rewards.moodNeedsText'))}</div>` : '')
+      + (song ? `<div class="reward-more">${esc(t('dash.rewards.songFixed'))}</div>` : '')
+      // 🎤 / 🎲 / 👕 give points back (song removed, nothing to draw, outfit dropped): only on a managed, queued reward
+      + (r.role && r.skipsQueue ? `<div class="reward-warn">${esc(t('dash.rewards.skipWarn', { why: t('dash.rewards.why.' + r.role) }))}</div>`
+        : r.role && !r.manageable ? `<div class="reward-warn">${esc(t('dash.rewards.manageWarn', { why: t('dash.rewards.why.' + r.role) }))}</div>` : '');
     const btn = (act, label) => `<button class="btn" data-takeover="${act}" data-id="${esc(r.id)}">${esc(t(label))}</button>`;
-    let rest;
-    if (r.manageable) rest = `<span class="reward-state ok">${esc(t('dash.chat.rewardManaged'))}</span>`;
-    else if (r.skipsQueue) rest = `<span class="reward-state">${esc(t('dash.chat.rewardSkipsQueue'))}</span>`;
+    let manage, steps = '';
+    if (r.manageable && !r.skipsQueue) manage = `<span class="reward-state ok">${esc(t('dash.chat.rewardManaged'))}</span>`;
+    else if (r.skipsQueue) manage = `<span class="reward-state">${esc(t(r.role ? 'dash.rewards.skipsQueue' : 'dash.chat.rewardSkipsQueue'))}</span>`;
     else if (r.takeover) {
-      rest = `<span class="reward-state">${esc(t('dash.chat.rewardCopyReady'))}</span>`
-        + `<div class="reward-steps">${esc(t('dash.chat.rewardDeleteStep', { title: r.title }))}</div>`
+      manage = `<span class="reward-state">${esc(t('dash.chat.rewardCopyReady'))}</span>`;
+      steps = `<div class="reward-more reward-steps">${esc(t('dash.chat.rewardDeleteStep', { title: r.title }))}`
         + `<a class="btn" href="${esc(page)}" target="_blank" rel="noopener">${esc(t('dash.chat.rewardOpenTwitch'))}</a>`
-        + btn('finish', 'dash.chat.rewardFinish') + btn('cancel', 'dash.chat.rewardCancel');
+        + btn('finish', 'dash.chat.rewardFinish') + btn('cancel', 'dash.chat.rewardCancel') + '</div>';
     } else {
-      rest = `<span class="reward-state">${esc(t('dash.chat.rewardOnTwitch'))}</span>` + btn('start', 'dash.chat.rewardTakeOver');
+      manage = `<span class="reward-state">${esc(t('dash.chat.rewardOnTwitch'))}</span>` + btn('start', 'dash.chat.rewardTakeOver');
     }
-    return `<div class="reward-row"><span class="reward-name">${esc(r.title)}</span>${tags}${rest}</div>`;
-  }).join('') || esc(t('dash.chat.rewardsNone'));
+    return `<div class="reward-row" data-rw="${esc(r.id)}">${cells}<span class="reward-cell">${manage}</span>${under}${steps}</div>`;
+  }).join('');
+  document.getElementById('reward-rows').innerHTML = rows
+    ? `<div class="reward-head" aria-hidden="true">${['name', 'cost', 'use', 'effect', 'manage'].map(c => `<span>${esc(t('dash.rewards.col.' + c))}</span>`).join('')}</div>` + rows
+    : esc(t('dash.chat.rewardsNone'));
+}
+
+// ＋ New reward: made on Twitch by the app (so the app manages it), with its main use. 🎤 and 🎭 need the
+// viewer's words, so choosing them ticks "must type something".
+const rwNew = document.getElementById('rw-new');
+function openNewReward(open) {
+  rwNew.hidden = !open;
+  document.getElementById('rw-new-open').hidden = open;
+  if (!open) return;
+  rwNew.reset();
+  rwNew.elements.use.innerHTML = ['', 'song', 'random', 'outfit', 'mood'].map(u =>
+    `<option value="${u}">${esc(t('dash.rewards.use.' + (u || 'none')))}</option>`).join('');
+  rwNew.elements.title.focus();
+}
+document.getElementById('rw-new-open').addEventListener('click', () => openNewReward(true));
+document.getElementById('rw-new-cancel').addEventListener('click', () => openNewReward(false));
+rwNew.elements.use.addEventListener('change', (e) => {
+  if (['song', 'mood'].includes(e.target.value)) rwNew.elements.textRequired.checked = true;
+});
+rwNew.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = rwNew.elements;
+  const body = { title: f.title.value.trim(), cost: Number(f.cost.value), use: f.use.value, prompt: f.prompt.value.trim(), textRequired: f.textRequired.checked };
+  const btn = rwNew.querySelector('[type="submit"]');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/rewards/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(I18N.server(out, 'dash.toast.requestFailed'));
+    showToast(t('dash.rewards.newDone', { name: out.title }));
+    openNewReward(false);
+    await loadRewards();
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// A row's main use, its 🎲 tabs, its 🎟️ effect
+document.getElementById('reward-rows').addEventListener('change', async (e) => {
+  const row = e.target.closest('[data-rw]');
+  const r = row && rewardsView && rewardsView.rewards.find(x => x.id === row.dataset.rw);
+  if (!r) return;
+  let url, body;
+  if (e.target.matches('[data-rw-use]')) {
+    url = '/api/rewards/use'; body = { id: r.id, title: r.title, use: e.target.value };
+  } else if (e.target.matches('[data-rw-tab]')) {
+    const tabs = [...row.querySelectorAll('[data-rw-tab]')].filter(x => x.checked).map(x => x.dataset.rwTab);
+    url = '/api/rewards/use'; body = { id: r.id, title: r.title, use: r.role, tabs };
+  } else if (e.target.matches('[data-rw-fx]')) {
+    url = '/api/rewards/effect'; body = { id: r.id, title: r.title, on: e.target.checked };
+  } else return;
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(I18N.server(out, 'dash.toast.requestFailed'));
+    showToast(t('dash.rewards.saved', { name: r.title }));
+  } catch (err) {
+    showToast(err.message, true);
+  }
+  await loadRewards();
+});
+
+// Another dashboard changed what a reward is for: the lists here follow
+function onRewardsChanged() {
+  if (currentTab === 'rewards') loadRewards();
+  if (outfits.rewards) loadOutfitRewards();
+  if (fx.rewards) loadEffectRewards();
 }
 
 document.getElementById('reward-rows').addEventListener('click', async (e) => {
+  const go = e.target.closest('[data-rw-go]');
+  if (go) {   // → the effect's settings: the Alerts tab, scrolled to them
+    e.preventDefault();
+    showTab(go.dataset.rwGo);
+    if (go.dataset.rwGo === 'alerts') document.getElementById('fx-box').scrollIntoView({ block: 'start' });
+    return;
+  }
   const b = e.target.closest('[data-takeover]');
   if (!b) return;
   b.disabled = true;
@@ -3416,6 +3833,7 @@ function openModMenu(user, anchor) {
       ? `<div class="mod-note">${esc(t('dash.chat.mod.needAuth'))} <a href="/setup?reauth=1">${esc(t('dash.chat.followsAuthorize'))}</a></div>` : '');
   placeModMenu(menu, anchor);
   menu.addEventListener('click', (e) => onModMenuClick(e, user, menu));
+  menu.addEventListener('change', (e) => { if (e.target.classList.contains('mod-roll')) closeRaidConfirm(menu); });
   menu.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.classList.contains('mod-n')) { e.preventDefault(); menu.querySelector('.mod-unit + [data-mod]').click(); }
   });
@@ -3426,6 +3844,7 @@ async function onModMenuClick(e, user, menu) {
   const b = e.target.closest('[data-mod]');
   if (!b || b.disabled) return;
   const act = b.dataset.mod;
+  if (act === 'raid-back') { closeRaidConfirm(menu); return; }
   if (act === 'filter') {
     chat.user = chat.user === user.login ? null : user.login;
     chat.userName = user.name;
@@ -3443,20 +3862,21 @@ async function onModMenuClick(e, user, menu) {
     if (!(seconds > 0)) { showToast(t('dash.chat.mod.howLong'), true); menu.querySelector('.mod-n').focus(); return; }
   }
   if (act === 'ban' && !modArmed(b, t('dash.chat.mod.banSure', { name: shown }))) return;
-  const withRoll = act === 'raid' && menu.querySelector('.mod-roll').checked;
-  if (act === 'raid' && !b.classList.contains('sure')) {
-    // Say where the viewers would go before they go (with the ending roll: and when the roll and the raid go)
+  // 🚀 Raid first says where the viewers would go (with the ending roll: when the roll and the raid go),
+  // in a box with its own "Raid now" / "Not now"; "Raid now" goes with what that box said
+  const confirmBox = menu.querySelector('.mod-confirm');
+  const withRoll = act === 'raid-go' ? confirmBox?.dataset.roll === '1' : act === 'raid' && menu.querySelector('.mod-roll').checked;
+  if (act === 'raid') {
     b.disabled = true;
     try {
       const res = await fetch(`/api/chat/mod/${withRoll ? 'raid/roll' : 'channel'}?login=${encodeURIComponent(login)}`);
       const ch = await res.json();
       if (!res.ok) throw new Error(I18N.server(ch, 'dash.toast.requestFailed'));
-      b.disabled = false;
       const sure = t(ch.live ? 'dash.chat.mod.raidSureLive' : 'dash.chat.mod.raidSureOffline', { name: ch.name, n: ch.viewers });
       const when = !withRoll ? '' : ch.rollMs
         ? ' ' + t('dash.chat.mod.raidSureRoll', { roll: modClock(ch.rollIn), length: modClock(ch.rollMs), lands: modClock(ch.landsIn) })
         : ' ' + t('dash.chat.mod.raidSureNoRoll');
-      modArmed(b, sure + when, 10000);
+      showRaidConfirm(menu, sure + when, withRoll);
     } catch (err) {
       b.disabled = false;
       showToast(err.message, true);
@@ -3477,12 +3897,12 @@ async function onModMenuClick(e, user, menu) {
       const reason = r.twitch ? I18N.server(r.twitch, 'dash.toast.requestFailed') : '';
       const key = r.twitch ? (r.clip ? 'shoutoutClipOnly' : 'shoutoutNothing') : (r.clip ? 'shoutoutBoth' : 'shoutoutNoClip');
       showToast(t('dash.chat.mod.' + key, { name: r.name, reason }), !!r.twitch && !r.clip);
-    } else if (act === 'raid' && withRoll) {
+    } else if (act === 'raid-go' && withRoll) {
       const r = await modPost('/api/chat/mod/raid/roll', { login });
       chat.mod.raid = rollRaid(r);
       paintChatBanners();
       showToast(t(r.rollMs ? 'dash.chat.mod.raidRollStarted' : 'dash.chat.mod.raidStarted', { name: r.name, roll: modClock(r.rollAt - Date.now()), lands: modClock(r.landsAt - Date.now()) }));
-    } else if (act === 'raid') {
+    } else if (act === 'raid-go') {
       const r = await modPost('/api/chat/mod/raid', { login });
       chat.mod.raid = { name: r.name, until: Date.now() + RAID_COUNTDOWN_MS };
       paintChatBanners();
@@ -3494,6 +3914,27 @@ async function onModMenuClick(e, user, menu) {
     if (b.classList.contains('sure')) { b.classList.remove('sure'); b.textContent = b.dataset.label; }
     showToast(err.message, true);
   }
+}
+
+// The raid's confirmation box, under the 🎬 tick; 🚀 Raid stays off while it's open
+function showRaidConfirm(menu, text, withRoll) {
+  closeRaidConfirm(menu);
+  const box = document.createElement('div');
+  box.className = 'mod-confirm';
+  box.setAttribute('role', 'alert');
+  box.dataset.roll = withRoll ? '1' : '';
+  box.innerHTML = `<div class="mod-confirm-text">${esc(text)}</div>`
+    + `<div class="mod-row"><button class="chat-act go" data-mod="raid-go">${esc(t('dash.chat.mod.raidGo'))}</button>`
+    + `<button class="chat-act" data-mod="raid-back">${esc(t('dash.chat.mod.raidBack'))}</button></div>`;
+  menu.querySelector('.mod-check').after(box);
+  menu.querySelector('[data-mod="raid"]').disabled = true;
+  box.querySelector('[data-mod="raid-go"]').focus();
+}
+
+function closeRaidConfirm(menu) {
+  menu.querySelector('.mod-confirm')?.remove();
+  const raid = menu.querySelector('[data-mod="raid"]');
+  if (raid && chat.mod.can.raid) raid.disabled = false;
 }
 
 // 📌 on a message: how long it stays pinned
@@ -3801,6 +4242,9 @@ I18N.onChange(() => {
   if (currentTab === 'alerts') { paintAlerts(); paintEffects(); }
   paintLook();
   paintSheetTabs();
+  paintWaiting();   // the held list's times
+  if (currentTab === 'bot') paintBot();
+  if (moodView.status) paintMood();
 });
 
 // ── 🔔 Alerts (server/alerts.js, overlay/alerts.html) ──────────────────────────
@@ -3811,6 +4255,240 @@ const ALERT_AMOUNT = { sub: 'months', gift: 'count', cheer: 'bits', raid: 'viewe
 const ALERT_ICONS = { follow: '💜', sub: '⭐', gift: '🎁', cheer: '💎', raid: '🚀' };
 const ALERT_LAYOUTS = { vertical: '800 × 600', horizontal: '1600 × 300' };
 const alertsView = { status: null };
+
+// ── 🎭 情境點歌 settings (🎟️ Rewards tab) ── the key (the page never gets it back, only whether it's set),
+// tagging the songs by mood (one batch; checked every minute while it runs), what it has cost so far
+const moodView = { status: null };
+
+async function loadMood() {
+  try { moodView.status = await (await fetch('/api/mood')).json(); } catch (_) { return; }
+  paintMood();
+}
+
+function paintMood() {
+  const st = moodView.status;
+  if (!st) return;
+  document.getElementById('mood-key-state').textContent = t(st.hasKey ? 'dash.mood.keySet' : 'dash.mood.keyMissing');
+  document.querySelector('[data-mood="clear-key"]').hidden = !st.hasKey;
+  const job = st.job;
+  document.getElementById('mood-tag-state').textContent = job
+    ? t('dash.mood.tagging', { n: job.count, time: clockTime(job.startedAt) })
+    : t('dash.mood.tagged', { n: st.tagged, total: st.songs })
+      + (st.lastJob && st.lastJob.failed ? ' · ' + t('dash.mood.tagFailed', { n: st.lastJob.failed }) : '');
+  const tagBtn = document.querySelector('[data-mood="tag"]');
+  tagBtn.disabled = !!job || !st.hasKey;
+  document.getElementById('mood-spent').textContent = t('dash.mood.spent', { usd: st.spent.usd.toFixed(2), picks: st.spent.picks, tagged: st.spent.tagged });
+}
+
+setInterval(() => { if (currentTab === 'rewards' && moodView.status && moodView.status.job && !document.hidden) loadMood(); }, 60000);
+
+document.getElementById('mood-box').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-mood]');
+  if (!b) return;
+  const act = b.dataset.mood;
+  if (act === 'save-key' || act === 'clear-key') {
+    const input = document.getElementById('mood-key');
+    const key = act === 'clear-key' ? '' : input.value.trim();
+    if (act === 'save-key' && !key) { input.focus(); return; }
+    const out = await moodPost('/api/mood/key', { key });
+    input.value = '';
+    if (out) { moodView.status = out; paintMood(); showToast(t(key ? 'dash.mood.keySaved' : 'dash.mood.keyRemoved')); }
+    return;
+  }
+  if (act === 'tag') {
+    b.disabled = true;
+    const out = await moodPost('/api/mood/tag', {});
+    if (out) { moodView.status = out.status; showToast(out.count ? t('dash.mood.tagStarted', { n: out.count }) : t('dash.mood.tagNothing')); }
+    paintMood();
+  }
+});
+
+// ── 🤖 Bot tab (server/bot.js) ── Commands and timers save as soon as a field changes (on leaving it);
+// "▶ Try" shows what the bot would say without posting it. Deleting asks in the card itself.
+const BOT_LEVELS = ['everyone', 'sub', 'vip', 'mod'];
+const BOT_VARS = ['user', 'touser', 'query', 'count', 'channel', 'uptime', 'followage', 'sheet', 'commands', 'pick', 'random'];
+const botView = { status: null };
+
+async function loadBot() {
+  try {
+    const res = await fetch('/api/bot');
+    const st = await res.json();
+    if (!res.ok) throw new Error(I18N.server(st, 'dash.toast.requestFailed'));
+    botView.status = st;
+  } catch (err) { showToast(err.message, true); return; }
+  paintBot();
+}
+
+async function botRequest(method, url, body) {
+  try {
+    const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const out = await res.json();
+    if (!res.ok) throw new Error(I18N.server(out, 'dash.toast.requestFailed'));
+    return out;
+  } catch (err) {
+    showToast(err.message, true);
+    return null;
+  }
+}
+
+function botNum(f, value, [min, max]) {
+  return `<input type="number" class="cooldown-input" data-f="${f}" min="${min}" max="${max}" step="1" value="${Number(value) || 0}">`;
+}
+
+function botCommandCard(c) {
+  const levels = BOT_LEVELS.map(l => `<option value="${l}"${l === c.level ? ' selected' : ''}>${esc(t('dash.bot.level.' + l))}</option>`).join('');
+  const lim = botView.status.limits;
+  return `<div class="bot-item${c.on ? '' : ' off'}" data-id="${esc(c.id)}" data-kind="command">`
+    + `<div class="al-row"><label title="${esc(t('dash.bot.onTip'))}"><input type="checkbox" data-f="on"${c.on ? ' checked' : ''}></label>`
+    + `<input class="modes-input bot-name" data-f="name" value="${esc(c.name)}" placeholder="!command" aria-label="${esc(t('dash.bot.name'))}">`
+    + `<input class="modes-input bot-aliases" data-f="aliases" value="${esc(c.aliases.join(' '))}" placeholder="${esc(t('dash.bot.aliases'))}" aria-label="${esc(t('dash.bot.aliases'))}">`
+    + `<select class="modes-input" data-f="level" title="${esc(t('dash.bot.levelTip'))}">${levels}</select></div>`
+    + `<textarea class="modes-input bot-text" data-f="response" rows="2" maxlength="500" placeholder="${esc(t('dash.bot.responsePlaceholder'))}">${esc(c.response)}</textarea>`
+    + `<div class="al-row"><label title="${esc(t('dash.bot.cooldownTip'))}">${esc(t('dash.bot.cooldown'))} ${botNum('cooldown', c.cooldown, lim.cooldown)} ${esc(t('dash.bot.seconds'))}</label>`
+    + `<label title="${esc(t('dash.bot.userCooldownTip'))}">${esc(t('dash.bot.userCooldown'))} ${botNum('userCooldown', c.userCooldown, lim.userCooldown)} ${esc(t('dash.bot.seconds'))}</label>`
+    + `<span class="bot-meta">${esc(t('dash.bot.used', { n: c.count }))}</span>`
+    + `<span class="bot-meta right"></span>`
+    + `<button class="btn" type="button" data-bot="try">${esc(t('dash.bot.try'))}</button>`
+    + `<button class="btn danger" type="button" data-bot="delete">${esc(t('dash.bot.delete'))}</button></div>`
+    + `<div class="bot-preview"></div></div>`;
+}
+
+// When a timer is next due: by its minutes, then (if set) chat's lines, then live only
+function botTimerNext(tm) {
+  const st = botView.status;
+  if (!tm.on) return t('dash.bot.timerOff');
+  if (!tm.message) return t('dash.bot.timerEmpty');
+  if (tm.liveOnly && !st.live) return t('dash.bot.timerWaitsLive');
+  const when = clockTime(Math.max(tm.dueAt, Date.now()));
+  const lines = tm.minLines ? ' · ' + t('dash.bot.timerLines', { n: Math.min(tm.lines, tm.minLines), min: tm.minLines }) : '';
+  return t('dash.bot.timerNext', { time: when }) + lines;
+}
+
+function botTimerCard(tm) {
+  const lim = botView.status.limits;
+  return `<div class="bot-item${tm.on ? '' : ' off'}" data-id="${esc(tm.id)}" data-kind="timer">`
+    + `<div class="al-row"><label title="${esc(t('dash.bot.onTip'))}"><input type="checkbox" data-f="on"${tm.on ? ' checked' : ''}></label>`
+    + `<input class="modes-input bot-aliases" data-f="name" value="${esc(tm.name)}" maxlength="40" placeholder="${esc(t('dash.bot.timerName'))}" aria-label="${esc(t('dash.bot.timerName'))}">`
+    + `<span class="bot-meta right" data-next>${esc(botTimerNext(tm))}</span></div>`
+    + `<textarea class="modes-input bot-text" data-f="message" rows="2" maxlength="500" placeholder="${esc(t('dash.bot.messagePlaceholder'))}">${esc(tm.message)}</textarea>`
+    + `<div class="al-row"><label>${esc(t('dash.bot.every'))} ${botNum('minutes', tm.minutes, lim.minutes)} ${esc(t('dash.bot.minutes'))}</label>`
+    + `<label title="${esc(t('dash.bot.minLinesTip'))}">${esc(t('dash.bot.minLines'))} ${botNum('minLines', tm.minLines, lim.minLines)} ${esc(t('dash.bot.lines'))}</label>`
+    + `<label><input type="checkbox" data-f="liveOnly"${tm.liveOnly ? ' checked' : ''}> ${esc(t('dash.bot.liveOnly'))}</label>`
+    + `<span class="bot-meta right"></span>`
+    + `<button class="btn" type="button" data-bot="try">${esc(t('dash.bot.try'))}</button>`
+    + `<button class="btn" type="button" data-bot="post" title="${esc(t('dash.bot.postNowTip'))}">${esc(t('dash.bot.postNow'))}</button>`
+    + `<button class="btn danger" type="button" data-bot="delete">${esc(t('dash.bot.delete'))}</button></div>`
+    + `<div class="bot-preview"></div></div>`;
+}
+
+function paintBot() {
+  const st = botView.status;
+  if (!st) return;
+  const warn = document.getElementById('bot-warn');
+  const failed = st.lastError ? t('dash.bot.lastError', { message: I18N.server({ error: st.lastError.message, code: st.lastError.code }, 'dash.toast.requestFailed') }) : '';
+  warn.innerHTML = !st.canSend
+    ? `${esc(t('dash.chat.sendNoPermission'))} <a href="/setup?reauth=1">${esc(t('dash.chat.followsAuthorize'))}</a>`
+    : esc(failed);
+  warn.hidden = !warn.innerHTML;
+  document.getElementById('bot-commands').innerHTML = st.commands.length
+    ? st.commands.map(botCommandCard).join('') : `<p class="setting-hint">${esc(t('dash.bot.noCommands'))}</p>`;
+  document.getElementById('bot-timers').innerHTML = st.timers.length
+    ? st.timers.map(botTimerCard).join('') : `<p class="setting-hint">${esc(t('dash.bot.noTimers'))}</p>`;
+  document.getElementById('bot-vars').innerHTML = BOT_VARS.map(v =>
+    `<dt>${esc(t('dash.bot.var.' + v + 'Code'))}</dt><dd>${esc(t('dash.bot.var.' + v))}</dd>`).join('')
+    + `<dt>${esc(t('dash.bot.reservedCode'))}</dt><dd>${esc(t('dash.bot.reserved', { list: st.reserved.join(' ') }))}</dd>`;
+}
+
+// Timers' "next at" and chat lines, while the tab is open
+setInterval(async () => {
+  if (currentTab !== 'bot' || !botView.status || document.hidden) return;
+  try { botView.status = { ...botView.status, ...(await (await fetch('/api/bot')).json()) }; } catch (_) { return; }
+  for (const tm of botView.status.timers) {
+    const el = document.querySelector(`#bot-timers [data-id="${CSS.escape(tm.id)}"] [data-next]`);
+    if (el) el.textContent = botTimerNext(tm);
+  }
+}, 15000);
+
+const botItem = (el) => el.closest('.bot-item');
+const botUrl = (card) => `/api/bot/${card.dataset.kind === 'timer' ? 'timers' : 'commands'}/${encodeURIComponent(card.dataset.id)}`;
+const botList = (card) => botView.status[card.dataset.kind === 'timer' ? 'timers' : 'commands'];
+
+// A field changed: saved, and the card shows what was kept (the name with its "!", numbers in range)
+document.getElementById('tab-bot').addEventListener('change', async (e) => {
+  const el = e.target;
+  const card = botItem(el);
+  if (!card || !el.dataset.f) return;
+  const value = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
+  const out = await botRequest('POST', botUrl(card), { [el.dataset.f]: value });
+  const list = botList(card);
+  const i = list.findIndex(x => x.id === card.dataset.id);
+  if (!out) {   // refused: back to what is saved
+    const was = list[i];
+    if (was) el.type === 'checkbox' ? (el.checked = !!was[el.dataset.f]) : (el.value = el.dataset.f === 'aliases' ? was.aliases.join(' ') : was[el.dataset.f]);
+    return;
+  }
+  list[i] = { ...list[i], ...out };
+  card.classList.toggle('off', !out.on);
+  if (el.dataset.f === 'name') el.value = out.name;
+  else if (el.dataset.f === 'aliases') el.value = out.aliases.join(' ');
+  else if (el.type === 'number') el.value = out[el.dataset.f];
+  if (card.dataset.kind === 'timer') {
+    if (el.dataset.f === 'minutes' || el.dataset.f === 'on') loadBot();   // when it's next due moved
+    else card.querySelector('[data-next]').textContent = botTimerNext(list[i]);
+  }
+});
+
+document.getElementById('tab-bot').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-bot]');
+  if (!b) return;
+  const act = b.dataset.bot;
+  if (act === 'add-command' || act === 'add-timer') {
+    const timer = act === 'add-timer';
+    const body = timer ? {} : { name: '!' + t('dash.bot.newName') + (botView.status.commands.length + 1) };
+    const out = await botRequest('POST', timer ? '/api/bot/timers' : '/api/bot/commands', body);
+    if (!out) return;
+    await loadBot();
+    const card = document.querySelector(`.bot-item[data-id="${CSS.escape(out.id)}"]`);
+    card?.scrollIntoView({ block: 'nearest' });
+    card?.querySelector(timer ? '[data-f="message"]' : '[data-f="name"]')?.focus();
+    return;
+  }
+  const card = botItem(b);
+  if (!card) return;
+  const preview = card.querySelector('.bot-preview');
+  if (act === 'try') {
+    const field = card.querySelector(card.dataset.kind === 'timer' ? '[data-f="message"]' : '[data-f="response"]');
+    const out = await botRequest('POST', '/api/bot/preview', { text: field.value, id: card.dataset.id });
+    if (out) preview.textContent = out.text ? '💬 ' + out.text : t('dash.bot.saysNothing');
+    return;
+  }
+  if (act === 'post') {
+    b.disabled = true;
+    const out = await botRequest('POST', botUrl(card) + '/post');
+    b.disabled = false;
+    if (out) { showToast(t('dash.bot.posted')); loadBot(); }
+    return;
+  }
+  if (act === 'delete') {
+    if (card.querySelector('.mod-confirm')) return;
+    const item = botList(card).find(x => x.id === card.dataset.id);
+    const name = card.dataset.kind === 'timer' ? (item?.name || t('dash.bot.thisTimer')) : item?.name;
+    const box = document.createElement('div');
+    box.className = 'mod-confirm';
+    box.setAttribute('role', 'alert');
+    box.innerHTML = `<div class="mod-confirm-text">${esc(t('dash.bot.deleteSure', { name }))}</div>`
+      + `<div class="al-row"><button class="btn danger" type="button" data-bot="delete-go">${esc(t('dash.bot.deleteGo'))}</button>`
+      + `<button class="btn" type="button" data-bot="delete-back">${esc(t('dash.bot.deleteBack'))}</button></div>`;
+    card.append(box);
+    box.querySelector('[data-bot="delete-back"]').focus();
+    return;
+  }
+  if (act === 'delete-back') { card.querySelector('.mod-confirm')?.remove(); return; }
+  if (act === 'delete-go') {
+    const out = await botRequest('DELETE', `/api/bot/${encodeURIComponent(card.dataset.id)}`);
+    if (out) loadBot();
+  }
+});
 
 async function loadAlerts() {
   try {
@@ -3866,7 +4544,7 @@ function paintAlerts() {
     return html + '</div>';
   }).join('');
   document.getElementById('al-recent').innerHTML = st.recent.length ? st.recent.map(a => {
-    const time = new Date(a.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const time = clockTime(a.at);
     const amount = ALERT_AMOUNT[a.kind] && a[ALERT_AMOUNT[a.kind]] ? ` · ${a[ALERT_AMOUNT[a.kind]]} ${t('dash.alerts.unit.' + a.kind)}` : '';
     return `<div class="al-recent-row"><span class="st">${esc(time)}</span><span>${ALERT_ICONS[a.kind] || ''} ${esc(a.name || t('dash.alerts.anonymous'))}${esc(amount)}</span>`
       + (a.big ? `<span class="chat-tag">${esc(t('dash.alerts.big'))}</span>` : '') + (a.test ? `<span class="chat-tag">${esc(t('dash.alerts.testTag'))}</span>` : '')
@@ -3992,7 +4670,9 @@ function paintEffects() {
       + e.sounds.map(s => `<span class="fx-chip">${esc(s)}<button type="button" data-fx-unsound="${esc(s)}" title="${esc(t('dash.fx.remove'))}">✕</button></span>`).join('')
       + `<select class="modes-input" data-f="addSound">${files(st.sounds.filter(s => !e.sounds.includes(s)), '', t(e.sounds.length ? 'dash.fx.addAnother' : 'dash.fx.addSound'))}</select></span>`
       + (e.sounds.length > 1 ? `<span class="fx-note">${esc(t('dash.fx.randomOne'))}</span>` : '') + '</div>'
-      + `<div class="al-row"><select class="modes-input" data-f="image" title="${esc(t('dash.alerts.picture'))}">${files(st.pictures, e.image, t('dash.fx.noPicture'))}</select>`
+      + `<div class="al-row"><select class="modes-input" data-f="image" title="${esc(t('dash.alerts.picture'))}">${files(st.pictures, e.image, t('dash.fx.noPicture'))
+        .replace('</option>', `</option><option value="@reward"${e.image === '@reward' ? ' selected' : ''}>${esc(t('dash.fx.rewardIcon'))}</option>`)}</select>`
+      + (e.image === '@reward' && r && r.icon ? `<img class="fx-icon" src="${esc(r.icon)}" alt="" width="28" height="28">` : '')
       + `<label>${esc(t('dash.fx.place'))} <select class="modes-input" data-f="place">${FX_PLACES.map(p =>
         `<option value="${p}"${e.place === p ? ' selected' : ''}>${esc(t('dash.fx.places.' + p))}</option>`).join('')}</select></label>`
       + `<label>${esc(t('dash.fx.size'))} <input type="range" class="opacity-slider" min="10" max="60" step="5" data-f="size" value="${e.size}"${e.image ? '' : ' disabled'}> ${e.size}%</label>`
@@ -4001,10 +4681,6 @@ function paintEffects() {
       + `<label title="${esc(t('dash.alerts.volume'))}">🔊 <input type="range" class="opacity-slider" min="0" max="100" step="5" data-f="volume" value="${e.volume}"></label>`
       + `<label><input type="checkbox" data-f="showName"${e.showName ? ' checked' : ''}> ${esc(t('dash.fx.showName'))}</label></div></div>`;
   }).join('') : `<p class="setting-hint">${esc(t('dash.fx.none'))}</p>`;
-  const used = new Set(st.effects.map(e => e.rewardId));
-  const can = (fx.rewards || []).filter(r => !r.role && !used.has(r.id));   // song, random and outfit rewards have their own
-  document.getElementById('fx-add').innerHTML = `<option value="">${esc(t(!fx.rewards ? 'dash.chat.rewardsLoading' : can.length ? 'dash.fx.add' : 'dash.fx.addNone'))}</option>`
-    + can.map(r => `<option value="${esc(r.id)}">${esc(r.title)} (${r.cost})</option>`).join('');
   paintEffectStatus();
 }
 
@@ -4037,11 +4713,6 @@ const saveEffectList = list => saveEffects({ effects: list.map(e => ({ ...e, tit
 
 document.getElementById('fx-box').addEventListener('change', (e) => {
   const el = e.target;
-  if (el.id === 'fx-add') {
-    const r = fxReward(el.value);
-    if (r) saveEffectList([...fx.status.effects, { rewardId: r.id, title: r.title }]);
-    return;
-  }
   if (el.dataset.fx) { saveEffects({ [el.dataset.fx]: el.type === 'range' ? Number(el.value) : el.value }); return; }
   const row = el.closest('[data-fx-i]');
   const f = el.dataset.f;
@@ -4170,17 +4841,11 @@ function paintOutfitRewards() {
   const st = outfits.status;
   const box = document.getElementById('outfit-rewards');
   if (!st || !outfits.rewards) return;
-  box.innerHTML = outfits.rewards.filter(r => r.role !== 'song' && r.role !== 'random').map(r =>
-    `<label><input type="checkbox" data-outfit-reward="${esc(r.id)}"${st.rewards.includes(r.id) ? ' checked' : ''}> ${esc(r.title)}`
-    + (r.manageable || !st.rewards.includes(r.id) ? '' : ` <span class="setting-hint">· ${esc(t('dash.outfits.notManaged'))}</span>`) + '</label>'
-  ).join('') || esc(t('dash.chat.rewardsNone'));
+  // Which rewards change the outfit is chosen in the 🎟️ Rewards tab
+  box.innerHTML = outfits.rewards.filter(r => st.rewards.includes(r.id)).map(r =>
+    `<span>👕 ${esc(r.title)}` + (r.manageable ? '' : ` <span class="setting-hint">· ${esc(t('dash.outfits.notManaged'))}</span>`) + '</span>'
+  ).join('') || esc(t('dash.outfits.noRewards'));
 }
-
-document.getElementById('outfit-rewards').addEventListener('change', (e) => {
-  if (!e.target.dataset.outfitReward) return;
-  const ids = [...document.querySelectorAll('[data-outfit-reward]')].filter(x => x.checked).map(x => x.dataset.outfitReward);
-  saveOutfits({ rewards: ids });
-});
 
 // The first waiting redemption, with the outfits to pick from. Not over the Leihu tab (singing): it
 // waits, counted on the 👕 tab, and pops up on leaving Leihu.
@@ -4241,7 +4906,7 @@ for (const id of ['outfit-windows', 'outfit-pick']) {
 // they're made. view = GET /api/modes: live = what the streaming app shows (read when the tab opens,
 // or ↻), issues = what each mode no longer finds and what's new in its scenes.
 const modes = { view: null, open: new Set(), busy: false, dragging: false };
-const MODE_PRESETS = [['🎤', 'sing', { holdClips: true, pauseEffects: true, tab: 'queue' }], ['💬', 'talk', { tab: 'chat' }], ['☕', 'break', {}]];
+const MODE_PRESETS = [['🎤', 'sing', { holdClips: true, pauseEffects: true, sing: true, tab: 'queue' }], ['💬', 'talk', { tab: 'chat', sing: false }], ['☕', 'break', { sing: false }]];
 const appName = app => ({ streamlabs: 'Streamlabs Desktop', obs: 'OBS Studio' })[app] || app;
 const modeById = id => modes.view && modes.view.modes.find(m => m.id === id);
 const modeUnit = m => m.app === 'obs' ? 'dB' : '%';
@@ -4258,6 +4923,52 @@ async function loadModes(live) {
 }
 
 // Another dashboard (or this one) switched or edited a mode
+// ── Leihu playing outside a 🎤 mode (server/sing-check.js) ──
+// A banner with a button for each singing mode; ✕ hides it until the next song.
+// Each missing permission names what it's for; ✕ hides the banner until the page is opened again
+const PERM_FEATURES = {
+  'user:write:chat': 'chat', 'moderator:read:followers': 'followers', 'bits:read': 'bits',
+  'moderator:manage:banned_users': 'mod', 'moderator:manage:shoutouts': 'mod', 'channel:manage:raids': 'mod', 'moderator:manage:chat_messages': 'mod',
+  'channel:read:redemptions': 'rewards', 'channel:manage:redemptions': 'rewards', 'user:read:chat': 'chatRead',
+};
+const permWarn = { missing: [], hidden: false };
+async function loadPermissions() {
+  try { permWarn.missing = (await (await fetch('/api/twitch/permissions')).json()).missing || []; } catch { return; }
+  paintPermWarn();
+}
+function paintPermWarn() {
+  const box = document.getElementById('perm-warn');
+  const features = [...new Set(permWarn.missing.map(s => PERM_FEATURES[s] || 'other'))];
+  if (!features.length || permWarn.hidden) { box.hidden = true; return; }
+  box.innerHTML = `<span class="sing-warn-text">⚠ ${esc(t('dash.permWarn.text', { list: features.map(f => t('dash.permWarn.feature.' + f)).join(t('dash.permWarn.sep')) }))}</span>`
+    + `<a class="btn" href="/setup?reauth=1">${esc(t('dash.permWarn.authorize'))}</a>`
+    + `<button class="btn" type="button" data-perm-dismiss title="${esc(t('dash.permWarn.dismiss'))}" aria-label="${esc(t('dash.permWarn.dismiss'))}">✕</button>`;
+  box.hidden = false;
+}
+document.getElementById('perm-warn').addEventListener('click', (e) => {
+  if (e.target.closest('[data-perm-dismiss]')) { permWarn.hidden = true; paintPermWarn(); }
+});
+
+const singWarn = { last: { wrong: false }, dismissed: null };
+async function loadSingCheck() {
+  try { onSingCheck(await (await fetch('/api/sing-check')).json()); } catch {}
+}
+function onSingCheck(m) { singWarn.last = m; paintSingWarn(); }
+function paintSingWarn() {
+  const m = singWarn.last, box = document.getElementById('sing-warn');
+  if (!m.wrong || singWarn.dismissed === (m.sid || m.title)) { box.hidden = true; return; }
+  const mode = m.active ? `${m.active.icon ? m.active.icon + ' ' : ''}${m.active.name}` : '';
+  box.innerHTML = `<span class="sing-warn-text">⚠ ${esc(t(mode ? 'dash.singWarn.text' : 'dash.singWarn.noMode', { title: m.title || '?', mode }))}</span>`
+    + m.sing.map(s => `<button class="btn" type="button" data-sing-to="${esc(s.id)}">${esc(t('dash.singWarn.switch', { name: `${s.icon ? s.icon + ' ' : ''}${s.name}` }))}</button>`).join('')
+    + `<button class="btn" type="button" data-sing-dismiss title="${esc(t('dash.singWarn.dismiss'))}" aria-label="${esc(t('dash.singWarn.dismiss'))}">✕</button>`;
+  box.hidden = false;
+}
+document.getElementById('sing-warn').addEventListener('click', (e) => {
+  const to = e.target.closest('[data-sing-to]');
+  if (to) return switchMode(to.dataset.singTo);
+  if (e.target.closest('[data-sing-dismiss]')) { singWarn.dismissed = singWarn.last.sid || singWarn.last.title; paintSingWarn(); }
+});
+
 function onModesMessage(m) {
   if (m.switched && m.switched.tab && TABS.includes(m.switched.tab)) showTab(m.switched.tab);
   loadModes(false);
@@ -4316,7 +5027,7 @@ function paintWaiting(flash = false) {
   panel.innerHTML = held.list.map(w => `
     <div class="held-row">
       <span class="held-title">${esc(w.title)}</span>
-      <span class="held-meta">${esc(w.from)} · ${esc(new Date(w.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</span>
+      <span class="held-meta">${esc(w.from)} · ${esc(clockTime(w.at))}</span>
       <span class="held-actions">
         <button class="chip" type="button" data-held-play="${w.id}">${esc(t('dash.held.play'))}</button>
         <button class="chip" type="button" data-held-drop="${w.id}" title="${esc(t('dash.held.dropTip'))}">${esc(t('dash.held.drop'))}</button>
@@ -4604,6 +5315,8 @@ function modeAppPart(m) {
     <label class="setting"><input type="checkbox" data-f="holdClips"${m.holdClips ? ' checked' : ''}> <span>${esc(t('dash.modes.hold'))}</span></label>
     <label class="setting"><input type="checkbox" data-f="pauseEffects"${m.pauseEffects ? ' checked' : ''}> <span>${esc(t('dash.modes.pauseEffects'))}</span></label>
     <p class="setting-hint">${esc(t('dash.modes.holdHint'))}</p>
+    <label class="setting"><input type="checkbox" data-f="sing"${(m.sing == null ? m.holdClips : m.sing) ? ' checked' : ''}> <span>${esc(t('dash.modes.sing'))}</span></label>
+    <p class="setting-hint">${esc(t('dash.modes.singHint'))}</p>
     <div class="modes-row"><span>${esc(t('dash.modes.tab'))}</span>
       <select class="lang-select" data-f="tab">${['', 'queue', 'leihu', 'chat'].map(tab =>
         `<option value="${tab}"${m.tab === tab ? ' selected' : ''}>${esc(tab ? t('dash.tab.' + tab) : t('dash.modes.tabNone'))}</option>`).join('')}</select></div>

@@ -17,7 +17,7 @@ stubModule('queue.js', { broadcastRaw() {} });
 const axios = require('axios');
 test.mock.method(axios, 'get', async url => ({ data: { data: url.endsWith('/users')
   ? [{ id: 'fixture-user', login: 'fixture', display_name: 'Fixture' }]
-  : [{ id: 'fixture-clip', title: 'Clip found despite Twitch announcement refusal', broadcaster_name: 'Fixture', duration: 10 }] } }));
+  : [{ id: 'fixture-clip', url: 'https://clips.twitch.tv/FixtureClip', created_at: '2026-11-29T00:00:00Z', title: 'Clip found despite Twitch announcement refusal', broadcaster_name: 'Fixture', duration: 10 }] } }));
 test.mock.timers.enable({ apis: ['setTimeout'] });
 const queue = require('../server/media-queue');
 const modes = require('../server/modes');

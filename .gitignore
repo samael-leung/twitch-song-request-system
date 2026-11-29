@@ -32,5 +32,8 @@ server/modes.js.so-fix-*.tmp
 server/index.js.before-window-fix-*.bak
 server/index.js.window-fix-*.tmp
 alerts.json
+bot.json
+mood-tags.json
+mood-picks.jsonl
 reward-effects.json
 alert-media/

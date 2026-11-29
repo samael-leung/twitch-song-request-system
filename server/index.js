@@ -13,8 +13,11 @@ const { isAllowedRequest } = require('./request-guard');
 const { startAutoRefresh } = require('./sheets');
 const { matchSong } = require('./matcher');
 const { registerClient, addSong, addPending, updatePending, acceptPending, skipSong, clearQueue, getState, deleteSong, moveSong, redrawSong, broadcastSettings, broadcastRaw, setRedemptionHook, forgetRedemption } = require('./queue');
-const { connect: connectTwitch, setEventHandler, setChatHandler, setModerationHandler, setNoticeHandler, setFollowHandler, setRewardHandler, setStreamHandler, setReconnectHandler, replayRedemption, followStatus } = require('./twitch');
-const { registerCommand, handleChatEvent } = require('./chat-router');
+const { connect: connectTwitch, setEventHandler, setChatHandler, setModerationHandler, setNoticeHandler, setFollowHandler, setBitsHandler, setRewardHandler, setStreamHandler, setReconnectHandler, replayRedemption, followStatus, bitsStatus } = require('./twitch');
+const { registerCommand, handleChatEvent, prefixes: commandPrefixes } = require('./chat-router');
+const bot = require('./bot');
+const mood = require('./mood');
+const { songKey } = require('../shared/song-key');
 const chatLog = require('./chat-log');
 const chatBadges = require('./chat-badges');
 const songNotes = require('./song-notes');
@@ -34,6 +37,7 @@ const firstChat = require('./first-chat');
 const chatSend = require('./chat-send');
 const chatMod = require('./chat-mod');
 const modes = require('./modes');
+const singCheck = require('./sing-check');
 const outfits = require('./outfits');
 const alerts = require('./alerts');
 const rewardEffects = require('./reward-effects');
@@ -122,6 +126,12 @@ async function activateServiceIfReady() {
     coreServicesStarted = true;
     console.log('\n[setup] Configuration complete — starting song queue services...\n');
     await startAutoRefresh();
+    // EXCLUDED_TABS (before 2026.11-4) → the practice tab and each reward's tabs, once
+    const moved = songTabs.migrate(process.env, require('./sheets').getTabs());
+    if (Object.keys(moved).length) {
+      setupRouter.writeEnvValues(moved);
+      console.log(`[tabs] EXCLUDED_TABS moved: the practice tab is now "${moved.PRACTICE_TAB || '(none)'}"`);
+    }
     // Live or not, checked now and then too: a go-live / end event can be missed while reconnecting
     setInterval(() => streamSession.refresh(), 10 * 60 * 1000);
   }
@@ -149,9 +159,19 @@ registerStop(registerCommand);
 registerThanks(registerCommand);
 registerEndingThanks(registerCommand);
 songNotes.init(broadcastRaw);   // "last sung" notes for songs named in chat go to the song overlay
+// 🤖 Chat bot (bot.js): the streamer's own commands and timers, posted as the streamer
+bot.init({
+  send: text => chatSend.send(text),
+  session: () => streamSession.get(),
+  language: () => overlayLanguage(),   // $(uptime) / $(followage) words: what viewers see
+  reserved: commandPrefixes,
+  token: () => require('./twitch').ensureFreshToken(),
+});
 setChatHandler((event) => {
   try { chatLog.addChat(event, songNotes.check); } catch (err) { console.error('[chat-log] Could not log a message:', err.message); }
+  if (bot.isOwn(event)) return;   // the bot's own reply or timer: never a command, even if it starts with "!"
   handleChatEvent(event);
+  bot.onChat(event).catch(err => console.error('[bot] Could not answer a command:', err.message));
 });
 setModerationHandler(chatLog.onModeration);
 // Subs, gifts, raids and follows: shown in the Chat tab, thanked by !endingtk (ending-credits.js)
@@ -162,6 +182,10 @@ setNoticeHandler((event) => {
 });
 setFollowHandler((event) => {
   try { chatLog.addFollow(event); } catch (err) { console.error('[chat-log] Could not log a follow:', err.message); }
+});
+// Bits spent on Power-ups / combos: thanked with the cheers by !endingtk
+setBitsHandler((event) => {
+  try { chatLog.addBitsUse(event); } catch (err) { console.error('[chat-log] Could not log Bits used:', err.message); }
 });
 // Redemptions done or refunded (Chat tab, Twitch's queue, or songs leaving the queue: redemptions.js)
 setRewardHandler((type, event) => {
@@ -183,6 +207,7 @@ setReconnectHandler(async ({ since }) => {
   if (handed.length) console.log(`[event] ${handed.length} redemption(s) made while disconnected, handled now`);
 });
 streamSession.init(session => sendChat({ type: 'chat-session', ...session }));
+singCheck.init(msg => sendChat(msg));   // before modes.init: it tells sing-check the modes
 modes.init(msg => sendChat(msg));   // after mediaQueue.init: a mode may hold clips
 endingRaid.init(msg => sendChat(msg));
 outfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
@@ -215,6 +240,7 @@ setEventHandler(async (event) => {
   console.log(`[event] Redemption from @${requester}: "${requestText}" (reward: ${rewardId})`);
   try { chatLog.addRedemption(event); } catch (err) { console.error('[chat-log] Could not log a redemption:', err.message); }
   if (outfits.onRedemption(event)) return;   // 👕 waits for the streamer's pick in the dashboard
+  if (require('./reward-uses').useOf(rewardId) === 'mood') { startMoodPick({ requester, text: requestText || '', redemption }); return; }
 
   // Random song reward(s) — each entry in TWITCH_RANDOM_REWARDS can restrict to specific sheet tabs.
   const matchedRandom = parseRandomReward(rewardId);
@@ -261,6 +287,49 @@ setEventHandler(async (event) => {
   }
 });
 
+// 🎭 情境點歌 (mood.js): the redemption waits in Pending Review while Claude picks, then until the streamer
+// sends it (queued + the line posted in chat), picks again or refuses it (refunded, like any pending song).
+mood.init({
+  songs: () => require('./sheets').getSongs().filter(s => songTabs.canRequest(s.tab)),
+  lyrics: (title, artist) => leihu.lyricsFor(title, artist),
+});
+// Picks that were still being made when the app stopped can be picked again
+for (const p of getState().pending) {
+  if (p.mood && p.mood.state === 'thinking') updatePending(p, { mood: { ...p.mood, state: 'failed', code: 'moodInterrupted', error: 'interrupted' } });
+}
+
+function startMoodPick({ requester, text, redemption }) {
+  const entry = addPending({ title: '', artist: '', requester, originalRequest: text || '🎭', confidence: null, redemption });
+  // id: the pick log's lines for this one request (each pick, then sent or refused)
+  updatePending(entry, { mood: { state: 'thinking', text, tried: [], id: require('crypto').randomBytes(4).toString('hex') } });
+  console.log(`[mood] @${requester} asked for a song: "${text}"`);
+  runMoodPick(entry);
+}
+
+const round4 = (usd) => Math.round((usd || 0) * 10000) / 10000;
+
+// Not the songs queued, sung this stream, waiting in Pending Review, or already offered for this request
+async function runMoodPick(entry) {
+  const { nowPlaying, queue, playedSongs, pending } = getState();
+  const exclude = [nowPlaying, ...queue, ...playedSongs, ...pending.filter(p => p !== entry)]
+    .filter(s => s && s.title).map(s => songKey(s.title, s.artist)).concat(entry.mood.tried || []);
+  try {
+    const p = await mood.pick({ text: entry.mood.text, requester: entry.requester, exclude });
+    mood.logPick({ id: entry.mood.id, event: 'picked', try: (entry.mood.tried || []).length + 1, requester: entry.requester,
+      text: entry.mood.text, title: p.title, artist: p.artist, reason: p.reason, lines: p.lines, usd: round4(p.usd) });
+    updatePending(entry, {
+      title: p.title, artist: p.artist, key: p.key,
+      mood: { ...entry.mood, state: 'picked', lines: p.lines, reason: p.reason, tags: mood.tagsOf(p.title, p.artist), tried: [...(entry.mood.tried || []), p.songKey] },
+    });
+    console.log(`[mood] Picked "${p.title}" for @${entry.requester}`);
+  } catch (err) {
+    console.error('[mood] Could not pick a song:', err.message);
+    mood.logPick({ id: entry.mood.id, event: 'failed', requester: entry.requester, text: entry.mood.text,
+      code: err.messageCode || '', error: err.message, usd: round4(err.usd || 0) });
+    updatePending(entry, { mood: { ...entry.mood, state: 'failed', ...errorBody(err) } });
+  }
+}
+
 // ── REST API ──────────────────────────────────────────────────────────────────
 app.get('/api/queue', (req, res) => res.json(getState()));
 app.post('/api/skip', (req, res) => {
@@ -279,8 +348,10 @@ app.post('/api/add', (req, res) => {
 
 app.post('/api/delete', (req, res) => {
   const { zone, index } = req.body;
+  const gone = zone === 'pending' ? getState().pending[index] : null;
   const result = deleteSong(zone, index);
   if (!result) return res.status(400).json({ error: 'invalid zone or index' });
+  if (gone && gone.mood) mood.logPick({ id: gone.mood.id, event: 'refused', requester: gone.requester, title: gone.title, artist: gone.artist });
   res.json({ ok: true });
 });
 
@@ -300,11 +371,62 @@ app.post('/api/move', (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/accept-pending', (req, res) => {
+app.post('/api/accept-pending', async (req, res) => {
   const { index, title, artist, candidateIndex } = req.body;
   const ci = candidateIndex != null ? Number(candidateIndex) : null;
-  const result = acceptPending(index, title, artist, ci);
+  // 🎭: the song Claude picked, and the line the streamer chose (中文 or English, as they left it) posted once it's queued
+  const entry = getState().pending[index];
+  const picked = entry && entry.mood;
+  if (picked && picked.state !== 'picked') return res.status(400).json(message('moodNotPicked', {}, 'No song picked yet.'));
+  const line = picked ? String(req.body.moodLine ?? picked.lines?.zh ?? '').replace(/[\r\n]+/g, ' ').trim() : '';
+  const result = picked ? acceptPending(index) : acceptPending(index, title, artist, ci);
   if (!result) return res.status(400).json({ error: 'invalid index' });
+  // the pick log: which line went out (中文, English, or changed by the streamer)
+  const sent = (posted) => picked && mood.logPick({ id: picked.id, event: 'sent', requester: entry.requester, title: entry.title,
+    artist: entry.artist, line, as: line === picked.lines?.zh ? 'zh' : line === picked.lines?.en ? 'en' : line ? 'edited' : 'none', posted });
+  if (!line) { sent(false); return res.json({ ok: true }); }
+  try {
+    await chatSend.send(line);
+    sent(true);
+    res.json({ ok: true, posted: true });
+  } catch (err) {
+    sent(false);
+    res.json({ ok: true, posted: false, ...errorBody(err) });   // queued all the same
+  }
+});
+
+// Permissions the Twitch login lacks (authorized before the app asked for them): the dashboard's banner
+// says which features wait for them and links to authorizing again. Unknown (Twitch not reachable): none.
+app.get('/api/twitch/permissions', async (req, res) => {
+  try {
+    await require('./twitch').ensureFreshToken();
+    const { data } = await axios.get('https://id.twitch.tv/oauth2/validate', {
+      headers: { Authorization: `OAuth ${process.env.TWITCH_USER_ACCESS_TOKEN}` }, timeout: 10000,
+    });
+    const have = new Set(data.scopes || []);
+    res.json({ missing: setupRouter.SCOPES.filter(s => !have.has(s)) });
+  } catch (err) {
+    res.json({ missing: [], unknown: true });
+  }
+});
+
+// 🎭 情境點歌: status (never the key), the key, tagging the songs by mood, picking again for a request
+app.get('/api/mood', (req, res) => res.json(mood.status()));
+app.post('/api/mood/key', (req, res) => {
+  const key = String(req.body?.key || '').trim();
+  if (key && !/^sk-ant-[\w-]{20,}$/.test(key)) return res.status(400).json(message('moodKeyFormat', {}, 'That does not look like an Anthropic API key (sk-ant-…).'));
+  setupRouter.writeEnvValues({ ANTHROPIC_API_KEY: key });
+  res.json(mood.status());
+});
+app.post('/api/mood/tag', async (req, res) => {
+  try { res.json({ ...(await mood.startTagging()), status: mood.status() }); } catch (err) { res.status(err.messageCode ? 400 : 500).json(errorBody(err)); }
+});
+app.post('/api/mood/repick', (req, res) => {
+  const entry = getState().pending[Number(req.body?.index)];
+  if (!entry || !entry.mood) return res.status(400).json({ error: 'invalid index' });
+  if (entry.mood.state === 'thinking') return res.json({ ok: true });
+  updatePending(entry, { title: '', artist: '', mood: { ...entry.mood, state: 'thinking', lines: null, reason: '', code: undefined, error: undefined } });
+  runMoodPick(entry);
   res.json({ ok: true });
 });
 
@@ -413,6 +535,18 @@ app.get('/api/hls', async (req, res) => {
 // Downloads all HLS segments server-side and streams them as a single
 // concatenated MPEG-TS blob. The clip player uses a plain <video src> tag —
 // no HLS.js or MSE needed, works in any Chromium 106+ (OBS/Streamlabs CEF).
+// Before sending, ffmpeg measures how loud the clip is (clip-level.js): X-Clip-Level / X-Clip-Gain-Db
+// tell the clip player how far to turn it up or down.
+async function sendClip(res, url, body, type, ext) {
+  const { level, gainDb } = await require('./clip-level').levelFor(url, body, ext);
+  res.set('Content-Type', type);
+  res.set('Content-Length', body.length);
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Expose-Headers', 'X-Clip-Level, X-Clip-Gain-Db');
+  res.set('X-Clip-Level', level);
+  res.set('X-Clip-Gain-Db', String(gainDb));
+  res.send(body);
+}
 app.get('/api/clip-stream', async (req, res) => {
   const { url } = req.query;
   if (!url || !isTwitchHlsUrl(url)) return res.status(403).end();
@@ -425,10 +559,7 @@ app.get('/api/clip-stream', async (req, res) => {
       const r = await axios.get(url, { responseType: 'arraybuffer', headers: { 'Accept': '*/*', 'User-Agent': 'Mozilla/5.0' } });
       const body = Buffer.from(r.data);
       console.log(`[clip-stream] MP4 ${(body.length / 1024 / 1024).toFixed(1)} MB`);
-      res.set('Content-Type', 'video/mp4');
-      res.set('Content-Length', body.length);
-      res.set('Access-Control-Allow-Origin', '*');
-      return res.send(body);
+      return await sendClip(res, url, body, 'video/mp4', 'mp4');
     }
 
     // HLS playlist — fetch segments and concatenate as MPEG-TS
@@ -466,11 +597,7 @@ app.get('/api/clip-stream', async (req, res) => {
     }
     const body = Buffer.concat(chunks);
     console.log(`[clip-stream] ${segmentUrls.length} segments → ${(body.length / 1024 / 1024).toFixed(1)} MB`);
-
-    res.set('Content-Type', 'video/mp2t');
-    res.set('Content-Length', body.length);
-    res.set('Access-Control-Allow-Origin', '*');
-    res.send(body);
+    await sendClip(res, url, body, 'video/mp2t', 'ts');
   } catch (err) {
     console.error('[clip-stream]', err.response?.status ?? 'ERR', err.message);
     if (!res.headersSent) res.status(502).end();
@@ -482,6 +609,11 @@ app.get('/api/clip-stream', async (req, res) => {
 require('./leihu-selection-compat')(app);
 app.get('/api/leihu/status', (req, res) => res.json(leihu.getStatus()));
 app.get('/api/leihu/library', (req, res) => res.json(leihu.getLibrary()));
+app.get('/api/sing-check', (req, res) => res.json(singCheck.state()));   // Leihu playing outside a 🎤 mode
+// The prompter (dashboard/prompter.html): Leihu's lyrics and position for a tablet behind the mic shield
+app.get('/api/prompter', async (req, res) => res.json(await leihu.playback(req.query.ver)));
+app.get('/api/prompter/addresses', (req, res) => res.json(lanAddresses().map(ip => `http://${ip}:${server.address().port}/prompter`)));
+app.get('/prompter', (req, res) => res.redirect('/dashboard/prompter.html'));
 
 // Manual link for a song imported into Leihu as an audio file. id: null unlinks.
 app.post('/api/leihu/link', async (req, res) => {
@@ -646,7 +778,7 @@ app.post('/api/pending/queue-found', async (req, res) => {
   }
 });
 
-// Add the request to the practice tab (first of EXCLUDED_TABS) with its YouTube link.
+// Add the request to the practice tab (song-tabs.js) with its YouTube link.
 // The request stays pending, marked addedTo, so it can still be queued or dismissed.
 app.post('/api/pending/add-to-sheet', async (req, res) => {
   const { index, addedAt, videoId } = req.body;
@@ -740,7 +872,9 @@ app.get('/api/settings', (req, res) => {
     overlayLanguage: overlayLanguage(),
     chatOverlay: chatOverlaySettings(),
     randomPickMode: songTabs.pickMode(),
-    excludedTabs: config.EXCLUDED_TABS,
+    shoutoutClips: require('./newest-clips').clipPool(),
+    clipLevel: require('./clip-level').enabled(),
+    practiceTab: songTabs.practiceTab(),
     sheetTabs: require('./sheets').getTabs(),
     ...look.read(),   // themes and text sizes (look.js)
   });
@@ -763,11 +897,19 @@ app.post('/api/settings', async (req, res) => {
     setupRouter.writeEnvValues({ RANDOM_PICK_MODE: updates.randomPickMode });
   }
 
-  // Sheet tabs left out of requests, random picks and the link finder; the song list is read again
-  if (req.body.excludedTabs !== undefined) {
-    try { updates.excludedTabs = songTabs.excludedList(req.body.excludedTabs); } catch (err) { return res.status(400).json(errorBody(err)); }
-    setupRouter.writeEnvValues({ EXCLUDED_TABS: updates.excludedTabs.join(',') });
-    updates.songCount = (await require('./sheets').fetchSongs()).length;
+  // Which clips !so picks from (newest-clips.js)
+  if (req.body.shoutoutClips !== undefined) {
+    const { CLIP_POOLS } = require('./newest-clips');
+    if (!CLIP_POOLS.includes(req.body.shoutoutClips)) return res.status(400).json({ error: `shoutoutClips must be one of ${CLIP_POOLS.join(', ')}` });
+    updates.shoutoutClips = req.body.shoutoutClips;
+    setupRouter.writeEnvValues({ SHOUTOUT_CLIPS: updates.shoutoutClips });
+  }
+
+  // The practice tab (song-tabs.js): where Pending's "＋ Add to" puts songs; never requested or drawn
+  if (req.body.practiceTab !== undefined) {
+    try { updates.practiceTab = songTabs.parsePracticeTab(req.body.practiceTab, require('./sheets').getTabs()); } catch (err) { return res.status(400).json(errorBody(err)); }
+    setupRouter.writeEnvValues({ PRACTICE_TAB: updates.practiceTab });
+    sendChat({ type: 'rewards-changed' });   // the 🎟️ tab's tab ticks leave it out
   }
 
   if (req.body.panelBgAlpha !== undefined) {
@@ -821,6 +963,12 @@ app.post('/api/settings', async (req, res) => {
   if (req.body.leihuAutoPrepare !== undefined) {
     updates.leihuAutoPrepare = !!req.body.leihuAutoPrepare;
     setupRouter.writeEnvValues({ LEIHU_AUTO_PREPARE: updates.leihuAutoPrepare ? '1' : '0' });
+  }
+
+  // Clips' volume evened out (clip-level.js); off: they play as they are
+  if (req.body.clipLevel !== undefined) {
+    updates.clipLevel = !!req.body.clipLevel;
+    setupRouter.writeEnvValues({ CLIP_LEVEL: updates.clipLevel ? '1' : '0' });
   }
 
   if (req.body.songNotes !== undefined) {
@@ -934,7 +1082,7 @@ app.post('/api/modes/connection', modRoute(async (b) => {
 // !endingtk: whether new followers come in (needs moderator:read:followers), and who it would thank now
 app.get('/api/credits', async (req, res) => {
   const groups = await endingCredits.gather();
-  res.json({ follows: followStatus(), lastAt: endingCredits.lastRunAt() || null, groups: groups.map(g => ({ key: g.key, count: g.people.length })) });
+  res.json({ follows: followStatus(), bits: bitsStatus(), lastAt: endingCredits.lastRunAt() || null, groups: groups.map(g => ({ key: g.key, count: g.people.length })) });
 });
 
 // ── Channel-point redemptions (redemptions.js) ─────────────────────────────────
@@ -986,6 +1134,21 @@ app.post('/api/outfits/settings', (req, res) => {
   }
 });
 
+// 🤖 Chat bot (server/bot.js): commands and timers; "Try" fills a reply in without posting it
+const botRoute = fn => async (req, res) => {
+  try { res.json(await fn(req)); } catch (err) { res.status(err.messageCode ? 400 : 500).json(errorBody(err)); }
+};
+app.get('/api/bot', botRoute(async () => ({ ...bot.status(), canSend: await chatSend.canSend() })));
+app.post('/api/bot/commands', botRoute(req => bot.addCommand(req.body || {})));
+app.post('/api/bot/commands/:id', botRoute(req => bot.updateCommand(req.params.id, req.body || {})));
+app.post('/api/bot/timers', botRoute(req => bot.addTimer(req.body || {})));
+app.post('/api/bot/timers/:id', botRoute(req => bot.updateTimer(req.params.id, req.body || {})));
+app.post('/api/bot/timers/:id/post', botRoute(async req => ({ message: await bot.postNow(req.params.id) })));
+app.delete('/api/bot/:id', botRoute(req => { bot.remove(req.params.id); return { ok: true }; }));
+app.post('/api/bot/preview', botRoute(async req => ({ text: await bot.preview({
+  text: String(req.body?.text || ''), id: String(req.body?.id || ''), query: String(req.body?.query || ''),
+}) })));
+
 // 🔔 Alerts (server/alerts.js): settings, the alert-media files, the latest alerts; test, replay, skip
 app.get('/api/alerts', (req, res) => res.json(alerts.status()));
 app.post('/api/alerts/settings', (req, res) => {
@@ -1021,15 +1184,78 @@ app.post('/api/reward-effects/test', (req, res) => {
     res.status(err.messageCode ? 400 : 500).json(errorBody(err));
   }
 });
+// '@reward': the reward's icon on Twitch, fetched once (Twitch's image server only) and kept
+const rewardIcons = new Map();   // icon URL → { type, body }
+let rewardIconUrls = new Map();  // reward ID → icon URL, from the latest rewards list
+async function rewardIconUrl(id, fresh = false) {
+  if (fresh || !rewardIconUrls.has(id)) {
+    const { rewards } = await redemptions.listRewards();
+    rewardIconUrls = new Map(rewards.map(r => [r.id, r.icon]));
+  }
+  return rewardIconUrls.get(id) || '';
+}
+app.get('/api/reward-effects/icon/:id', async (req, res) => {
+  try {
+    const url = await rewardIconUrl(req.params.id);
+    if (!/^https:\/\/static-cdn\.jtvnw\.net\//.test(url)) return res.status(404).end();
+    if (!rewardIcons.has(url)) {
+      const r = await axios.get(url, { responseType: 'arraybuffer', timeout: 10000 });
+      rewardIcons.set(url, { type: r.headers['content-type'] || 'image/png', body: Buffer.from(r.data) });
+    }
+    const icon = rewardIcons.get(url);
+    res.set('Content-Type', icon.type).set('Cache-Control', 'no-cache').send(icon.body);
+  } catch (err) {
+    console.error('[reward-effects] Could not get a reward icon:', err.message);
+    res.status(404).end();
+  }
+});
 app.post('/api/reward-effects/skip', (req, res) => { rewardEffects.skip(); res.json(rewardEffects.status()); });
 app.post('/api/reward-effects/clear', (req, res) => { rewardEffects.clear(); res.json(rewardEffects.status()); });
 
-// Chat ⚙: every reward, and taking over one made on Twitch ({ id, action: 'start' | 'finish' | 'cancel' })
+// 🎟️ Rewards tab: every reward (with its main use and whether it has an effect), what each is for
+// (reward-uses.js), its effect, and taking over one made on Twitch ({ id, action: 'start' | 'finish' | 'cancel' })
 app.get('/api/rewards', async (req, res) => {
   try {
-    res.json(await redemptions.listRewards());
+    const list = await redemptions.listRewards();
+    rewardIconUrls = new Map(list.rewards.map(r => [r.id, r.icon]));   // a changed icon on Twitch: the new one from now
+    res.json({ ...list, rewards: list.rewards.map(r => ({ ...r, effect: rewardEffects.hasEffect(r.id) })) });
   } catch (err) {
     res.status(500).json(errorBody(err));
+  }
+});
+// { id, title, use: '' | 'song' | 'random' | 'outfit', tabs?: [sheet tab] (🎲) }
+app.post('/api/rewards/use', (req, res) => {
+  try {
+    const { id, title, use, tabs } = req.body || {};
+    const values = require('./reward-uses').change(String(id || ''), title, String(use ?? ''), tabs);
+    if (Object.keys(values).length) setupRouter.writeEnvValues(values);
+    sendChat({ type: 'rewards-changed' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(err.messageCode ? 400 : 500).json(errorBody(err));
+  }
+});
+// { id, title, on }: the reward gets a 🎟️ effect (set up in the Alerts tab) or loses it
+app.post('/api/rewards/effect', (req, res) => {
+  try {
+    const { id, title, on } = req.body || {};
+    res.json(on ? rewardEffects.attach(String(id || ''), title) : rewardEffects.detach(String(id || '')));
+  } catch (err) {
+    res.status(err.messageCode ? 400 : 500).json(errorBody(err));
+  }
+});
+// A new reward made by the app (so it manages it), with its main use: { title, cost, prompt, textRequired, use }
+app.post('/api/rewards/create', async (req, res) => {
+  try {
+    const { use = '' } = req.body || {};
+    if (!require('./reward-uses').USES.includes(use)) throw new UserError('rewardUseBad', {}, 'use is not valid');
+    const r = await redemptions.createReward(req.body || {});
+    const values = use ? require('./reward-uses').change(r.id, r.title, use) : {};
+    if (Object.keys(values).length) setupRouter.writeEnvValues(values);
+    sendChat({ type: 'rewards-changed' });
+    res.json({ ok: true, ...r });
+  } catch (err) {
+    res.status(err.messageCode ? 400 : 500).json(errorBody(err));
   }
 });
 app.post('/api/rewards/takeover', async (req, res) => {
@@ -1084,6 +1310,17 @@ wss.on('connection', (ws, req) => {
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
+
+// This PC's addresses another device on the network can open (IPv4, not loopback or a link-local one)
+function lanAddresses() {
+  const out = [];
+  for (const list of Object.values(require('os').networkInterfaces())) {
+    for (const a of list || []) {
+      if ((a.family === 'IPv4' || a.family === 4) && !a.internal && !a.address.startsWith('169.254.')) out.push(a.address);
+    }
+  }
+  return out;
+}
 
 async function start() {
   console.log('\n🎵 VTuber Song Queue starting...\n');

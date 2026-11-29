@@ -1,6 +1,6 @@
 {
   "name": "vtuber-song-queue",
-  "version": "2026.11-3",
+  "version": "2026.11-4",
   "license": "MIT",
   "description": "Twitch Channel Points song request system for VTubers",
   "main": "server/index.js",
@@ -15,7 +15,8 @@
     "fuse.js": "^7.0.0",
     "googleapis": "188.0.0",
     "axios": "^1.20.0",
-    "dotenv": "^16.4.0"
+    "dotenv": "^16.4.0",
+    "@anthropic-ai/sdk": "1.8.0"
   },
   "overrides": {
     "proxy-addr": "^2.0.8",
