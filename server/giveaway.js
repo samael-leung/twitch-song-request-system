@@ -12,10 +12,14 @@
 // stay in the pools: one drawn again is 🍀 LUCKY — shown, not given the prize — and the streamer
 // presses Redraw. Tickets wait on Twitch (unfulfilled) until the giveaway is finished (all done) or
 // canceled (all refunded), so Twitch keeps a copy of every ticket too.
+// A ticket can ask for text (askText: Twitch's text box, e.g. a song to learn): kept on the entry, and the drawn
+// ticket's text goes with its winner (dashboard, the card on stream, the chat line). A 🏆 winner: all their texts.
 //
 // On stream (overlay/giveaway.html): a giveaway's panel while it's open (how to enter, the running total), each
 // draw as its prize's game (overlay/giveaway-games/), then the 🎉 / 🍀 card until the streamer presses Next,
 // and the winners. The game only acts out the winner picked here. The winner's chat line waits until it's shown.
+// A prize's first draw (🎰 / 🎡) shows its board first: everyone in its pool, so they see they're in; Draw again
+// (▶ Spin) picks and plays. Later draws of that prize (the next winner, Redraw) spin at once.
 //
 // Ticket rewards are made by the app (so it can refund and complete them), buyable only while live:
 // paused when the stream ends or the giveaway closes. Several giveaways can be open at once.
@@ -37,6 +41,7 @@ const LENGTH_MS = { short: 4000, normal: 7000, long: 12000 };   // how long a ga
 const SOUNDS = ['tick', 'win', 'lucky'];
 const BUILT_IN = '@built-in';
 const WHEEL_AVATARS = 20;       // pictures on the wheel's slices up to this many people
+const BOARD_AVATARS = 40;       // pictures on the board (everyone who's in) up to this many people
 const NAME_MAX = 45;            // a ticket's name is its reward's title: Twitch's limit
 const TEXT_MAX = 200;
 const LIMIT_MAX = 1000;
@@ -195,7 +200,7 @@ function addTicket(id, t = {}) {
   const g = find(id);
   if (g.method !== 'tickets') throw bad('A keyword giveaway has no tickets.');
   if (!editable(g)) throw locked();
-  const ticket = { id: newId('t'), name: '', cost: 100, groups: [...GROUPS], limit: 1, rewardId: '' };
+  const ticket = { id: newId('t'), name: '', cost: 100, groups: [...GROUPS], limit: 1, askText: false, prompt: '', rewardId: '' };
   applyTicket(ticket, { name: t.name ?? `抽獎券 ${g.tickets.length + 1}`, ...t });
   g.tickets.push(ticket);
   changed();
@@ -212,6 +217,12 @@ function applyTicket(ticket, t) {
   if (t.cost !== undefined) ticket.cost = int(t.cost, 1, 10000000, 'cost');
   if (t.groups !== undefined) ticket.groups = groupsList(t.groups);
   if (t.limit !== undefined) ticket.limit = int(t.limit, 1, LIMIT_MAX, 'limit');
+  if (t.askText !== undefined) ticket.askText = !!t.askText;
+  if (t.prompt !== undefined) {   // the reward's description on Twitch ('' = the usual one)
+    const prompt = clean(t.prompt, TEXT_MAX + 100);
+    if ([...prompt].length > TEXT_MAX) throw bad(`The description is at most ${TEXT_MAX} characters.`, { max: TEXT_MAX }, 'giveawayPromptLong');
+    ticket.prompt = prompt;
+  }
 }
 
 // While open, only the limit (and the name, before its reward exists) can change
@@ -302,7 +313,9 @@ async function open(id) {
   // Ticket rewards: made now, paused unless live. One already made stays (opening again after a failure).
   for (const t of g.tickets) {
     if (t.rewardId) continue;
-    const r = await deps.createReward({ title: t.name, cost: t.cost, prompt: say('ticketPrompt', { name: g.name }), paused: !deps.live() });
+    const r = await deps.createReward({
+      title: t.name, cost: t.cost, prompt: t.prompt || say('ticketPrompt', { name: g.name }), textRequired: !!t.askText, paused: !deps.live(),
+    });
     t.rewardId = r.id;
     save();
   }
@@ -465,7 +478,8 @@ async function takeTicket(g, t, event) {
     return;
   }
   if (!t.groups.some(x => groups.has(x))) return refuse('groups', { groups: t.groups.map(x => say('group.' + x)).join(say('groupSep')) });
-  g.entries.push({ id: newId('e'), ...who, ticket: t.id, rewardId: t.rewardId, redemptionId: event.id, groups: [...groups], at });
+  const text = clean(event.user_input, TEXT_MAX);   // a ticket that asks for text (askText)
+  g.entries.push({ id: newId('e'), ...who, ticket: t.id, rewardId: t.rewardId, redemptionId: event.id, groups: [...groups], at, ...(text ? { text } : {}) });
   changed();
 }
 
@@ -630,18 +644,22 @@ function updateSettings(patch = {}) {
 
 // ── The draw ──
 // Each viewer in a prize's pool, with their weight: tickets of the pool's types, or (keyword) 1
+const inPool = (g, prize, e) => g.method === 'tickets' ? prize.pool.includes(e.ticket) : e.groups.some(x => prize.pool.includes(x));
+
 function poolOf(g, prize) {
   const forfeited = new Set(g.rounds.filter(r => r.prize === prize.id && r.forfeit).map(r => r.userId));
   const people = new Map();
   for (const e of g.entries) {
-    const inPool = g.method === 'tickets' ? prize.pool.includes(e.ticket) : e.groups.some(x => prize.pool.includes(x));
-    if (!inPool || forfeited.has(e.userId)) continue;
+    if (!inPool(g, prize, e) || forfeited.has(e.userId)) continue;
     const p = people.get(e.userId) || { userId: e.userId, login: e.login, name: e.name, tickets: 0 };
     p.tickets++;
     people.set(e.userId, p);
   }
   return [...people.values()];
 }
+
+// A 🏆 winner's texts in this prize's pool (a draw's winner has the drawn ticket's own)
+const textsOf = (g, prize, uid) => [...new Set(g.entries.filter(e => e.userId === uid && e.text && inPool(g, prize, e)).map(e => e.text))].join(' / ');
 
 // The winners so far (not 🍀 LUCKY rounds, not forfeited)
 const winnersOf = (g, prizeId) => g.rounds.filter(r => !r.lucky && !r.forfeit && (!prizeId || r.prize === prizeId));
@@ -663,12 +681,19 @@ async function draw(id, prizeId, rand) {
   if (winnersOf(g, prize.id).length >= prize.winners) throw bad(`"${prize.name}" has all its winners.`, { name: prize.name }, 'giveawayPrizeFull');
   const pool = poolOf(g, prize);
   if (!pool.length) throw bad(`Nobody is left in the pool of "${prize.name}".`, { name: prize.name }, 'giveawayPoolEmpty');
+  // its first draw: everyone who's in goes up first; Draw again (▶ Spin) plays it
+  const onBoard = stage.show === 'board' && stage.id === g.id && stage.prize === prize.id;
+  if (!onBoard && !g.rounds.some(r => r.prize === prize.id)) return showBoard(g, prize, pool);
   const p = pick(pool, rand);
+  // the drawn ticket: one of theirs (each as likely), for its text
+  const mine = g.entries.filter(e => e.userId === p.userId && inPool(g, prize, e));
+  const ticket = mine.length > 1 ? mine[crypto.randomInt(mine.length)] : mine[0];
   const before = winnersOf(g).find(r => r.userId === p.userId);
   const round = {
     id: newId('r'), prize: prize.id, userId: p.userId, login: p.login, name: p.name, tickets: p.tickets,
     of: pool.reduce((n, x) => n + x.tickets, 0), people: pool.length, at: Date.now(),
     lucky: !!before, luckyWith: before ? before.prize : null, forfeit: false, repliedAt: null,
+    ...(ticket?.text ? { text: ticket.text, entry: ticket.id } : {}),
   };
   g.rounds.push(round);
   g.state = 'drawing';
@@ -681,7 +706,7 @@ async function draw(id, prizeId, rand) {
   const show = {
     id: round.id, giveaway: g.name, prize: prize.name, game: prize.game, ms: LENGTH_MS[prize.length],
     entries: pool.map(x => ({ id: x.userId, name: x.name, tickets: x.tickets, avatar: pics[x.userId] || '' })),
-    winner: p.userId, name: p.name, avatar: round.avatar, lucky: round.lucky, had: had ? had.name : '',
+    winner: p.userId, name: p.name, avatar: round.avatar, lucky: round.lucky, had: had ? had.name : '', text: round.text || '',
     seed: crypto.randomInt(2 ** 31), startedAt: Date.now(),
   };
   stage = { show: 'round', id: g.id, round: show };
@@ -692,15 +717,37 @@ async function draw(id, prizeId, rand) {
   } else {
     console.log(`[giveaway] ${p.name} wins "${prize.name}" (${p.tickets} of ${round.of} tickets)`);
     // posted once the overlay shows who it is, so chat doesn't give it away
-    const line = g.texts.winner
-      ? g.texts.winner.replace(/\{name\}/g, '@' + p.name).replace(/\{prize\}/g, prize.name)
-      : say('winner', { name: p.name, prize: prize.name });
+    const line = winnerLine(g, prize, p.name, round.text);
     const t = setTimeout(() => post(line), deps.revealDelay ? deps.revealDelay(show.ms) : show.ms + 800);
     t.unref?.();
   }
   return { round, giveaway: view(g) };
 }
 
+// Everyone in a prize's pool, on stream (by name, so each finds theirs); pictures when there aren't too many
+async function showBoard(g, prize, pool) {
+  const pics = pool.length <= BOARD_AVATARS ? await avatarsOf(pool.map(x => x.userId)) : {};
+  stage = {
+    show: 'board', id: g.id, prize: prize.id, round: null,
+    board: boardOf(g.name, prize.name, prize.game, pool.map(x => ({ name: x.name, tickets: x.tickets, avatar: pics[x.userId] || '' }))),
+  };
+  sendStage();
+  deps.toDashboards({ type: 'giveaways', status: status() });
+  return { round: null, board: true, giveaway: view(g) };
+}
+
+const boardOf = (giveaway, prize, game, people) => ({
+  giveaway, prize, game, people: people.sort((a, b) => a.name.localeCompare(b.name)), tickets: people.reduce((n, x) => n + x.tickets, 0),
+});
+
+// The winner's line: the giveaway's own (with {name} {prize} {text}) or the usual one; the ticket's text after it
+function winnerLine(g, prize, name, text = '') {
+  const line = g.texts.winner
+    ? g.texts.winner.replace(/\{name\}/g, () => '@' + name).replace(/\{prize\}/g, () => prize.name)
+    : say('winner', { name, prize: prize.name });
+  if (/\{text\}/.test(line)) return line.replace(/\{text\}/g, () => text || '');
+  return text ? line + say('winnerText', { text }) : line;
+}
 // The winner didn't answer in time: out of this prize's pool, and the prize gets another draw
 function forfeit(id, roundId) {
   const g = find(id);
@@ -746,13 +793,14 @@ function status() {
   return {
     groups: GROUPS, games: GAMES, lengths: LENGTHS, live: deps.live(),
     settings: data.settings, soundFiles: deps.soundFiles(),
-    stage: { show: stage.show, id: stage.id },
+    stage: { show: stage.show, id: stage.id, prize: stage.prize || null },
     giveaways: data.giveaways.map(view),
   };
 }
 
 // ── On stream ──
-let stage = { show: 'none', id: null, round: null };   // show: none | panel | round | summary
+let stage = { show: 'none', id: null, round: null };   // show: none | panel | board | round | summary
+let testBoard = null;   // ▶ Test 🎰 / 🎡: the made-up people on its board, for ▶ Spin
 let panelTimer = null;
 
 async function avatarsOf(ids) {
@@ -784,6 +832,7 @@ function summaryOf(g) {
 function stageView() {
   const base = { show: stage.show, settings: data.settings.overlay };
   if (stage.show === 'round' && stage.round) return { ...base, round: stage.round };
+  if (stage.show === 'board' && stage.board) return { ...base, board: stage.board };
   const g = data.giveaways.find(x => x.id === stage.id);
   if (stage.show === 'panel' && g) return { ...base, panel: panelOf(g) };
   if (stage.show === 'summary' && g) return { ...base, summary: summaryOf(g) };
@@ -809,13 +858,28 @@ function setStage(id, show) {
   return status();
 }
 
-// ▶ Test: a made-up draw on stream only — nothing saved, nothing posted
-function test({ game = 'reel', length = 'normal', lucky = false } = {}) {
+// ▶ Test: a made-up draw on stream only — nothing saved, nothing posted. 🎰 / 🎡 show their board first;
+// { spin: true } plays it (like Draw again)
+function test({ game = 'reel', length = 'normal', lucky = false, spin = false } = {}) {
+  const board = spin && stage.show === 'board' && !stage.id ? testBoard : null;
+  if (spin && !board) throw bad('Nothing to spin.', {}, 'giveawayNoBoard');
+  if (board) ({ game, length } = board);
   if (!GAMES.includes(game)) throw bad(`game must be one of ${GAMES.join(', ')}`);
   if (!LENGTHS.includes(length)) throw bad(`length must be one of ${LENGTHS.join(', ')}`);
-  const entries = Array.from({ length: game === 'wheel' ? 12 : 30 }, (_, i) => ({
+  const entries = board ? board.entries : Array.from({ length: game === 'wheel' ? 12 : 30 }, (_, i) => ({
     id: 'test' + i, name: say('testName', { n: String(i + 1).padStart(2, '0') }), tickets: 1 + crypto.randomInt(5), avatar: '',
   }));
+  if (!board && !lucky) {
+    testBoard = { game, length, entries };
+    stage = {
+      show: 'board', id: null, prize: null, round: null,
+      board: boardOf(say('testGiveaway'), say('testPrize'), game, entries.map(e => ({ name: e.name, tickets: e.tickets, avatar: '' }))),
+    };
+    sendStage();
+    deps.toDashboards({ type: 'giveaways', status: status() });
+    return { ok: true, board: true };
+  }
+  testBoard = null;
   const w = pick(entries.map(e => ({ ...e, userId: e.id })));
   stage = {
     show: 'round', id: null,
@@ -837,6 +901,7 @@ function _reset() {
   confirmations.clear();
   askedMine.clear();
   stage = { show: 'none', id: null, round: null };
+  testBoard = null;
 }
 
 module.exports = {

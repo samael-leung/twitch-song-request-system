@@ -29,22 +29,29 @@ Giveaways with two ways to enter, prizes that each draw from their own pool, and
 Press **＋ 💬 Keyword giveaway** or **＋ 🎟️ Ticket giveaway**, then:
 - **Keyword:** the word, who may enter, and whether chat confirms entries (several names in one message).
 - **Tickets (＋ Ticket):** each type's name (its reward's name on Twitch), points, groups and **Each viewer up to**.
+  **Viewers type text** makes Twitch ask for text when they redeem it (e.g. a song and artist for a "learn a new song"
+  giveaway); **Description on Twitch** is what the reward says (empty = the usual one). Both are set before ▶ Open.
 - **Prizes (＋ Prize):** the name, **Drawn from** (which ticket types, or for a keyword giveaway which groups),
   **Winners**, the game (🎰 Reel or 🎡 Wheel) and its length (short / normal / long).
   Example: 「全體」 for everyone and 「T3／VIP」 for Tier 3 and VIPs; prize A from both, prize B from 「T3／VIP」 only.
 - Optional: **Closes at** (it closes by itself then), **Winner answers in chat within** N s, and the **Chat line for
-  a winner** (`{name}` and `{prize}` are filled in).
+  a winner** (`{name}`, `{prize}` and `{text}`, the ticket's text, are filled in).
 
 ## Running it
 
 1. **▶ Open.** For a ticket giveaway the app makes the ticket rewards on Twitch. They can be bought **only while you're
    live**: they're paused when the stream ends and turned on again when you go live, so a two-week event just stays
    open. The panel goes on stream with the running total.
-2. **While it's open:** the entries list shows who entered with what (**↩** removes one and refunds a ticket).
+2. **While it's open:** the entries list shows who entered with what, and the 💬 text of a ticket that asks for it
+   (**↩** removes one and refunds a ticket: use it for wrong or unsuitable text).
    A ticket from someone outside its groups, over the limit, or after the close is refunded, and chat says why.
    Viewers can check their tickets with `!我的抽獎券` (the name can be changed at the top of the tab).
 3. **⏹ Close entries** (or the closing time). The pools are fixed now.
-4. **🎲 Draw** on a prize: the overlay plays its game and shows the winner; the 🎉 line goes to chat once it's shown.
+4. **🎲 Draw** on a prize. For 🎰 / 🎡, its first draw puts **everyone who's in** on stream (by name, with their tickets;
+   it scrolls when they don't fit), so viewers see they're in. Press **▶ Spin** when you're ready: the overlay plays its
+   game and shows the winner; the 🎉 line goes to chat once it's shown. Later draws of that prize spin at once.
+   - **Text:** a ticket with text is drawn as one ticket (each ticket of a viewer as likely), and its 💬 text goes with
+     the winner: on the card, in the 🎉 line and in the draws list.
    - **🍀 LUCKY:** someone who already won a prize in this giveaway can be drawn again. They don't get it: the overlay
      shows the 🍀 card, nothing is posted, and the button turns into **🔁 Redraw** — press it when you're ready.
    - **⏭ Next** takes the card off the stream. **No answer → redraw** leaves a winner out of that prize (with the reply

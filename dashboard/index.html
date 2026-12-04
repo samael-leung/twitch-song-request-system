@@ -993,6 +993,8 @@
   .gv-entries { max-height: 16em; overflow: auto; font-size: calc(12px * var(--ts)); }
   .gv-entries div { display: flex; gap: 8px; align-items: center; }
   .gv-entries .chat-act { margin-left: auto; }
+  .gv-entries .gv-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gv-round .gv-text { font-weight: 700; }
   #gv-history-box[hidden] { display: none; }
   .gv-item .gv-line { flex: 1; display: flex; gap: 6px; align-items: center; }
   .gv-item .gv-line .modes-input { flex: 1; max-width: none; }
@@ -4839,13 +4841,19 @@ function gvTicket(g, tk) {
     + `<label>${esc(t('dash.gv.limit'))} <input type="number" class="cooldown-input" data-f="limit" min="1" max="1000" value="${tk.limit}"${['draft', 'open'].includes(g.state) ? '' : ' disabled'}></label>`
     + (g.state === 'draft' ? '' : `<span class="bot-meta">${esc(t('dash.gv.ticketCount', { entries: tk.entries, people: tk.people }))}</span>`)
     + (draft ? `<button class="btn danger" type="button" data-gv="remove-ticket" title="${esc(t('dash.gv.remove'))}">✕</button>` : '') + '</div>'
-    + gvChecks('groups', gvView.status.groups, tk.groups, x => t('dash.gv.group.' + x), !draft) + '</div>';
+    + gvChecks('groups', gvView.status.groups, tk.groups, x => t('dash.gv.group.' + x), !draft)
+    + `<div class="al-row"><label title="${esc(t('dash.gv.askTextTip'))}"><input type="checkbox" data-f="askText"${tk.askText ? ' checked' : ''}${draft ? '' : ' disabled'}> ${esc(t('dash.gv.askText'))}</label>`
+    + `<input class="modes-input gv-wide" data-f="prompt" maxlength="200" value="${esc(tk.prompt || '')}" placeholder="${esc(t('dash.gv.promptHint'))}" aria-label="${esc(t('dash.gv.prompt'))}" title="${esc(t('dash.gv.prompt'))}"${draft ? '' : ' disabled'}></div></div>`;
 }
 
 function gvPrize(g, p) {
   const draft = g.state === 'draft';
   const drawable = ['closed', 'drawing'].includes(g.state) && p.won < p.winners;
   const last = [...g.rounds].reverse().find(r => r.prize === p.id);
+  const st = gvView.status.stage;
+  const board = st.show === 'board' && st.id === g.id && st.prize === p.id;   // everyone who's in is up: next, the spin
+  const drawLabel = board ? 'dash.gv.spin' : last && last.lucky ? 'dash.gv.redraw' : 'dash.gv.draw';
+  const drawTip = board ? 'dash.gv.spinTip' : last ? '' : 'dash.gv.drawBoardTip';
   const pool = g.method === 'tickets'
     ? gvChecks('pool', g.tickets.map(x => x.id), p.pool, id => (g.tickets.find(x => x.id === id) || {}).name || id, !draft)
     : gvChecks('pool', gvView.status.groups, p.pool, x => t('dash.gv.group.' + x), !draft);
@@ -4855,7 +4863,7 @@ function gvPrize(g, p) {
     + `<select class="modes-input" data-f="game">${gvView.status.games.map(x => `<option value="${x}"${x === p.game ? ' selected' : ''}>${esc(t('dash.gv.game.' + x))}</option>`).join('')}</select>`
     + `<select class="modes-input" data-f="length">${gvView.status.lengths.map(x => `<option value="${x}"${x === p.length ? ' selected' : ''}>${esc(t('dash.gv.length.' + x))}</option>`).join('')}</select>`
     + (g.state === 'draft' ? '' : `<span class="bot-meta">${esc(t('dash.gv.poolInfo', { people: p.poolPeople, tickets: p.poolTickets }))} · ${esc(t('dash.gv.won', { won: p.won, winners: p.winners }))}</span>`)
-    + (drawable ? `<button class="btn add" type="button" data-gv="draw">${esc(t(last && last.lucky ? 'dash.gv.redraw' : 'dash.gv.draw'))}</button>` : '')
+    + (drawable ? `<button class="btn add" type="button" data-gv="draw"${drawTip ? ` title="${esc(t(drawTip))}"` : ''}>${esc(t(drawLabel))}</button>` : '')
     + (draft ? `<button class="btn danger" type="button" data-gv="remove-prize" title="${esc(t('dash.gv.remove'))}">✕</button>` : '') + '</div>'
     + `<div class="al-row"><span>${esc(t('dash.gv.pool'))}</span>${pool}</div>`
     + (p.game === 'wheel' && p.poolPeople > 40 ? `<div class="reward-warn">${esc(t('dash.gv.wheelBig'))}</div>` : '') + '</div>';
@@ -4870,7 +4878,7 @@ function gvRound(g, r) {
     reply = r.repliedAt ? t('dash.gv.replied') : Date.now() - r.at < g.replySeconds * 1000 ? t('dash.gv.waitingReply') : t('dash.gv.noReply');
     reply = ` <span class="chat-tag">${esc(reply)}</span>`;
   }
-  return `<div class="gv-round" data-round="${esc(r.id)}">${esc(t('dash.gv.roundWin', { name: r.name, prize: prize(r.prize), tickets: r.tickets, of: r.of }))}${reply}`
+  return `<div class="gv-round" data-round="${esc(r.id)}">${esc(t('dash.gv.roundWin', { name: r.name, prize: prize(r.prize), tickets: r.tickets, of: r.of }))}${r.text ? ` <span class="gv-text">${esc(t('dash.gv.entryText', { text: r.text }))}</span>` : ''}${reply}`
     + (g.state === 'drawing' ? ` <button class="btn" type="button" data-gv="forfeit" title="${esc(t('dash.gv.forfeitTip'))}">${esc(t('dash.gv.forfeit'))}</button>` : '') + '</div>';
 }
 
@@ -4921,7 +4929,9 @@ function gvCard(g) {
   if (g.settleFailed) body += `<div class="reward-warn">${esc(t('dash.gv.settleFailed', { n: g.settleFailed }))}</div>`;
   if (g.state !== 'draft') {
     const tname = (id) => id === 'keyword' ? g.keyword.text : (g.tickets.find(x => x.id === id) || {}).name || '';
-    const rows = g.entries.slice().reverse().map(e => `<div data-entry="${esc(e.id)}"><span>${esc(e.name)}</span><span class="bot-meta">${esc(tname(e.ticket))} · ${esc(clockTime(e.at))}</span>`
+    const rows = g.entries.slice().reverse().map(e => `<div data-entry="${esc(e.id)}"><span>${esc(e.name)}</span>`
+      + (e.text ? `<span class="gv-text" title="${esc(e.text)}">${esc(t('dash.gv.entryText', { text: e.text }))}</span>` : '')
+      + `<span class="bot-meta">${esc(tname(e.ticket))} · ${esc(clockTime(e.at))}</span>`
       + (over ? '' : `<button class="chat-act" type="button" data-gv="refund" data-sure="${esc(t('dash.gv.refundSure'))}" title="${esc(t('dash.gv.refundTip'))}">${esc(t('dash.gv.refund'))}</button>`) + '</div>').join('');
     const refused = g.refused.slice().reverse().map(r => `<div><span>${esc(r.name)}</span><span class="bot-meta">${esc(tname(r.ticket))} · ${esc(t('dash.gv.refusedWhy.' + r.why))} · ${esc(clockTime(r.at))}</span></div>`).join('');
     body += `<details data-gv-entries${gvView.open.has(g.id) ? ' open' : ''}><summary>${esc(t('dash.gv.entries', { n: g.entries.length }))}</summary><div class="gv-entries">${rows}</div>`
@@ -4955,6 +4965,7 @@ function paintGiveaways() {
     + `<label title="${esc(t('dash.gv.volume'))}">🔊 <input type="range" class="opacity-slider" min="0" max="100" step="5" data-gv-ov="volume" value="${ov.volume}"></label>`
     + ['tick', 'win', 'lucky'].map(soundPick).join('')
     + ['reel', 'wheel', 'lucky'].map(k => `<button class="btn" type="button" data-gv-test="${k}" title="${esc(t('dash.gv.testTip'))}">${esc(t('dash.gv.test.' + k))}</button>`).join('')
+    + (st.stage.show === 'board' && !st.stage.id ? `<button class="btn add" type="button" data-gv-test="spin">${esc(t('dash.gv.test.spin'))}</button>` : '')
     + (st.stage.show !== 'none' ? `<button class="btn" type="button" data-gv-test="hide" title="${esc(t('dash.gv.hideTip'))}">${esc(t('dash.gv.hide'))}</button>` : '');
   const on = st.giveaways.filter(g => !['done', 'canceled'].includes(g.state)).reverse();
   const past = st.giveaways.filter(g => ['done', 'canceled'].includes(g.state)).reverse();
@@ -5023,6 +5034,7 @@ gvTab().addEventListener('click', async (e) => {
   if (test) {
     const k = test.dataset.gvTest;
     if (k === 'hide') await gvDo('POST', '/api/giveaways/stage', { show: 'none' });
+    else if (k === 'spin') await gvDo('POST', '/api/giveaways/test', { spin: true });
     else await gvDo('POST', '/api/giveaways/test', k === 'lucky' ? { game: 'reel', length: 'short', lucky: true } : { game: k });
     return;
   }

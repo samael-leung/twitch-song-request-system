@@ -7,6 +7,8 @@
 <!-- 🎁 Giveaways on stream (server/giveaway.js, the 🎁 Giveaway tab): a giveaway's panel while it's open (how
      to enter, the running total, the prizes), each draw as its prize's game (giveaway-games/*.js), then the
      🎉 winner or 🍀 LUCKY card until the streamer presses Next, and the winners. Transparent when there's nothing.
+     A 🎰 / 🎡 prize's first draw shows its board first (everyone who's in, by name; it scrolls when they don't fit),
+     until the streamer presses ▶ Spin. A winner's ticket text (a ticket that asks for text) goes on their card.
      The game only acts out the winner the server picked; it always lands on it.
      Browser Source: width 1600, height 900, scaled to 50% where you like. Overlay theme and language
      (🎨 Look & overlays, or ?theme=). Sounds: built in, or files from alert-media (🎁 tab), evened out. -->
@@ -54,12 +56,32 @@
   .card .who { font-size: 88px; font-weight: 700; color: var(--title); line-height: 1.1; overflow-wrap: anywhere; }
   .card .what { font-size: 44px; color: var(--text-strong); }
   .card .what b { color: var(--hot); }
+  .card .say { font-size: 42px; color: var(--text-strong); max-width: 1300px; overflow-wrap: anywhere; line-height: 1.25; }
   .card.lucky { border-left-color: var(--good); border-color: var(--good); }
   .card.lucky img, .card.lucky .ph { border-color: var(--good); }
   .card.lucky .tag { font-family: var(--font-display); font-size: 96px; color: var(--good); text-shadow: 0 0 24px rgba(var(--good-rgb), .7); }
   .card .tag { font-size: 54px; }
   .pop { animation: pop .7s cubic-bezier(.2,1.6,.3,1) both; }
   @keyframes pop { from { opacity: 0; scale: .3; rotate: -6deg; } }
+
+  /* everyone who's in (before a 🎰 / 🎡 spins) */
+  #board .panel { width: 1500px; max-height: 840px; display: flex; flex-direction: column; gap: 18px; }
+  .b-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+  .b-tag { font-size: 34px; color: var(--accent); font-weight: 700; }
+  .b-title { font-family: var(--font-display); font-size: 58px; color: var(--title); line-height: 1.1; }
+  .b-title small { font-size: 30px; color: var(--text-dim); margin-left: 18px; font-family: var(--font-body); }
+  .b-count { font-family: var(--font-display); font-size: 50px; color: var(--hot); white-space: nowrap; }
+  .b-view { position: relative; overflow: hidden; min-height: 0; flex: 1; }
+  .b-grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--gap); }
+  .b-p { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: var(--fs); padding: 6px 18px 6px 8px;
+    background: rgba(var(--card-rgb), .65); border: 2px solid var(--border); border-radius: 999px; }
+  .b-p.noav { padding-left: 20px; }
+  .b-p .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-strong); }
+  .b-p .tk { flex: none; color: var(--hot); font-size: .8em; font-weight: 700; }
+  .b-p img, .b-p .ph { flex: none; width: var(--av); height: var(--av); border-radius: 50%; object-fit: cover; border: 2px solid var(--accent);
+    background: rgba(var(--card-rgb), 1); display: flex; align-items: center; justify-content: center; font-size: calc(var(--av) * .5); color: var(--title); }
+  .b-in { animation: bIn .4s cubic-bezier(.2,.9,.25,1.2) both; }
+  @keyframes bIn { from { opacity: 0; translate: 0 18px; scale: .9; } }
 
   /* winners */
   #summary .panel { min-width: 1000px; display: flex; flex-direction: column; gap: 14px; }
@@ -74,6 +96,7 @@
 </head>
 <body>
 <div class="box" id="panel" hidden></div>
+<div class="box" id="board" hidden></div>
 <div class="box" id="round" hidden><div class="r-title" id="r-title"></div><div id="game"></div></div>
 <div class="box" id="card" hidden></div>
 <div class="box" id="summary" hidden></div>
@@ -155,12 +178,14 @@ function confetti(lucky) {
 }
 let fxRun = 0;
 
+const BOXES = ['panel', 'board', 'round', 'card', 'summary'];
 function only(id) {
-  for (const x of ['panel', 'round', 'card', 'summary']) $(x).hidden = x !== id && !(id === 'card' && x === 'round');
+  for (const x of BOXES) $(x).hidden = x !== id && !(id === 'card' && x === 'round');
+  if (id !== 'board') shownBoard = '';
   $('round').classList.toggle('dim', id === 'card');   // the game fades behind the card
   if (id !== 'card') { fxRun++; fx.getContext('2d').clearRect(0, 0, fx.width, fx.height); }   // confetti only with its card
 }
-function hideAll() { for (const x of ['panel', 'round', 'card', 'summary']) $(x).hidden = true; fxRun++; fx.getContext('2d').clearRect(0, 0, fx.width, fx.height); }
+function hideAll() { shownBoard = ''; for (const x of BOXES) $(x).hidden = true; fxRun++; fx.getContext('2d').clearRect(0, 0, fx.width, fx.height); }
 
 const clock = (ms) => new Date(ms).toLocaleString(I18N.getLang(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -177,6 +202,39 @@ function showPanel(p) {
   only('panel');
 }
 
+// Everyone who's in, before the spin: the more people, the smaller (and no pictures past 40); scrolls slowly
+// up and down when they still don't fit
+let shownBoard = '';
+function showBoard(b) {
+  const key = JSON.stringify(b);
+  if (key === shownBoard && !$('board').hidden) return;   // the same board, sent again
+  shownBoard = key;
+  const n = b.people.length;
+  const [cols, fs, av] = n <= 12 ? [3, 44, 64] : n <= 24 ? [4, 36, 52] : n <= 40 ? [5, 30, 44] : n <= 80 ? [6, 26, 0] : [7, 22, 0];
+  const pics = av && b.people.some(p => p.avatar);
+  const step = Math.min(40, 1500 / Math.max(1, n));
+  const chip = (p, i) => `<div class="b-p b-in${pics ? '' : ' noav'}" style="animation-delay:${Math.round(i * step)}ms">`
+    + (pics ? (p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : `<div class="ph">${esc([...String(p.name || '?')][0])}</div>`) : '')
+    + `<span class="nm">${esc(p.name)}</span>${p.tickets > 1 ? `<span class="tk">×${p.tickets}</span>` : ''}</div>`;
+  $('board').innerHTML = `<div class="panel enter-in" style="--cols:${cols};--fs:${fs}px;--av:${av}px;--gap:${Math.round(fs * .4)}px">`
+    + `<div class="b-head"><div><div class="b-tag">${esc(t('giveawayOverlay.boardTitle'))}</div>`
+    + `<div class="b-title">🎁 ${esc(b.prize)}<small>${esc(b.giveaway)}</small></div></div>`
+    + `<div class="b-count">${esc(t('giveawayOverlay.boardCount', { people: n, tickets: b.tickets }))}</div></div>`
+    + `<div class="b-view"><div class="b-grid">${b.people.map(chip).join('')}</div></div></div>`;
+  only('board');
+  // too many to fit: after they've come in, a slow scroll down and back up, again and again
+  setTimeout(() => {
+    const view = $('board').querySelector('.b-view'), grid = $('board').querySelector('.b-grid');
+    if (!view || shownBoard !== key) return;
+    const over = grid.scrollHeight - view.clientHeight;
+    if (over <= 4) return;
+    const ms = Math.max(4000, over / 45 * 1000);
+    grid.animate([{ transform: 'translateY(0)', offset: 0 }, { transform: 'translateY(0)', offset: .15 },
+      { transform: `translateY(${-over}px)`, offset: .85 }, { transform: `translateY(${-over}px)`, offset: 1 }],
+      { duration: ms + 2000, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+  }, Math.min(2000, n * step + 500));
+}
+
 function avatarHtml(r) {
   return r.avatar ? `<img src="${esc(r.avatar)}" alt="">` : `<div class="ph">${esc([...String(r.name || '?')][0])}</div>`;
 }
@@ -187,7 +245,9 @@ function showCard(r) {
     ? `<div class="panel card lucky pop"><div class="tag">${esc(t('giveawayOverlay.lucky'))}</div>${avatarHtml(r)}<div class="who">${esc(r.name)}</div>`
       + `<div class="what">${esc(t('giveawayOverlay.luckyLine', { had: r.had }))}</div></div>`
     : `<div class="panel card pop"><div class="tag">🎉</div>${avatarHtml(r)}<div class="who">${esc(r.name)}</div>`
-      + `<div class="what">${esc(t('giveawayOverlay.won'))} <b>${esc(r.prize)}</b></div></div>`;
+      + `<div class="what">${esc(t('giveawayOverlay.won'))} <b>${esc(r.prize)}</b></div>`
+      + (r.text ? `<div class="say">💬 ${esc(r.text)}</div>` : '')
+      + '</div>';
   only('card');
   sound(r.lucky ? 'lucky' : 'win');
   confetti(r.lucky);
@@ -227,7 +287,8 @@ function onStage(st) {
   }
   token++;
   shownRound = '';
-  if (st.show === 'panel' && st.panel) showPanel(st.panel);
+  if (st.show === 'board' && st.board) showBoard(st.board);
+  else if (st.show === 'panel' && st.panel) showPanel(st.panel);
   else if (st.show === 'summary' && st.summary) showSummary(st.summary);
   else hideAll();
 }

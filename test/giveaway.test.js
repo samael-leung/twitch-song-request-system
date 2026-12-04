@@ -21,7 +21,7 @@ function setup({ live = true, groups = {} } = {}) {
       return new Set((fake.groups[userId] || []).filter(x => needed.has(x)));
     },
     settle: async (rewardId, id, action) => { fake.settled.push([id, action]); },
-    createReward: async ({ title, cost, paused }) => { const id = 'rw' + fake.nextReward++; fake.rewards.push({ id, title, cost }); fake.paused[id] = paused; return { id, title }; },
+    createReward: async ({ title, cost, paused, prompt, textRequired }) => { const id = 'rw' + fake.nextReward++; fake.rewards.push({ id, title, cost, prompt, textRequired }); fake.paused[id] = paused; return { id, title }; },
     setPaused: async (id, paused) => { fake.paused[id] = paused; },
     deleteReward: async (id) => { fake.rewards = fake.rewards.filter(r => r.id !== id); },
     unfulfilled: async (id) => fake.waiting[id] || [],
@@ -36,9 +36,17 @@ function setup({ live = true, groups = {} } = {}) {
 }
 test.after(() => { gv._reset(); fs.rmSync(dir, { recursive: true, force: true }); });
 
-const redeem = (rewardId, n, user, at = Date.now()) => ({
+const redeem = (rewardId, n, user, at = Date.now(), text) => ({
   id: 'red' + n, reward: { id: rewardId }, user_id: user, user_login: user, user_name: user.toUpperCase(), redeemed_at: new Date(at).toISOString(),
+  ...(text ? { user_input: text } : {}),
 });
+// A prize's first draw: everyone who's in goes up first, Draw again spins
+async function spin(gid, pid, rand) {
+  const b = await gv.draw(gid, pid);
+  assert.strictEqual(b.round, null);
+  assert.strictEqual(fake.stages.at(-1).show, 'board');
+  return gv.draw(gid, pid, rand);
+}
 const chat = (user, text, badges = []) => ({ chatter_user_id: user, chatter_user_login: user, chatter_user_name: user.toUpperCase(), message: { text }, badges });
 const settle = async (g) => { await gv._idle(g.id); await new Promise(r => setImmediate(r)); };
 const get = (id) => gv.status().giveaways.find(x => x.id === id);
@@ -134,12 +142,12 @@ test('the draw: weighted by tickets, a winner\'s line in chat, 🍀 LUCKY for so
   assert.deepStrictEqual(gv.poolOf(get(g.id), get(g.id).prizes[1]).map(p => p.name), ['BEN'], 'B: T3／VIP only');
   // amy holds tickets 0-2 of 5, ben 3, cat 4
   const at = (n) => () => n;
-  const first = await gv.draw(g.id, b.id, at(0));
+  const first = await spin(g.id, b.id, at(0));
   assert.deepStrictEqual([first.round.name, first.round.lucky], ['BEN', false]);
   await new Promise(r => setTimeout(r, 5));
   assert.match(fake.said.at(-1), /🎉 恭喜 @BEN 抽中「B」！/);
   await assert.rejects(gv.draw(g.id, b.id, at(0)), { messageCode: 'giveawayPrizeFull' });
-  const lucky = await gv.draw(g.id, a.id, at(3));   // ben again: already won B
+  const lucky = await spin(g.id, a.id, at(3));   // ben again: already won B
   assert.deepStrictEqual([lucky.round.lucky, lucky.round.luckyWith], [true, b.id]);
   const saidBefore = fake.said.length;
   assert.strictEqual(get(g.id).prizes[0].won, 0, 'LUCKY: not given the prize; nothing posted');
@@ -237,10 +245,15 @@ test('on stream: the panel when it opens, each draw as its prize\'s game, the wi
   await gv.close(g.id);
   await gv.draw(g.id, b.id, () => 0);
   s = fake.stages.at(-1);
+  assert.deepStrictEqual([s.show, s.board.prize, s.board.people, s.board.tickets], ['board', 'B', [{ name: 'BEN', tickets: 1, avatar: '' }], 1], 'first, everyone who’s in');
+  assert.strictEqual(get(g.id).rounds.length, 0, 'nobody drawn yet');
+  assert.deepStrictEqual([gv.status().stage.show, gv.status().stage.prize], ['board', b.id]);
+  await gv.draw(g.id, b.id, () => 0);   // ▶ Spin
+  s = fake.stages.at(-1);
   assert.strictEqual(s.show, 'round');
   assert.deepStrictEqual([s.round.game, s.round.ms, s.round.prize, s.round.name, s.round.lucky], ['wheel', 7000, 'B', 'BEN', false]);
   assert.deepStrictEqual(s.round.entries.map(e => [e.name, e.tickets]), [['BEN', 1]]);
-  await gv.draw(g.id, a.id, () => 1);   // ben again, in A's pool: 🍀
+  await spin(g.id, a.id, () => 1);   // ben again, in A's pool: 🍀
   s = fake.stages.at(-1);
   assert.deepStrictEqual([s.round.lucky, s.round.had, s.round.game], [true, 'B', 'reel']);
   gv.setStage(g.id, 'summary');
@@ -249,8 +262,74 @@ test('on stream: the panel when it opens, each draw as its prize\'s game, the wi
   assert.deepStrictEqual(s.summary.lucky, [{ name: 'BEN', n: 1 }]);
   gv.setStage(null, 'none');
   assert.strictEqual(fake.stages.at(-1).show, 'none');
+  assert.throws(() => gv.test({ spin: true }), { messageCode: 'giveawayNoBoard' });
   gv.test({ game: 'reel', length: 'short' });
   s = fake.stages.at(-1);
-  assert.deepStrictEqual([s.round.test, s.round.ms, s.round.entries.length], [true, 4000, 30]);
+  assert.deepStrictEqual([s.show, s.board.people.length], ['board', 30]);
+  gv.test({ spin: true });
+  s = fake.stages.at(-1);
+  assert.deepStrictEqual([s.round.test, s.round.ms, s.round.entries.length, s.round.game], [true, 4000, 30, 'reel']);
   assert.ok(s.round.entries.some(e => e.id === s.round.winner), 'the winner is one of the names');
+  gv.test({ game: 'reel', lucky: true });
+  assert.strictEqual(fake.stages.at(-1).round.lucky, true, '🍀 test: straight to the spin');
+});
+
+test('everyone who’s in: by name, before the first spin only; Redraw and the next winner spin at once', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['follower'], cat: ['follower'] } });
+  const g = gv.create({ name: '新歌', method: 'tickets' });
+  const tk = gv.addTicket(g.id, { name: '點新歌', limit: 3 });
+  const p = gv.addPrize(g.id, { name: '練新歌', pool: [tk.id], winners: 2, game: 'wheel' });
+  await gv.open(g.id);
+  const rw = get(g.id).tickets[0].rewardId;
+  gv.onRedemption(redeem(rw, 1, 'cat'));
+  gv.onRedemption(redeem(rw, 2, 'amy'));
+  gv.onRedemption(redeem(rw, 3, 'amy'));
+  gv.onRedemption(redeem(rw, 4, 'ben'));
+  await settle(g);
+  await gv.close(g.id);
+  await gv.draw(g.id, p.id);
+  const s = fake.stages.at(-1);
+  assert.deepStrictEqual(s.board.people.map(x => [x.name, x.tickets]), [['AMY', 2], ['BEN', 1], ['CAT', 1]], 'by name, with their tickets');
+  assert.deepStrictEqual([s.board.tickets, s.board.game, s.board.giveaway], [4, 'wheel', '新歌']);
+  await gv.draw(g.id, p.id, () => 0);   // ▶ Spin: amy (tickets 0-1)
+  assert.strictEqual(fake.stages.at(-1).show, 'round');
+  await gv.draw(g.id, p.id, () => 2);   // the second winner, ben: at once
+  assert.strictEqual(fake.stages.at(-1).show, 'round');
+  assert.strictEqual(get(g.id).rounds.length, 2);
+  // hidden, then a draw for another prize's board doesn't count for this one
+  gv.setStage(null, 'none');
+  await assert.rejects(gv.draw(g.id, p.id), { messageCode: 'giveawayPrizeFull' });
+});
+
+test('a ticket with text: Twitch asks for it, it’s kept, and the drawn ticket’s text goes with its winner', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['follower'] } });
+  const g = gv.create({ name: '新歌', method: 'tickets' });
+  const tk = gv.addTicket(g.id, { name: '點新歌', limit: 3, askText: true, prompt: '輸入歌名和歌手' });
+  const plain = gv.addTicket(g.id, { name: '一般' });
+  assert.throws(() => gv.updateTicket(g.id, tk.id, { prompt: 'x'.repeat(201) }), { messageCode: 'giveawayPromptLong' });
+  const p = gv.addPrize(g.id, { name: '練新歌', pool: [tk.id, plain.id], winners: 1 });
+  await gv.open(g.id);
+  assert.deepStrictEqual(fake.rewards.map(r => [r.prompt, r.textRequired]), [['輸入歌名和歌手', true], ['「新歌」抽獎的抽獎券', false]]);
+  assert.throws(() => gv.updateTicket(g.id, tk.id, { askText: false }), { messageCode: 'giveawayLocked' });
+  const [rw] = get(g.id).tickets.map(x => x.rewardId);
+  gv.onRedemption(redeem(rw, 1, 'amy', Date.now(), '  晴天 - 周杰倫\n'));
+  gv.onRedemption(redeem(rw, 2, 'amy', Date.now(), '告白氣球 - 周杰倫'));
+  gv.onRedemption(redeem(rw, 3, 'ben', Date.now(), '小幸運 - 田馥甄'));
+  await settle(g);
+  assert.deepStrictEqual(get(g.id).entries.map(e => e.text), ['晴天 - 周杰倫', '告白氣球 - 周杰倫', '小幸運 - 田馥甄']);
+  await gv.close(g.id);
+  fake.said = [];
+  const { round } = await spin(g.id, p.id, () => 0);   // amy
+  assert.strictEqual(round.name, 'AMY');
+  assert.ok(['晴天 - 周杰倫', '告白氣球 - 周杰倫'].includes(round.text), 'one of amy’s own');
+  assert.strictEqual(get(g.id).entries.find(e => e.id === round.entry).text, round.text, 'the drawn ticket');
+  assert.strictEqual(fake.stages.at(-1).round.text, round.text, 'on the card');
+  await new Promise(r => setTimeout(r, 5));
+  assert.strictEqual(fake.said.at(-1), `🎉 恭喜 @AMY 抽中「練新歌」！（${round.text}）`);
+  // the giveaway's own line, with {text}
+  gv.forfeit(g.id, round.id);
+  gv.update(g.id, { texts: { winner: '{name} 要學「{text}」' } });
+  await gv.draw(g.id, p.id, () => 0);   // ben: after a forfeit, at once
+  await new Promise(r => setTimeout(r, 5));
+  assert.strictEqual(fake.said.at(-1), '@BEN 要學「小幸運 - 田馥甄」');
 });

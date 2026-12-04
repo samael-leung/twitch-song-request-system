@@ -90,7 +90,10 @@ vtuber-song-queue/
 │                          app makes, buyable only while live, a limit per viewer per ticket type, over one stream or
 │                          weeks); groups follower/t1/t2/t3/vip checked once when entering (literal: T3 isn't t1);
 │                          prizes draw from pools (ticket types or groups), weighted by tickets; an earlier winner
-│                          drawn again is 🍀 LUCKY (shown, not given; the streamer redraws). Tickets stay unfulfilled
+│                          drawn again is 🍀 LUCKY (shown, not given; the streamer redraws). A prize's first 🎰/🎡 draw
+│                          shows the board (stage 'board': everyone in the pool) and the next draw spins; a ticket with
+│                          askText keeps user_input as entry.text, the drawn entry's text goes on the round (🏆: all of
+│                          theirs), the card and the winner line ({text}). Tickets stay unfulfilled
 │                          until finish (done) / cancel (refunded); catchUp() on start / reconnect; giveaways.json.
 │                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'
 │   ├── giveaway-check.js  🎁 A viewer's groups from Helix (followers, subscriptions, vips), cached 5 min; avatarsOf
