@@ -84,7 +84,7 @@ Open `http://localhost:3000/dashboard` (`start.bat` opens it for you). How each 
 | 🎤 Leihu Singsing | [docs/tabs/leihu.md](docs/tabs/leihu.md): backing tracks, YouTube link finder, 📱 prompter, Leihu's sound in OBS |
 | 💬 Chat | [docs/tabs/chat.md](docs/tabs/chat.md): to announce, posting, moderating, Shoutout, Raid, Pin |
 | 🎛 Modes | [docs/tabs/modes.md](docs/tabs/modes.md): connecting Streamlabs / OBS, making and editing modes |
-| 👕 Outfits | [docs/tabs/outfits.md](docs/tabs/outfits.md): veadotube mini |
+| 🐯 Avatars | [docs/tabs/outfits.md](docs/tabs/outfits.md): veadotube mini, VTube Studio |
 | 🔔 Alerts | [docs/tabs/alerts.md](docs/tabs/alerts.md): alerts and 🎟️ reward effects |
 | 🎟️ Rewards | [docs/tabs/rewards.md](docs/tabs/rewards.md): each reward's use, new rewards, handing rewards over |
 | 🎁 Giveaway | [docs/tabs/giveaway.md](docs/tabs/giveaway.md): keyword and ticket giveaways, prizes, the draw on stream |

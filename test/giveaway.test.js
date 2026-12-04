@@ -333,3 +333,19 @@ test('a ticket with text: Twitch asks for it, it’s kept, and the drawn ticket�
   await new Promise(r => setTimeout(r, 5));
   assert.strictEqual(fake.said.at(-1), '@BEN 要學「小幸運 - 田馥甄」');
 });
+
+test('👕 a VTube Studio cloth wheel plays on the overlay only while it shows no giveaway; null takes it down', async () => {
+  setup();
+  const entries = [{ id: 'hk-a', name: '冬裝' }, { id: 'hk-b', name: '睡衣' }];
+  assert.strictEqual(gv.showWheel({ title: '換衣服', subtitle: 'Kuma', entries, winner: 'hk-b', ms: 6000 }), true);
+  const s = fake.stages.at(-1);
+  assert.deepStrictEqual([s.show, s.round.cloth, s.round.game, s.round.name, s.round.entries.length], ['round', true, 'wheel', '睡衣', 2]);
+  assert.strictEqual(gv.showWheel({ title: 'x', entries, winner: 'hk-a', ms: 6000 }), false, 'one at a time');
+  gv.showWheel(null);
+  assert.strictEqual(fake.stages.at(-1).show, 'none');
+  const g = gv.create({ name: '抽獎', method: 'keyword', keyword: '!抽' });
+  gv.setStage(g.id, 'panel');
+  assert.strictEqual(gv.showWheel({ title: 'x', entries, winner: 'hk-a', ms: 6000 }), false, 'a giveaway on stream');
+  gv.showWheel(null);
+  assert.strictEqual(fake.stages.at(-1).show, 'panel', 'null leaves a giveaway alone');
+});

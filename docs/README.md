@@ -15,7 +15,7 @@ In the dashboard, **❓** (at the right of the tab bar) opens the page of the ta
 | [🎤 Leihu Singsing](tabs/leihu.md) | Backing tracks and lyrics; finding YouTube links; 📱 the prompter on a tablet |
 | [💬 Chat](tabs/chat.md) | Live chat, what to thank, posting, moderating, Shoutout, Raid, Pin |
 | [🎛 Modes](tabs/modes.md) | One click sets Streamlabs / OBS and this app for singing, talking or a break |
-| [👕 Outfits](tabs/outfits.md) | Redemptions that change your veadotube mini outfit |
+| [🐯 Avatars](tabs/outfits.md) | veadotube mini outfits by redemption; VTube Studio hotkeys, expressions and models |
 | [🔔 Alerts](tabs/alerts.md) | Follow / sub / cheer / raid alerts, and 🎟️ reward effects |
 | [🎟️ Rewards](tabs/rewards.md) | What each channel-point reward is for; new rewards; handing rewards over |
 | [🎁 Giveaway](tabs/giveaway.md) | Keyword or ticket giveaways, prizes with pools, the draw on stream (🎰 reel, 🎡 wheel) |

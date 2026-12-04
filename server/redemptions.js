@@ -188,7 +188,7 @@ async function unfulfilledOf(rewardId) {
   return missedFrom(found, 0);
 }
 
-// The reward's main use (reward-uses.js): 'song' | 'random' | 'outfit' | ''
+// The reward's main use (reward-uses.js): 'song' | 'random' | 'outfit' | 'vtsOutfit' | 'mood' | ''
 const roleOf = (id) => require('./reward-uses').useOf(id);
 
 // Undefined when Twitch has no such reward (deleted)

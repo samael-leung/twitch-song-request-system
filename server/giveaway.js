@@ -894,6 +894,28 @@ function test({ game = 'reel', length = 'normal', lucky = false, spin = false } 
   return { ok: true };
 }
 
+// 👕 A VTube Studio cloth wheel (vts-outfits.js): { title, subtitle, entries: [{ id, name }], winner, ms } plays a 🎡 wheel
+// and its card on this overlay; null takes it down. Only while the overlay shows nothing of a giveaway: false then.
+function showWheel(opts) {
+  if (!opts) {
+    if (stage.show === 'round' && stage.round && stage.round.cloth) { stage = { show: 'none', id: null, round: null }; sendStage(); }
+    return true;
+  }
+  if (stage.show !== 'none') return false;
+  const w = opts.entries.find(e => e.id === opts.winner);
+  stage = {
+    show: 'round', id: null,
+    round: {
+      id: 'cloth' + Date.now(), cloth: true, giveaway: opts.subtitle || '', prize: opts.title || '', game: 'wheel', ms: opts.ms,
+      entries: opts.entries.map(e => ({ id: e.id, name: e.name, tickets: 1, avatar: '' })),
+      winner: opts.winner, name: w ? w.name : '', avatar: '', lucky: false, had: '',
+      seed: crypto.randomInt(2 ** 31), startedAt: Date.now(),
+    },
+  };
+  sendStage();
+  return true;
+}
+
 function _reset() {
   data = blank();
   queues.clear();
@@ -908,5 +930,5 @@ module.exports = {
   init, status, create, update, remove, addTicket, updateTicket, removeTicket, addPrize, updatePrize, removePrize,
   open, close, finish, cancel, deleteRewards, setLive, autoClose, catchUp,
   onRedemption, onRedemptionUpdate, onChat, noteReply, removeEntry, isTicketReward, ticketRewardIds, reserved, updateSettings,
-  draw, forfeit, poolOf, pick, GROUPS, setStage, stageView, test, LENGTH_MS, _reset, _idle: (id) => queues.get(id) || Promise.resolve(),
+  draw, forfeit, poolOf, pick, GROUPS, setStage, stageView, test, showWheel, LENGTH_MS, _reset, _idle: (id) => queues.get(id) || Promise.resolve(),
 };

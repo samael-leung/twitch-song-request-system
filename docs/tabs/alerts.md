@@ -37,7 +37,10 @@ Moving from Streamlabs: run both for one stream with the Alert Box muted, then r
    - a **picture**: a file from `alert-media`, or **🎟️ The reward's icon** (the reward's own icon on Twitch,
      112 × 112, or Twitch's standard one). A newly attached reward starts with its icon at 10%: the icon is small
      and blurs when larger. Change the icon on Twitch and the effect follows;
-   - where it shows and how big, how long (or as long as the sound), and **Show who redeemed it**.
+   - where it shows and how big, how long (or as long as the sound), and **Show who redeemed it**;
+   - a **🎥 VTube Studio hotkey** to press when it plays, and **back after** N seconds (an expression goes back to how it
+     was, any other hotkey is pressed again; [🐯 Avatars](outfits.md#-vtube-studio)). An effect can be just a hotkey:
+     then nothing shows on the overlay, and while VTube Studio isn't connected its redemption is refunded.
 3. **▶ Test** plays it on stream only.
 4. **Two at once**: one after the other, play together (up to 3), or skip the new one.
 

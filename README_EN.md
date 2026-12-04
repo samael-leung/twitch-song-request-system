@@ -76,8 +76,9 @@ chat has moved on. They post as your account.
 ### 📱 Prompter
 Leihu's lyrics as they play and the chat, on a tablet behind the mic shield.
 
-### 👕 Outfits (veadotube mini)
-Viewers redeem a reward, a card pops up, and you click the outfit to wear; it can go back to your default after a few minutes.
+### 🐯 Avatars (veadotube mini, VTube Studio)
+veadotube: viewers redeem a reward, a card pops up, and you click the outfit to wear; it can go back to your default after a few minutes.
+VTube Studio: press hotkeys, turn expressions on and off and switch models from the dashboard; a reward effect can press a hotkey and put it back after a while.
 
 ### ☕ Break and starting-soon cards
 Countdown cards for your stream: add `?min=10` or `?at=20:00` to the address.

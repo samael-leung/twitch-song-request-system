@@ -40,6 +40,8 @@ const chatMod = require('./chat-mod');
 const modes = require('./modes');
 const singCheck = require('./sing-check');
 const outfits = require('./outfits');
+const vtubeStudio = require('./vtube-studio');
+const vtsOutfits = require('./vts-outfits');
 const alerts = require('./alerts');
 const rewardEffects = require('./reward-effects');
 const streamApp = require('./stream-app');
@@ -221,6 +223,8 @@ singCheck.init(msg => sendChat(msg));   // before modes.init: it tells sing-chec
 modes.init(msg => sendChat(msg));   // after mediaQueue.init: a mode may hold clips
 endingRaid.init(msg => sendChat(msg));
 outfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
+vtubeStudio.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
+vtsOutfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 alerts.init(msg => sendAlerts(msg));
 rewardEffects.init({ toOverlays: msg => sendEffects(msg), toDashboards: msg => sendChat(msg) });
 // 🎁 Giveaways: tickets checked with giveaway-check.js, settled and paused through redemptions.js, lines posted as you
@@ -267,6 +271,7 @@ setEventHandler(async (event) => {
   try { chatLog.addRedemption(event); } catch (err) { console.error('[chat-log] Could not log a redemption:', err.message); }
   if (giveaway.onRedemption(event)) return;   // 🎁 a giveaway ticket: checked, entered or refunded
   if (outfits.onRedemption(event)) return;   // 👕 waits for the streamer's pick in the dashboard
+  if (vtsOutfits.onRedemption(event)) return;   // 👕 VTube Studio: a cloth hotkey (its own, your pick, or a 🎡 wheel)
   if (require('./reward-uses').useOf(rewardId) === 'mood') { startMoodPick({ requester, text: requestText || '', redemption }); return; }
 
   // Random song reward(s) — each entry in TWITCH_RANDOM_REWARDS can restrict to specific sheet tabs.
@@ -1185,6 +1190,29 @@ app.post('/api/outfits/settings', (req, res) => {
   }
 });
 
+// 🐯 VTube Studio (server/vtube-studio.js): connect (VTS asks to Allow once), the model's hotkeys, its
+// expressions, the models
+const vtsRoute = fn => async (req, res) => {
+  try { res.json((await fn(req.body || {})) || vtubeStudio.status()); } catch (err) { res.status(err.messageCode ? 400 : 500).json(errorBody(err)); }
+};
+app.get('/api/vts', (req, res) => res.json(vtubeStudio.status()));
+app.post('/api/vts/connect', vtsRoute(() => vtubeStudio.connect()));
+app.post('/api/vts/forget', vtsRoute(() => vtubeStudio.forget()));
+app.post('/api/vts/settings', vtsRoute(b => vtubeStudio.setPort(b.port)));
+app.post('/api/vts/hotkey', vtsRoute(async b => { await vtubeStudio.trigger(String(b.id || '')); }));
+app.post('/api/vts/expression', vtsRoute(async b => { await vtubeStudio.setExpression(String(b.file || ''), !!b.active); }));
+app.post('/api/vts/model', vtsRoute(async b => { await vtubeStudio.loadModel(String(b.id || '')); }));
+// 👕 VTube Studio outfits (server/vts-outfits.js): cloth hotkeys, each reward's way (hotkey / pick / wheel), the
+// redemptions waiting for a pick, ☆ default cloth, minutes
+const vtsOutfitRoute = fn => async (req, res) => {
+  try { await fn(req.body || {}); res.json(vtsOutfits.status()); } catch (err) { res.status(err.messageCode ? 400 : 500).json(errorBody(err)); }
+};
+app.get('/api/vts/outfits', (req, res) => res.json(vtsOutfits.status()));
+app.post('/api/vts/outfits/pick', vtsOutfitRoute(b => vtsOutfits.pick(String(b.hotkey || ''), b.id ? String(b.id) : '')));
+app.post('/api/vts/outfits/drop', vtsOutfitRoute(b => vtsOutfits.drop(String(b.id || ''), !!b.refund)));
+app.post('/api/vts/outfits/keep', vtsOutfitRoute(() => vtsOutfits.keep()));
+app.post('/api/vts/outfits/settings', vtsOutfitRoute(b => vtsOutfits.save(b)));
+
 // 🤖 Chat bot (server/bot.js): commands and timers; "Try" fills a reply in without posting it
 const botRoute = fn => async (req, res) => {
   try { res.json(await fn(req)); } catch (err) { res.status(err.messageCode ? 400 : 500).json(errorBody(err)); }
@@ -1274,7 +1302,7 @@ app.get('/api/rewards', async (req, res) => {
     res.status(500).json(errorBody(err));
   }
 });
-// { id, title, use: '' | 'song' | 'random' | 'outfit', tabs?: [sheet tab] (🎲) }
+// { id, title, use: '' | 'song' | 'random' | 'outfit' | 'vtsOutfit' | 'mood', tabs?: [sheet tab] (🎲) }
 app.post('/api/rewards/use', (req, res) => {
   try {
     const { id, title, use, tabs } = req.body || {};

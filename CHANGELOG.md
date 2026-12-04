@@ -37,6 +37,15 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
     每次抽獎播放那個獎品選的遊戲 ——「🎰 拉霸」或「🎡 輪盤」（輪盤每人一塊，大小依張數），長度可選短／一般／長 —— 然後顯示得獎卡片
     （頭像、名字、獎品、彩帶）或 🍀 LUCKY 卡片，直到你按「⏭ 下一位」；最後可以顯示「🏆 得獎名單」。得獎的那句話等畫面揭曉後才發到聊天室。
     音效有內建的，也可以換成 `alert-media` 裡的檔案；「▶ 測試」只在直播畫面上播一次假的抽獎。
+- **🎥 VTube Studio**：「👕 換裝」分頁改名為「**🐯 虛擬形象**」，上方可以切換「👕 veadotube」和「🎥 VTube Studio」兩頁
+  （說明：[docs/tabs/outfits_zh_TW.md](docs/tabs/outfits_zh_TW.md#-vtube-studio)）。
+  - 在 VTube Studio 打開「啟動 API（允許外掛）」，按「**▶ 連線**」並在 VTube Studio 按「允許」，之後它開著就會自動連上。
+  - 在控制台按目前模型的**快捷鍵**（和按鍵盤一樣）、開關**表情**、**載入模型**（按兩次才載入）。
+  - 兌換也能按快捷鍵：「🔔 通知」的每個兌換特效多了「**🎥 VTube Studio 快捷鍵**」和「**多久後還原**」（表情回到原本的樣子，其他快捷鍵再按一次）。
+    特效可以只有快捷鍵；VTube Studio 沒連上時，只有快捷鍵的兌換會退還點數。
+  - **👕 VTube Studio 換裝**：「🎟️ 兌換」多了「**👕 換裝（VTube Studio）**」（原本的改叫「👕 換裝（veadotube）」）。每套衣服是你在
+    VTube Studio 做的一個快捷鍵（「換成衣服 A」），在這裡勾選。每個項目可以選「**👕 固定一套**」（直接換上）、「**🖱 我來選**」（跳出卡片）或
+    「**🎡 輪盤**」（在抽獎畫面轉輪盤決定）。按 ☆ 設預設的衣服，可以設定幾分鐘後換回來。
 
 ### English
 
@@ -68,6 +77,19 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
     (one slice each, sized by tickets), short / normal / long — then the winner card (picture, name, prize, confetti) or the 🍀 LUCKY
     card until you press **⏭ Next**; and **🏆 the winners** at the end. The winner's chat line waits until the overlay shows who it
     is. Built-in sounds, or files from `alert-media`; **▶ Test** plays a made-up draw on stream only.
+- **🎥 VTube Studio**: the 👕 Outfits tab is now **🐯 Avatars**, with two pages at the top: 👕 veadotube and 🎥 VTube Studio
+  ([docs/tabs/outfits.md](docs/tabs/outfits.md#-vtube-studio)).
+  - Turn on **Start API (allow plugins)** in VTube Studio, press **▶ Connect** and click Allow there; after that it connects by
+    itself whenever VTube Studio is running.
+  - Press the current model's **hotkeys** from the dashboard (as the keyboard does), turn **expressions** on and off, and
+    **load models** (two clicks).
+  - Rewards can press a hotkey too: each reward effect in 🔔 Alerts has a **🎥 VTube Studio hotkey** and **back after** (an
+    expression goes back to how it was, any other hotkey is pressed again). An effect can be just a hotkey; while VTube Studio
+    isn't connected, a reward with only a hotkey is refunded.
+  - **👕 Outfits in VTube Studio**: 🎟️ Rewards has a new use, **👕 Outfit (VTube Studio)** (the old one is now "👕 Outfit
+    (veadotube)"). Each cloth is a hotkey you make in VTube Studio ("change to cloth A"), ticked here. Each reward either puts
+    on **👕 its own cloth**, waits for **🖱 your pick** on a card, or spins a **🎡 wheel** on the giveaway overlay. ☆ makes one
+    the default, and it can go back after a few minutes.
 
 ---
 

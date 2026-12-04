@@ -882,6 +882,33 @@
   .outfit-pick .outfit img { width: 74px; height: 74px; }
   .outfit-pick-actions { display: flex; gap: 8px; justify-content: flex-end; }
   .outfit-pick-actions .btn { font-size: calc(12px * var(--ts)); padding: 3px 10px; }
+  /* 🐯 Avatars: veadotube / VTube Studio pages */
+  .av-switch { display: flex; gap: 4px; padding: 10px 16px 0; flex-wrap: wrap; }
+  .av-switch .btn { margin-left: 0; }
+  .av-switch .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--text-strong); background: rgba(var(--accent-rgb), 0.18); }
+  .av-page[hidden] { display: none; }
+  .vts-conn { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; font-size: calc(14px * var(--ts)); }
+  .vts-conn .grow { flex: 1; min-width: 200px; }
+  .vts-conn .ok { color: var(--good); }
+  .vts-conn .warn { color: var(--warn); }
+  .vts-conn .btn { margin-left: 0; }
+  .vts-conn .cooldown-input { width: 80px; }
+  .vts-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .vts-grid .btn { margin-left: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vts-grid .btn[aria-pressed="true"], .vts-grid .btn.cur { border-color: var(--good); color: var(--good); }
+  .vts-grid .btn.cur:disabled { opacity: 1; cursor: default; }
+  .vts-grid .btn.sure { border-color: var(--warn); color: var(--warn); }
+  .vts-grid .setting-hint { flex-basis: 100%; margin: 0; }
+  .vts-rewards .warn { color: var(--warn); }
+  .vts-outfits { display: flex; flex-direction: column; gap: 4px; font-size: calc(14px * var(--ts)); }
+  .vts-outfit-row { display: flex; align-items: center; gap: 8px; }
+  .vts-outfit-row label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .vts-outfit-row .on-now { color: var(--good); font-size: calc(12px * var(--ts)); }
+  .vts-star { margin-left: 0; padding: 1px 8px; }
+  .vts-star.on, .vts-star:hover { color: var(--warn); }
+  .vts-sub { font-size: calc(13px * var(--ts)); color: var(--text-dim); margin-top: 4px; }
+  .outfit-pick .vts-grid .btn { font-size: calc(13px * var(--ts)); }
+  .vts-rewards { display: flex; flex-direction: column; gap: 4px; font-size: calc(14px * var(--ts)); }
 
   .toast {
     position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 400;
@@ -1417,7 +1444,47 @@
 </div>
 
 <div class="tab-page" id="tab-outfits" role="tabpanel" aria-labelledby="tabbtn-outfits" hidden>
-  <div class="modes-page">
+  <div class="av-switch" id="av-switch">
+    <button class="btn" type="button" data-av="veado" aria-pressed="true" data-i18n="dash.avatars.veado">👕 veadotube</button>
+    <button class="btn" type="button" data-av="vts" aria-pressed="false" data-i18n="dash.avatars.vts">🎥 VTube Studio</button>
+  </div>
+  <div class="modes-page av-page" id="av-vts" hidden>
+    <section class="modes-box">
+      <h3>VTube Studio</h3>
+      <p class="setting-hint" data-i18n="dash.vts.intro"></p>
+      <div class="vts-conn" id="vts-conn"></div>
+    </section>
+    <section class="modes-box">
+      <h3 data-i18n="dash.vts.hotkeys">Hotkeys</h3>
+      <div class="vts-grid" id="vts-hotkeys"></div>
+    </section>
+    <section class="modes-box">
+      <h3 data-i18n="dash.vts.expressions">Expressions</h3>
+      <div class="vts-grid" id="vts-expressions"></div>
+    </section>
+    <section class="modes-box">
+      <h3 data-i18n="dash.vts.models">Models</h3>
+      <div class="vts-grid" id="vts-models"></div>
+    </section>
+    <section class="modes-box">
+      <h3 data-i18n="dash.outfits.settingsTitle">Redemptions</h3>
+      <div class="vts-sub" data-i18n="dash.vts.outfitTitle">👕 Outfits</div>
+      <p class="setting-hint" data-i18n="dash.vts.outfitHint"></p>
+      <div class="vts-outfits" id="vts-outfit-list"></div>
+      <div class="vts-rewards" id="vts-outfit-rewards"></div>
+      <p class="setting-hint"><span data-i18n="dash.vts.outfitWhere"></span> <a class="btn" href="#rewards" data-i18n="dash.rewards.go">→ 🎟️ Rewards</a></p>
+      <div class="outfit-revert" id="vts-outfit-revert" hidden></div>
+      <label class="modes-row">
+        <span data-i18n="dash.vts.outfitMinutes">Back to the ⭐ default model after</span>
+        <input type="number" class="cooldown-input" id="vts-outfit-minutes" min="0" max="1440" step="1" />
+        <span id="vts-outfit-minutes-unit"></span>
+      </label>
+      <div class="vts-sub" data-i18n="dash.vts.hotkeyTitle">🎟️ Reward effects that press a hotkey</div>
+      <div class="vts-rewards" id="vts-rewards"></div>
+      <p class="setting-hint"><span data-i18n="dash.vts.rewardsWhere"></span> <a class="btn" href="#alerts" data-i18n="dash.vts.goAlerts">→ 🔔 Alerts</a></p>
+    </section>
+  </div>
+  <div class="modes-page av-page" id="av-veado">
     <section class="modes-box">
       <h3 data-i18n="dash.outfits.title">Outfits · veadotube</h3>
       <p class="setting-hint" data-i18n="dash.outfits.intro"></p>
@@ -1681,6 +1748,7 @@ function connect() {
     loadChat();   // fills in chat missed while disconnected
     loadModes(currentTab === 'modes');
     loadOutfits();
+    loadVtsOutfits();
   };
   ws.onclose = () => { document.getElementById('dot').classList.add('off'); reconnectTimer = setTimeout(connect, 3000); };
   ws.onmessage = (e) => {
@@ -1697,6 +1765,8 @@ function connect() {
       else if (m.type === 'sing-check') onSingCheck(m);
       else if (m.type === 'media-waiting') onWaiting(m.waiting, true);
       else if (m.type === 'outfits') { outfits.status = m; paintOutfits(); }
+      else if (m.type === 'vts') onVts(m);
+      else if (m.type === 'vts-outfits') { vtsOutfitView.status = m; paintVtsOutfits(); }
       else if (m.type === 'alert') onAlertMessage(m.alert);
       else if (m.type === 'reward-effects') onEffectsMessage(m.status);
       else if (m.type === 'giveaways') onGiveaways(m.status);
@@ -2737,7 +2807,7 @@ function showTab(name) {
   placeChat();
   if (name === 'chat') loadChatDays();
   if (name === 'modes') loadModes(true);
-  if (name === 'outfits') { loadOutfits(); loadOutfitRewards(); }
+  if (name === 'outfits') { loadOutfits(); loadOutfitRewards(); if (avShown() === 'vts') loadVts(); }
   if (name === 'alerts') loadAlerts();
   if (name === 'rewards') { loadRewards(); loadMood(); }
   if (name === 'bot') loadBot();
@@ -3541,7 +3611,7 @@ function paintRewards() {
   const page = `https://dashboard.twitch.tv/${ch ? `u/${encodeURIComponent(ch)}/` : ''}viewer-rewards/channel-points/rewards`;
   const rows = rewardsView.rewards.map(r => {
     const song = r.role === 'song';
-    const uses = ['', 'song', 'random', 'outfit', 'mood'].map(u =>
+    const uses = ['', 'song', 'random', 'outfit', 'vtsOutfit', 'mood'].map(u =>
       `<option value="${u}"${r.role === u ? ' selected' : ''}>${esc(t('dash.rewards.use.' + (u || 'none')))}</option>`).join('');
     const go = (tab, label) => `<a class="btn reward-go" href="#${tab}" data-rw-go="${tab}" title="${esc(t(label))}" aria-label="${esc(t(label))}">⚙</a>`;
     // name · cost · use · effect · manage, then the lines under the row
@@ -3551,7 +3621,7 @@ function paintRewards() {
       + (r.role === 'giveaway'
         ? `<span class="reward-cell one-line"><span>${esc(t('dash.rewards.use.giveaway'))}</span>${go('giveaway', 'dash.rewards.goGiveaway')}</span>`
         : `<span class="reward-cell one-line"><select class="modes-input" data-rw-use aria-label="${esc(t('dash.rewards.col.use'))}"${song ? ` disabled title="${esc(t('dash.rewards.songFixed'))}"` : ''}>${uses}</select>`
-          + (r.role === 'outfit' ? go('outfits', 'dash.rewards.goOutfits') : '') + '</span>')
+          + (r.role === 'outfit' || r.role === 'vtsOutfit' ? go('outfits', 'dash.rewards.goOutfits').replace('<a ', `<a data-av-go="${r.role === 'outfit' ? 'veado' : 'vts'}" `) : '') + '</span>')
       + `<span class="reward-cell one-line"><label class="reward-fx"><input type="checkbox" data-rw-fx${r.effect ? ' checked' : ''}> ${esc(t('dash.rewards.effect'))}</label>`
         + (r.effect ? go('alerts', 'dash.rewards.goEffect') : '') + '</span>';
     const under = (r.role === 'random' || song ? `<div class="reward-more">${esc(t(song ? 'dash.rewards.songTabs' : 'dash.rewards.tabs'))} ${offeredTabs().map(n =>
@@ -3589,7 +3659,7 @@ function openNewReward(open) {
   document.getElementById('rw-new-open').hidden = open;
   if (!open) return;
   rwNew.reset();
-  rwNew.elements.use.innerHTML = ['', 'song', 'random', 'outfit', 'mood'].map(u =>
+  rwNew.elements.use.innerHTML = ['', 'song', 'random', 'outfit', 'vtsOutfit', 'mood'].map(u =>
     `<option value="${u}">${esc(t('dash.rewards.use.' + (u || 'none')))}</option>`).join('');
   rwNew.elements.title.focus();
 }
@@ -3656,6 +3726,7 @@ document.getElementById('reward-rows').addEventListener('click', async (e) => {
     e.preventDefault();
     showTab(go.dataset.rwGo);
     if (go.dataset.rwGo === 'alerts') document.getElementById('fx-box').scrollIntoView({ block: 'start' });
+    if (go.dataset.avGo) showAvPage(go.dataset.avGo);   // 👕 veadotube / VTube Studio
     return;
   }
   const b = e.target.closest('[data-takeover]');
@@ -4676,8 +4747,10 @@ const fx = { status: null, rewards: null };
 async function loadEffects() {
   try {
     fx.status = await (await fetch('/api/reward-effects')).json();
+    if (!vtsView.status) vtsView.status = await (await fetch('/api/vts')).json();   // the hotkeys an effect can press
   } catch(_) { return; }
   paintEffects();
+  if (currentTab === 'outfits') paintVtsRewards();
   if (!fx.rewards) loadEffectRewards();
 }
 
@@ -4734,9 +4807,27 @@ function paintEffects() {
       + `<label>${esc(t('dash.fx.shows'))} <select class="modes-input" data-f="seconds">${FX_SECONDS.map(n =>
         `<option value="${n}"${e.seconds === n ? ' selected' : ''}>${esc(n ? t('dash.fx.secondsN', { n }) : t('dash.fx.asLongAs'))}</option>`).join('')}</select></label>`
       + `<label title="${esc(t('dash.alerts.volume'))}">🔊 <input type="range" class="opacity-slider" min="0" max="100" step="5" data-f="volume" value="${e.volume}"></label>`
-      + `<label><input type="checkbox" data-f="showName"${e.showName ? ' checked' : ''}> ${esc(t('dash.fx.showName'))}</label></div></div>`;
+      + `<label><input type="checkbox" data-f="showName"${e.showName ? ' checked' : ''}> ${esc(t('dash.fx.showName'))}</label></div>`
+      + fxVtsRow(e) + '</div>';
   }).join('') : `<p class="setting-hint">${esc(t('dash.fx.none'))}</p>`;
   paintEffectStatus();
+}
+
+// 🎥 The VTube Studio hotkey this effect presses (the current model's), and when it goes back
+function fxVtsRow(e) {
+  const vs = vtsView.status;
+  const on = !!vs && vs.state === 'connected';
+  const keys = on ? vs.hotkeys : [];
+  const match = e.vts ? vtsHotkey(e.vts, e.vtsName) : null;
+  const known = !!match;
+  if (!e.vts && !on) return '';   // not using VTube Studio: no row
+  const opts = `<option value="">${esc(t('dash.fx.vtsNone'))}</option>`
+    + (e.vts && !known ? `<option value="${esc(e.vts)}" selected>${esc(t(on ? 'dash.fx.vtsMissing' : 'dash.fx.vtsOffline', { name: e.vtsName || e.vts }))}</option>` : '')
+    + keys.map(h => `<option value="${esc(h.id)}"${match && h.id === match.id ? ' selected' : ''}>${VTS_ICONS[h.type] || '⚙️'} ${esc(h.name)}</option>`).join('');
+  return `<div class="al-row"><label>${esc(t('dash.fx.vts'))} <select class="modes-input" data-f="vts">${opts}</select></label>`
+    + (e.vts ? `<label title="${esc(t('dash.fx.vtsBackTip'))}">${esc(t('dash.fx.vtsBack'))} <select class="modes-input" data-f="vtsBack">${VTS_BACK.map(n =>
+      `<option value="${n}"${e.vtsBack === n ? ' selected' : ''}>${esc(vtsBackLabel(n))}</option>`).join('')}</select></label>` : '')
+    + (e.vts && !on ? `<span class="fx-note warn">${esc(t('dash.fx.vtsNotConnected'))}</span>` : '') + '</div>';
 }
 
 // The line under the controls: no overlay, paused, what's playing and waiting
@@ -4776,7 +4867,8 @@ document.getElementById('fx-box').addEventListener('change', (e) => {
   const one = list[row.dataset.fxI];
   if (f === 'addSound') { if (!el.value) return; one.sounds = [...one.sounds, el.value]; }
   else if (el.type === 'checkbox') one[f] = el.checked;
-  else if (el.type === 'range' || f === 'seconds') one[f] = Number(el.value);
+  else if (f === 'vts') { one.vts = el.value; one.vtsName = el.value ? (vtsHotkey(el.value) || {}).name || one.vtsName : ''; if (!el.value) one.vtsBack = 0; }
+  else if (el.type === 'range' || f === 'seconds' || f === 'vtsBack') one[f] = Number(el.value);
   else one[f] = el.value;
   saveEffectList(list);
 });
@@ -4804,6 +4896,7 @@ document.getElementById('fx-box').addEventListener('click', async (e) => {
 function onEffectsMessage(status) {
   fx.status = status;
   if (currentTab === 'alerts') paintEffectStatus();
+  if (currentTab === 'outfits') paintVtsRewards();
 }
 
 // ── 🎁 Giveaway tab (server/giveaway.js) ── Each change saves at once (on leaving a field). While a field
@@ -5099,6 +5192,7 @@ async function loadOutfitRewards() {
     return;
   }
   paintOutfitRewards();
+  paintVtsOutfits();   // 👕 VTube Studio's outfit rewards
 }
 
 function outfitThumb(win, s) {
@@ -5142,11 +5236,17 @@ function paintOutfits() {
   paintOutfitRevert();
   document.getElementById('outfit-minutes').value = st.minutes;
   document.getElementById('outfit-minutes-unit').textContent = st.minutes ? t('dash.outfits.minutesUnit') : t('dash.outfits.never');
-  const count = document.getElementById('outfit-count');
-  count.hidden = !st.pending.length;
-  count.textContent = st.pending.length;
+  paintOutfitCount();
   if (outfits.rewards) paintOutfitRewards();
   paintOutfitPick();
+}
+
+// The 🐯 tab's count: redemptions waiting for an outfit, veadotube's and VTube Studio's
+function paintOutfitCount() {
+  const n = ((outfits.status && outfits.status.pending.length) || 0) + ((vtsOutfitView.status && vtsOutfitView.status.pending.length) || 0);
+  const count = document.getElementById('outfit-count');
+  count.hidden = !n;
+  count.textContent = n;
 }
 
 // "Back to iRO_1 in 4:32" while a time limit runs
@@ -5175,9 +5275,15 @@ function paintOutfitRewards() {
 function paintOutfitPick() {
   const st = outfits.status;
   const card = document.getElementById('outfit-pick');
-  const p = currentTab !== 'leihu' && st && st.pending[0];
+  // The oldest one waiting: veadotube's or VTube Studio's
+  const vp = vtsOutfitView.status && vtsOutfitView.status.pending[0];
+  const wp = st && st.pending[0];
+  const useVts = vp && (!wp || vp.at < wp.at);
+  const p = currentTab !== 'leihu' && (useVts ? vp : wp);
   card.hidden = !p;
   if (!p) return;
+  if (useVts) { paintVtsOutfitPick(card, vp); return; }
+  card.dataset.kind = '';
   const wins = outfitWindows();
   const more = st.pending.length > 1 ? `<span class="more">${esc(t('dash.outfits.moreWaiting', { n: st.pending.length - 1 }))}</span>` : '';
   card.innerHTML = `<div class="outfit-pick-head"><span class="grow">👕 ${esc(t('dash.outfits.redeemed', { name: p.user, reward: p.reward }))}</span>${more}</div>`
@@ -5205,6 +5311,11 @@ const saveOutfits = (updates) => outfitPost('/api/outfits/settings', updates);
 const keepOutfit = () => outfitPost('/api/outfits/keep');
 
 function onOutfitClick(e) {
+  // 👕 VTube Studio: a model to load for the waiting redemption, or drop it
+  const vo = e.target.closest('[data-vts-outfit]');
+  if (vo) { vtsOutfitPost('/api/vts/outfits/pick', { hotkey: vo.dataset.vtsOutfit, id: vo.dataset.for }); return; }
+  const vd = e.target.closest('[data-vts-drop]');
+  if (vd) { vtsOutfitPost('/api/vts/outfits/drop', { id: document.getElementById('outfit-pick').dataset.id, refund: vd.dataset.vtsDrop === 'refund' }); return; }
   const star = e.target.closest('[data-default]');
   if (star) { saveOutfits({ default: star.dataset.default, window: star.closest('[data-window]').dataset.window }); return; }
   const drop = e.target.closest('[data-drop]');
@@ -5223,6 +5334,264 @@ for (const id of ['outfit-windows', 'outfit-pick']) {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-outfit]')) { e.preventDefault(); onOutfitClick(e); }
   });
 }
+
+// ── 🐯 Avatars › VTube Studio (server/vtube-studio.js) ───────────────────────────
+// The 🐯 tab has two pages: veadotube (👕 outfits, above) and VTube Studio: connect (VTS asks to Allow once),
+// then the model's hotkeys to press, its expressions on / off and the models to load (a second click loads:
+// it changes what's on stream). Rewards press hotkeys through their 🎟 effect (the 🔔 Alerts tab).
+const vtsView = { status: null, sure: '', sureTimer: null, keys: '' };
+const VTS_ICONS = { TriggerAnimation: '🎬', ChangeIdleAnimation: '🔁', ToggleExpression: '😊', RemoveAllExpressions: '🧹', RemoveAllItems: '🧹',
+  MoveModel: '↔️', ChangeBackground: '🖼️', ChangeVTSModel: '🧍', ToggleItemScene: '🎀', ScreenColorOverlay: '🎨', ArtMeshColorPreset: '🎨', LoadEffectPreset: '✨', TakeScreenshot: '📷' };
+const VTS_BACK = [0, 3, 5, 10, 15, 30, 60, 120, 300, 600];
+// By ID, or else by name (each model has its own IDs: a reward's hotkey is found on another model by its name)
+const vtsHotkey = (id, name) => vtsView.status && (vtsView.status.hotkeys.find(h => h.id === id) || (name ? vtsView.status.hotkeys.find(h => h.name === name) : undefined));
+const vtsBackLabel = n => !n ? t('dash.fx.vtsNever') : n < 60 ? t('dash.fx.secondsN', { n }) : t('dash.fx.minutesN', { n: n / 60 });
+
+function avShown() {
+  try { return localStorage.getItem('avatarPage') === 'vts' ? 'vts' : 'veado'; } catch (_) { return 'veado'; }
+}
+function showAvPage(which) {
+  try { localStorage.setItem('avatarPage', which); } catch (_) {}
+  for (const b of document.querySelectorAll('#av-switch [data-av]')) b.setAttribute('aria-pressed', String(b.dataset.av === which));
+  document.getElementById('av-vts').hidden = which !== 'vts';
+  document.getElementById('av-veado').hidden = which === 'vts';
+  if (which === 'vts' && currentTab === 'outfits') loadVts();
+}
+document.getElementById('av-switch').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-av]');
+  if (b) showAvPage(b.dataset.av);
+});
+showAvPage(avShown());
+
+async function loadVts() {
+  try {
+    vtsView.status = await (await fetch('/api/vts')).json();
+    vtsOutfitView.status = await (await fetch('/api/vts/outfits')).json();
+  } catch (_) { return; }
+  paintVts();
+  if (!fx.status) loadEffects();   // the rewards that press hotkeys
+}
+
+function onVts(st) {
+  vtsView.status = st;
+  if (currentTab === 'outfits') paintVts();
+  if (vtsOutfitView.status && vtsOutfitView.status.pending.length) paintOutfitPick();   // the models on the card
+  // The 🔔 effects list offers the model's hotkeys: repaint it when they changed (not while a field there has focus)
+  const keys = JSON.stringify([st.state, st.hotkeys]);
+  if (keys !== vtsView.keys) {
+    vtsView.keys = keys;
+    const box = document.getElementById('fx-box');
+    if (currentTab === 'alerts' && fx.status && !box.contains(document.activeElement)) paintEffects();
+  }
+}
+
+function paintVts() {
+  const st = vtsView.status;
+  if (!st) return;
+  const on = st.state === 'connected';
+  let line, cls = '';
+  if (on) { line = '● ' + t('dash.vts.connected', { version: st.version || '?', model: st.model ? st.model.name : t('dash.vts.noModel') }); cls = 'ok'; }
+  else if (st.state === 'allow') { line = t('dash.vts.allow'); cls = 'warn'; }
+  else if (st.state === 'denied') { line = t('dash.vts.denied'); cls = 'warn'; }
+  else if (st.state === 'connecting') { line = st.error === 'unreachable' ? t('dash.vts.retrying', { port: st.port }) : t('dash.vts.connecting'); cls = st.error ? 'warn' : ''; }
+  else if (st.error === 'unreachable') { line = t('dash.vts.unreachable', { port: st.port }); cls = 'warn'; }
+  else if (st.error === 'revoked') { line = t('dash.vts.revoked'); cls = 'warn'; }
+  else if (st.error) { line = t('dash.vts.failed', { message: st.error }); cls = 'warn'; }
+  else line = t('dash.vts.off');
+  const linked = on || st.state === 'connecting' || st.state === 'allow';
+  const port = document.getElementById('vts-port');
+  if (port && document.activeElement === port) return;   // typing the port: later
+  document.getElementById('vts-conn').innerHTML = `<span class="grow ${cls}">${esc(line)}</span>`
+    + (linked ? `<button class="btn" type="button" data-vts="forget" title="${esc(t('dash.vts.forgetTip'))}">${esc(t('dash.vts.forget'))}</button>`
+      : `<button class="btn add" type="button" data-vts="connect">${esc(t('dash.vts.connect'))}</button>`)
+    + `<label>${esc(t('dash.vts.port'))} <input type="number" class="cooldown-input" id="vts-port" min="1" max="65535" value="${st.port}"></label>`;
+  const off = `<p class="setting-hint">${esc(t('dash.vts.connectFirst'))}</p>`;
+  const backs = new Set((st.backs || []).map(b => b.id));
+  document.getElementById('vts-hotkeys').innerHTML = !on ? off : st.hotkeys.length ? st.hotkeys.map(h =>
+    `<button class="btn" type="button" data-vts-key="${esc(h.id)}" title="${esc(h.type + (h.file ? ' · ' + h.file : ''))}">${VTS_ICONS[h.type] || '⚙️'} ${esc(h.name)}${backs.has(h.id) ? ' ⏱' : ''}</button>`).join('')
+    : `<p class="setting-hint">${esc(t('dash.vts.noHotkeys'))}</p>`;
+  document.getElementById('vts-expressions').innerHTML = !on ? off : st.expressions.length ? st.expressions.map(x =>
+    `<button class="btn" type="button" data-vts-exp="${esc(x.file)}" aria-pressed="${x.active}" title="${esc(x.file)}">${x.active ? '✓ ' : ''}${esc(x.name)}</button>`).join('')
+    : `<p class="setting-hint">${esc(t('dash.vts.noExpressions'))}</p>`;
+  document.getElementById('vts-models').innerHTML = !on ? off : st.models.map(m => {
+    const cur = !!st.model && st.model.id === m.id;
+    const sure = vtsView.sure === m.id;
+    return `<button class="btn${cur ? ' cur' : ''}${sure ? ' sure' : ''}" type="button" data-vts-model="${esc(m.id)}"${cur ? ' disabled' : ''}>${esc(sure ? t('dash.vts.loadSure', { name: m.name }) : (cur ? '● ' : '') + m.name)}</button>`;
+  }).join('') + (on ? `<p class="setting-hint">${esc(t('dash.vts.modelsHint'))}</p>` : '');
+  paintVtsRewards();
+  paintVtsOutfits();
+}
+
+// The rewards whose 🎟 effect presses a hotkey
+function paintVtsRewards() {
+  const box = document.getElementById('vts-rewards');
+  if (!fx.status) return;
+  const list = fx.status.effects.filter(e => e.vts);
+  box.innerHTML = list.length ? list.map(e => {
+    const h = vtsHotkey(e.vts, e.vtsName);
+    const r = fxReward(e.rewardId);
+    const missing = !h && vtsView.status && vtsView.status.state === 'connected';   // not in this model
+    return `<span>🎟️ ${esc(r ? r.title : e.title)} → ${h ? VTS_ICONS[h.type] || '⚙️' : '⚙️'} `
+      + (missing ? `<span class="warn">${esc(t('dash.fx.vtsMissing', { name: e.vtsName || e.vts }))}</span>` : esc(h ? h.name : e.vtsName || e.vts))
+      + (e.vtsBack ? ` · ${esc(t('dash.vts.backAfter', { time: vtsBackLabel(e.vtsBack) }))}` : '') + (e.on ? '' : ` · ${esc(t('dash.vts.effectOff'))}`) + '</span>';
+  }).join('') : `<span class="setting-hint">${esc(t('dash.vts.noRewards'))}</span>`;
+}
+
+async function vtsPost(url, body) {
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(I18N.server(out, 'dash.toast.requestFailed'));
+    vtsView.status = out;
+    paintVts();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+document.getElementById('av-vts').addEventListener('click', (e) => {
+  const act = e.target.closest('[data-vts]');
+  if (act) { vtsPost('/api/vts/' + act.dataset.vts); return; }
+  const key = e.target.closest('[data-vts-key]');
+  if (key) { vtsPost('/api/vts/hotkey', { id: key.dataset.vtsKey }); return; }
+  const ex = e.target.closest('[data-vts-exp]');
+  if (ex) { vtsPost('/api/vts/expression', { file: ex.dataset.vtsExp, active: ex.getAttribute('aria-pressed') !== 'true' }); return; }
+  const m = e.target.closest('[data-vts-model]');
+  if (m) {
+    clearTimeout(vtsView.sureTimer);
+    if (vtsView.sure === m.dataset.vtsModel) { vtsView.sure = ''; vtsPost('/api/vts/model', { id: m.dataset.vtsModel }); return; }
+    vtsView.sure = m.dataset.vtsModel;   // a second click loads it
+    vtsView.sureTimer = setTimeout(() => { vtsView.sure = ''; paintVts(); }, 4000);
+    paintVts();
+  }
+});
+document.getElementById('av-vts').addEventListener('change', (e) => {
+  if (e.target.id === 'vts-port') { const v = Number(e.target.value); e.target.blur(); vtsPost('/api/vts/settings', { port: v }); }
+});
+
+// ── 👕 Outfits in VTube Studio (server/vts-outfits.js): a cloth = a hotkey ──────
+// Tick which hotkeys are clothes ("change to cloth A"); ☆ makes one the default the time limit goes back to. Each
+// "👕 Outfit (VTube Studio)" reward presses its own cloth, waits for your pick on the pick card (the same card as
+// veadotube's), or spins a 🎡 wheel on the giveaway overlay.
+const vtsOutfitView = { status: null };
+const VTS_OUTFIT_MODES = ['hotkey', 'pick', 'wheel'];
+
+async function loadVtsOutfits() {
+  try {
+    vtsOutfitView.status = await (await fetch('/api/vts/outfits')).json();
+    if (!vtsView.status) vtsView.status = await (await fetch('/api/vts')).json();   // the hotkeys for the card
+  } catch (_) { return; }
+  paintVtsOutfits();
+}
+
+// A cloth's hotkey in the model on now (by ID, or else by name)
+const vtsClothHere = c => vtsView.status && vtsView.status.state === 'connected' && vtsHotkey(c.id, c.name);
+const vtsClothName = id => ((vtsOutfitView.status && vtsOutfitView.status.clothes.find(c => c.id === id)) || { name: id }).name;
+
+function paintVtsOutfits() {
+  paintOutfitCount();
+  paintOutfitPick();
+  if (currentTab !== 'outfits') return;
+  const st = vtsOutfitView.status;
+  if (!st) return;
+  const vs = vtsView.status;
+  const on = vs && vs.state === 'connected';
+  // Which hotkeys are clothes (☐), the default (☆), the one pressed last (●); ticked ones not in this model too
+  const ids = new Set(st.clothes.map(c => c.id));
+  const row = (h, ticked, missing) => {
+    const isDef = st.default === h.id;
+    return `<div class="vts-outfit-row"><label><input type="checkbox" data-vts-cloth="${esc(h.id)}" data-name="${esc(h.name)}"${ticked ? ' checked' : ''}> `
+      + `${VTS_ICONS[h.type] || (missing ? '⚙️' : '⚙️')} ${esc(missing ? t('dash.fx.vtsMissing', { name: h.name }) : h.name)}</label>`
+      + (ticked ? `<button class="btn vts-star${isDef ? ' on' : ''}" type="button" data-vts-default="${esc(h.id)}" title="${esc(t('dash.vts.setDefault'))}" aria-label="${esc(t('dash.vts.setDefault'))}">${isDef ? '★' : '☆'}</button>` : '')
+      + (ticked && st.worn === h.id ? `<span class="on-now">● ${esc(t('dash.vts.onNow'))}</span>` : '') + '</div>';
+  };
+  const keys = on ? vs.hotkeys : [];
+  const ticked = (h) => st.clothes.some(c => c.id === h.id || c.name === h.name);
+  const missing = st.clothes.filter(c => !keys.some(h => h.id === c.id || h.name === c.name));
+  document.getElementById('vts-outfit-list').innerHTML = !keys.length && !st.clothes.length
+    ? `<p class="setting-hint">${esc(t(on ? 'dash.vts.noHotkeys' : 'dash.vts.connectFirst'))}</p>`
+    : keys.map(h => row(h, ticked(h), false)).join('') + missing.map(c => row({ id: c.id, name: c.name, type: '' }, true, true)).join('');
+  // Each outfit reward and its way: its own cloth / your pick / the wheel
+  const box = document.getElementById('vts-outfit-rewards');
+  const mine = st.rewards.map(r => ({ ...r, tw: (outfits.rewards || []).find(x => x.id === r.id) }));
+  box.innerHTML = mine.length ? mine.map(r => `<div class="vts-outfit-row" data-vts-reward="${esc(r.id)}"><span>👕 ${esc(r.tw ? r.tw.title : r.id)}</span>`
+    + `<select class="modes-input" data-f="mode" aria-label="${esc(t('dash.vts.mode'))}">${VTS_OUTFIT_MODES.map(m => `<option value="${m}"${r.mode === m ? ' selected' : ''}>${esc(t('dash.vts.modes.' + m))}</option>`).join('')}</select>`
+    + (r.mode === 'hotkey' ? `<select class="modes-input" data-f="hotkey" aria-label="${esc(t('dash.vts.cloth'))}"><option value="">${esc(t('dash.vts.pickCloth'))}</option>`
+      + st.clothes.map(c => `<option value="${esc(c.id)}"${r.hotkey === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('') + '</select>' : '')
+    + (r.tw && !r.tw.manageable ? ` <span class="setting-hint">· ${esc(t('dash.outfits.notManaged'))}</span>` : '') + '</div>').join('')
+    : `<span class="setting-hint">${esc(t('dash.vts.outfitNoRewards'))}</span>`;
+  const min = document.getElementById('vts-outfit-minutes');
+  if (document.activeElement !== min) min.value = st.minutes;
+  document.getElementById('vts-outfit-minutes-unit').textContent = !st.minutes ? t('dash.outfits.never')
+    : t('dash.outfits.minutesUnit') + (st.default ? '' : ' · ' + t('dash.vts.outfitNoDefault'));
+  document.getElementById('vts-outfit-revert').hidden = !st.revertAt;
+  paintVtsOutfitRevert();
+}
+
+function paintVtsOutfitRevert() {
+  const st = vtsOutfitView.status;
+  if (!st || !st.revertAt) return;
+  const s = Math.max(0, Math.round((st.revertAt - Date.now()) / 1000));
+  const left = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  document.getElementById('vts-outfit-revert').innerHTML = `<span>⏱ ${esc(t('dash.outfits.revertIn', { state: vtsClothName(st.default), left }))}</span>`
+    + `<button class="btn" type="button" data-vts-keep>${esc(t('dash.outfits.keep'))}</button>`;
+}
+setInterval(() => { if (currentTab === 'outfits') paintVtsOutfitRevert(); }, 1000);
+
+// The pick card for a VTube Studio outfit: the clothes the model on now has, ⭐ the default, ● the one pressed last
+function paintVtsOutfitPick(card, p) {
+  const st = vtsOutfitView.status;
+  const vs = vtsView.status;
+  const on = vs && vs.state === 'connected';
+  const here = st.clothes.filter(vtsClothHere);
+  const waiting = st.pending.length + ((outfits.status && outfits.status.pending.length) || 0);
+  const more = waiting > 1 ? `<span class="more">${esc(t('dash.outfits.moreWaiting', { n: waiting - 1 }))}</span>` : '';
+  card.innerHTML = `<div class="outfit-pick-head"><span class="grow">👕 ${esc(t('dash.vts.outfitRedeemed', { name: p.user, reward: p.reward }))}</span>${more}</div>`
+    + (!on ? `<p class="setting-hint">${esc(t('dash.vts.connectFirst'))}</p>`
+      : here.length ? `<div class="vts-grid">${here.map(c => {
+        const cur = st.worn === c.id;
+        return `<button class="btn${cur ? ' cur' : ''}" type="button" data-vts-outfit="${esc(c.id)}" data-for="${esc(p.id)}">${c.id === st.default ? '⭐ ' : ''}${cur ? '● ' : ''}${esc(c.name)}</button>`;
+      }).join('')}</div>` : `<p class="setting-hint">${esc(t('dash.vts.outfitNone'))}</p>`)
+    + `<div class="outfit-pick-actions">`
+    + (chat.manageable.has(p.rewardId) ? `<button class="btn skip" type="button" data-vts-drop="refund">${esc(t('dash.outfits.refund'))}</button>` : '')
+    + `<button class="btn" type="button" data-vts-drop="skip" title="${esc(t('dash.outfits.skipHint'))}">${esc(t('dash.outfits.skip'))}</button></div>`;
+  card.dataset.id = p.id;
+  card.dataset.kind = 'vts';
+}
+
+async function vtsOutfitPost(url, body) {
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(I18N.server(out, 'dash.toast.requestFailed'));
+    vtsOutfitView.status = out;
+    paintVtsOutfits();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+document.getElementById('av-vts').addEventListener('click', (e) => {
+  const star = e.target.closest('[data-vts-default]');
+  if (star) { vtsOutfitPost('/api/vts/outfits/settings', { default: star.dataset.vtsDefault }); return; }
+  if (e.target.closest('[data-vts-keep]')) vtsOutfitPost('/api/vts/outfits/keep');
+});
+// ☐ a hotkey is a cloth (or no longer)
+document.getElementById('vts-outfit-list').addEventListener('change', (e) => {
+  const id = e.target.dataset.vtsCloth;
+  if (!id || !vtsOutfitView.status) return;
+  const now = vtsOutfitView.status.clothes.filter(c => c.id !== id);
+  vtsOutfitPost('/api/vts/outfits/settings', { clothes: e.target.checked ? [...now, { id, name: e.target.dataset.name }] : now });
+});
+// A reward's way (and its own cloth)
+document.getElementById('vts-outfit-rewards').addEventListener('change', (e) => {
+  const row = e.target.closest('[data-vts-reward]');
+  if (!row || !e.target.dataset.f) return;
+  vtsOutfitPost('/api/vts/outfits/settings', { reward: { id: row.dataset.vtsReward, [e.target.dataset.f]: e.target.value } });
+});
+document.getElementById('vts-outfit-minutes').addEventListener('change', (e) => {
+  vtsOutfitPost('/api/vts/outfits/settings', { minutes: Math.max(0, Math.round(Number(e.target.value) || 0)) });
+});
 
 // ── Modes (server/modes.js, stream-app.js) ─────────────────────────────────────
 // The top bar's buttons switch; the 🎛 Modes tab connects Streamlabs / OBS and edits modes, saved as

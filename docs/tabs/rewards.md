@@ -13,7 +13,8 @@ the app can mark its redemptions done or refund them.
     for it on Twitch.
   - **🎲 Random song**: draws a song.
   - 🎤 and 🎲 also tick the sheet tabs they take (none ticked = every tab but the practice tab).
-  - **👕 Outfit**: you pick an outfit ([👕 Outfits](outfits.md)).
+  - **👕 Outfit (veadotube)**: you pick an outfit ([🐯 Avatars › 👕 veadotube](outfits.md#-veadotube)).
+  - **👕 Outfit (VTube Studio)**: a cloth hotkey: the reward's own, your pick, or a 🎡 wheel ([🐯 Avatars › 🎥 VTube Studio](outfits.md#-outfits-in-vtube-studio)).
   - **🎭 Mood request**: Claude picks a song for the viewer's mood ([🎭 Mood requests](../features/mood-requests.md)).
     It needs viewers to type too; the Anthropic API key and mood tags are set up below the list.
   - **🎁 Giveaway ticket**: set by its giveaway, not here; **⚙** opens it ([🎁 Giveaway](giveaway.md)).

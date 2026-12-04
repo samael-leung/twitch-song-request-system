@@ -11,7 +11,8 @@
     請到 Twitch 為它開啟「**要求觀眾輸入文字**」。
   - 「**🎲 隨機點歌**」：抽一首歌。
   - 🎤 和 🎲 還可以勾選要用哪些歌單分頁（都不勾 = 練習分頁以外全部）。
-  - 「**👕 換裝**」：由你選服裝（「[👕 換裝](outfits_zh_TW.md)」）。
+  - 「**👕 換裝（veadotube）**」：由你選服裝（「[🐯 虛擬形象 › 👕 veadotube](outfits_zh_TW.md#-veadotube)」）。
+  - 「**👕 換裝（VTube Studio）**」：換衣服的快捷鍵：固定一套、由你選，或轉 🎡 輪盤（「[🐯 虛擬形象 › 🎥 VTube Studio](outfits_zh_TW.md#-vtube-studio-換裝)」）。
   - 「**🎭 情境點歌**」：Claude 依觀眾的心情選一首歌（「[🎭 情境點歌](../features/mood-requests_zh_TW.md)」）。一樣要讓觀眾輸入文字；
     Anthropic API 金鑰和心情標記在清單下方設定。
   - 「**🎁 抽獎券**」：由它的抽獎設定，不在這裡改；按「**⚙**」打開（「[🎁 抽獎](giveaway_zh_TW.md)」）。

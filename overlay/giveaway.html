@@ -244,6 +244,9 @@ function showCard(r) {
   $('card').innerHTML = r.lucky
     ? `<div class="panel card lucky pop"><div class="tag">${esc(t('giveawayOverlay.lucky'))}</div>${avatarHtml(r)}<div class="who">${esc(r.name)}</div>`
       + `<div class="what">${esc(t('giveawayOverlay.luckyLine', { had: r.had }))}</div></div>`
+    : r.cloth   // 👕 a VTube Studio cloth wheel: the cloth, and who redeemed it
+    ? `<div class="panel card pop"><div class="tag">👕</div><div class="who">${esc(r.name)}</div>`
+      + `<div class="what">${esc(t('giveawayOverlay.clothFor', { name: r.giveaway }))}</div></div>`
     : `<div class="panel card pop"><div class="tag">🎉</div>${avatarHtml(r)}<div class="who">${esc(r.name)}</div>`
       + `<div class="what">${esc(t('giveawayOverlay.won'))} <b>${esc(r.prize)}</b></div>`
       + (r.text ? `<div class="say">💬 ${esc(r.text)}</div>` : '')
@@ -255,7 +258,7 @@ function showCard(r) {
 
 async function playRound(r) {
   const my = ++token;
-  $('r-title').innerHTML = `🎁 ${esc(r.prize)}<small>${esc(r.giveaway)}</small>`;
+  $('r-title').innerHTML = `${r.cloth ? '👕' : '🎁'} ${esc(r.prize)}<small>${esc(r.giveaway)}</small>`;
   // opened late (a reload, a scene switch): straight to the card
   if (Date.now() - r.startedAt > r.ms + 1500) { showCard(r); return; }
   const game = GiveawayGames.list[r.game] || GiveawayGames.list.reel;

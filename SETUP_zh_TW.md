@@ -81,7 +81,7 @@ OBS 顯示層透過 WebSocket 即時更新
 | 🎤 雷虎練唱台 | [docs/tabs/leihu_zh_TW.md](docs/tabs/leihu_zh_TW.md)：伴奏、YouTube 連結搜尋、📱 提詞機、OBS 裡的聲音 |
 | 💬 聊天室 | [docs/tabs/chat_zh_TW.md](docs/tabs/chat_zh_TW.md)：要宣讀、發言、管理、Shoutout、揪團、置頂 |
 | 🎛 模式 | [docs/tabs/modes_zh_TW.md](docs/tabs/modes_zh_TW.md)：連線 Streamlabs／OBS、建立和修改模式 |
-| 👕 換裝 | [docs/tabs/outfits_zh_TW.md](docs/tabs/outfits_zh_TW.md)：veadotube mini |
+| 🐯 虛擬形象 | [docs/tabs/outfits_zh_TW.md](docs/tabs/outfits_zh_TW.md)：veadotube mini、VTube Studio |
 | 🔔 通知 | [docs/tabs/alerts_zh_TW.md](docs/tabs/alerts_zh_TW.md)：通知和 🎟️ 兌換特效 |
 | 🎟️ 兌換 | [docs/tabs/rewards_zh_TW.md](docs/tabs/rewards_zh_TW.md)：每個項目的用途、新增項目、交給點歌系統管理 |
 | 🎁 抽獎 | [docs/tabs/giveaway_zh_TW.md](docs/tabs/giveaway_zh_TW.md)：關鍵字和抽獎券抽獎、獎品、直播畫面上的抽獎 |
