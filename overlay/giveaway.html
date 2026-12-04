@@ -9,6 +9,7 @@
      🎉 winner or 🍀 LUCKY card until the streamer presses Next, and the winners. Transparent when there's nothing.
      A 🎰 / 🎡 prize's first draw shows its board first (everyone who's in, by name; it scrolls when they don't fit),
      until the streamer presses ▶ Spin. A winner's ticket text (a ticket that asks for text) goes on their card.
+     A 🏆 tournament is its own stage ('cup', giveaway-games/tournament.js): the map, Go for it!, the fights.
      The game only acts out the winner the server picked; it always lands on it.
      Browser Source: width 1600, height 900, scaled to 50% where you like. Overlay theme and language
      (🎨 Look & overlays, or ?theme=). Sounds: built in, or files from alert-media (🎁 tab), evened out. -->
@@ -91,6 +92,10 @@
   .s-prize .w { color: var(--text-strong); display: flex; flex-wrap: wrap; gap: 6px 22px; }
   .s-prize.lucky .n { color: var(--good); }
 
+  /* 🏆 a tournament fills the screen: a backdrop (🎨 panel transparency) keeps it readable over any scene */
+  #cup { background: var(--bg-panel); display: block; animation: cupIn .5s ease-out both; }
+  #cup[hidden] { display: none; }
+  @keyframes cupIn { from { opacity: 0; } }
   #fx { position: absolute; inset: 0; pointer-events: none; }
 </style>
 </head>
@@ -100,6 +105,7 @@
 <div class="box" id="round" hidden><div class="r-title" id="r-title"></div><div id="game"></div></div>
 <div class="box" id="card" hidden></div>
 <div class="box" id="summary" hidden></div>
+<div class="box" id="cup" hidden></div>
 <canvas id="fx"></canvas>
 
 <script>
@@ -108,6 +114,7 @@ window.GiveawayGames = { list: {}, register(g) { this.list[g.id] = g; } };
 </script>
 <script src="/overlay/giveaway-games/reel.js"></script>
 <script src="/overlay/giveaway-games/wheel.js"></script>
+<script src="/overlay/giveaway-games/tournament.js"></script>
 <script>
 const t = I18N.t;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -133,10 +140,31 @@ const BUILT_IN = {
   tick: () => tone(1500, 0, 0.04, 'square', 0.12),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.5, 'triangle', 0.35)),
   lucky: () => [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, i * 0.08, 0.6, 'sine', 0.3)),
+  hit: () => { noise(0, 0.12, 900, 0.5); tone(110, 0, 0.12, 'square', 0.25); },   // 🏆 a punch
+  whoosh: () => noise(0, 0.45, 2400, 0.3, 300),                                    // 🏆 knocked out of the overlay
+  crack: () => { noise(0, 0.06, 6000, 0.35); noise(0.09, 0.05, 5000, 0.25); },          // 🏆 cracks spreading
+  shatter: () => { noise(0, 0.5, 8000, 0.4, 3000); [2600, 3300, 4100, 3700, 2900].forEach((f, i) => tone(f, 0.02 + i * 0.045, 0.25, 'triangle', 0.05)); },   // 🏆 glass
+  ding: () => { tone(1568, 0, 0.6, 'sine', 0.22); tone(2349, 0.06, 0.8, 'sine', 0.14); },   // 🏆 a star, far away
+  dust: () => noise(0, 1.4, 1400, 0.16, 300),                                        // 🏆 crumbling in the wind
+  thud: () => { tone(65, 0, 0.3, 'sine', 0.6); noise(0, 0.18, 500, 0.5); },             // 🏆 stomped
+  slash: () => { noise(0, 0.16, 9000, 0.45, 1800); tone(2637, 0.02, 0.9, 'sine', 0.07); tone(3951, 0.02, 0.7, 'sine', 0.04); },   // 🏆 a blade
 };
+// A burst of noise through a low-pass filter (sliding down to `to` Hz, if given)
+function noise(start, dur, freq, gain, to) {
+  const c = ac(), len = Math.ceil(c.sampleRate * dur), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource(), flt = c.createBiquadFilter(), g = c.createGain();
+  src.buffer = buf; flt.type = 'lowpass'; flt.frequency.value = freq;
+  if (to) flt.frequency.exponentialRampToValueAtTime(to, c.currentTime + start + dur);
+  const v = gain * settings.volume / 100;
+  g.gain.setValueAtTime(v, c.currentTime + start);
+  g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + start + dur);
+  src.connect(flt).connect(g).connect(c.destination);
+  src.start(c.currentTime + start);
+}
 let lastTick = 0;
 function sound(kind) {
-  const pick = settings.sounds[kind];
+  const pick = kind in settings.sounds ? settings.sounds[kind] : '@built-in';   // 🏆 hit / whoosh: always built in
   if (!pick) return;
   if (kind === 'tick') { const now = performance.now(); if (now - lastTick < 45) return; lastTick = now; }
   try {
@@ -178,14 +206,15 @@ function confetti(lucky) {
 }
 let fxRun = 0;
 
-const BOXES = ['panel', 'board', 'round', 'card', 'summary'];
+const BOXES = ['panel', 'board', 'round', 'card', 'summary', 'cup'];
 function only(id) {
   for (const x of BOXES) $(x).hidden = x !== id && !(id === 'card' && x === 'round');
   if (id !== 'board') shownBoard = '';
+  if (id !== 'cup') GiveawayCup.stop();
   $('round').classList.toggle('dim', id === 'card');   // the game fades behind the card
   if (id !== 'card') { fxRun++; fx.getContext('2d').clearRect(0, 0, fx.width, fx.height); }   // confetti only with its card
 }
-function hideAll() { shownBoard = ''; for (const x of BOXES) $(x).hidden = true; fxRun++; fx.getContext('2d').clearRect(0, 0, fx.width, fx.height); }
+function hideAll() { GiveawayCup.stop(); shownBoard = ''; for (const x of BOXES) $(x).hidden = true; fxRun++; fx.getContext('2d').clearRect(0, 0, fx.width, fx.height); }
 
 const clock = (ms) => new Date(ms).toLocaleString(I18N.getLang(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -250,7 +279,7 @@ function showCard(r) {
     : `<div class="panel card pop"><div class="tag">🎉</div>${avatarHtml(r)}<div class="who">${esc(r.name)}</div>`
       + `<div class="what">${esc(t('giveawayOverlay.won'))} <b>${esc(r.prize)}</b></div>`
       + (r.text ? `<div class="say">💬 ${esc(r.text)}</div>` : '')
-      + '</div>';
+      + (r.place ? `<div class="what">🏆 ${esc(t('giveawayOverlay.cupPlace', { n: r.place }))}</div>` : '') + '</div>';
   only('card');
   sound(r.lucky ? 'lucky' : 'win');
   confetti(r.lucky);
@@ -259,8 +288,8 @@ function showCard(r) {
 async function playRound(r) {
   const my = ++token;
   $('r-title').innerHTML = `${r.cloth ? '👕' : '🎁'} ${esc(r.prize)}<small>${esc(r.giveaway)}</small>`;
-  // opened late (a reload, a scene switch): straight to the card
-  if (Date.now() - r.startedAt > r.ms + 1500) { showCard(r); return; }
+  // opened late (a reload, a scene switch), or 🏆 the next in line after a forfeit: straight to the card
+  if (r.game === 'tournament' || Date.now() - r.startedAt > r.ms + 1500) { showCard(r); return; }
   const game = GiveawayGames.list[r.game] || GiveawayGames.list.reel;
   const box = $('game');
   box.innerHTML = '';
@@ -290,6 +319,11 @@ function onStage(st) {
   }
   token++;
   shownRound = '';
+  if (st.show === 'cup' && st.cup) {
+    if ($('cup').hidden) only('cup');
+    GiveawayCup.show($('cup'), st.cup, { sound, confetti: () => confetti(false), alive: () => true });
+    return;
+  }
   if (st.show === 'board' && st.board) showBoard(st.board);
   else if (st.show === 'panel' && st.panel) showPanel(st.panel);
   else if (st.show === 'summary' && st.summary) showSummary(st.summary);

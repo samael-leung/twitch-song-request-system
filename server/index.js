@@ -1141,7 +1141,7 @@ app.get('/api/giveaways', (req, res) => res.json(giveaway.status()));
 app.post('/api/giveaways', gvRoute(b => giveaway.create(b)));
 app.post('/api/giveaways/settings', gvRoute(b => giveaway.updateSettings(b)));
 app.get('/api/giveaways/stage', (req, res) => res.json(giveaway.stageView()));
-app.post('/api/giveaways/stage', gvRoute(b => giveaway.setStage(b.id || null, String(b.show || 'none'))));
+app.post('/api/giveaways/stage', gvRoute(b => giveaway.setStage(b.id || null, String(b.show || 'none'), b.prize ? String(b.prize) : null)));
 app.post('/api/giveaways/test', gvRoute(b => giveaway.test(b)));
 app.post('/api/giveaways/:id', gvRoute((b, p) => giveaway.update(p.id, b)));
 app.delete('/api/giveaways/:id', gvRoute((b, p) => giveaway.remove(p.id)));
@@ -1155,6 +1155,12 @@ app.post('/api/giveaways/:id/prizes', gvRoute((b, p) => giveaway.addPrize(p.id, 
 app.post('/api/giveaways/:id/prizes/:pid', gvRoute((b, p) => giveaway.updatePrize(p.id, p.pid, b)));
 app.delete('/api/giveaways/:id/prizes/:pid', gvRoute((b, p) => giveaway.removePrize(p.id, p.pid)));
 app.post('/api/giveaways/:id/prizes/:pid/draw', gvRoute((b, p) => giveaway.draw(p.id, p.pid)));
+// 🏆 Tournament: start (the map on stream), ▶ Go for it!, ▶ Next round, ▶ Tie breaker, start over. The ▶ Test one is test/test.
+app.post('/api/giveaways/:id/prizes/:pid/cup', gvRoute((b, p) => giveaway.cupStart(p.id, p.pid)));
+app.post('/api/giveaways/:id/prizes/:pid/cup/go', gvRoute((b, p) => giveaway.cupGo(p.id, p.pid)));
+app.post('/api/giveaways/:id/prizes/:pid/cup/next', gvRoute((b, p) => giveaway.cupNext(p.id, p.pid)));
+app.post('/api/giveaways/:id/prizes/:pid/cup/tie', gvRoute((b, p) => giveaway.cupTie(p.id, p.pid)));
+app.delete('/api/giveaways/:id/prizes/:pid/cup', gvRoute((b, p) => giveaway.cupDrop(p.id, p.pid)));
 app.post('/api/giveaways/:id/rounds/:rid/forfeit', gvRoute((b, p) => giveaway.forfeit(p.id, p.rid)));
 app.delete('/api/giveaways/:id/entries/:eid', gvRoute((b, p) => giveaway.removeEntry(p.id, p.eid)));
 

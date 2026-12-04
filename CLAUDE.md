@@ -96,6 +96,15 @@ vtuber-song-queue/
 │                          theirs), the card and the winner line ({text}). Tickets stay unfulfilled
 │                          until finish (done) / cancel (refunded); catchUp() on start / reconnect; giveaways.json.
 │                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'
+│   ├── giveaway-cup.js    🏆 Tournament rules (pure): every fight a chance by tickets, chanceOf = √a / (√a + √b) (no hidden
+│                          numbers since 2026-12-04; the overlay shows each fighter's chance, 「爆冷！」 when fewer tickets win;
+│                          the champion ends up about as likely as their ticket share), build (the whole field;
+│                          over 32 a 64/128 map), prelim (at lock(): its early rounds become the preliminary, the rest the
+│                          map of 32), swaps, play, known (who is out), places (out in the same round shares one; more tickets first), untilClear (a tie breaker's rounds). giveaway.js
+│                          runs it: cupStart / cupGo (Go for it! on the whole field: the overlay shows a grid of pairs
+│                          over 32) / cupNext (the preliminary on stream first: prelimShow, PRE timing, 8 fights a batch,
+│                          ▶ skips it; then the players' intro) / cupTie (a shared place across the
+│                          prizes fights again) / cupDrop, timers resumed after a restart; the overlay is overlay/giveaway-games/tournament.js
 │   ├── giveaway-check.js  🎁 A viewer's groups from Helix (followers, subscriptions, vips), cached 5 min; avatarsOf
 │                          (overlay/giveaway.html: panel, draw, card, winners — giveaway-subscribe; games in
 │                          overlay/giveaway-games/*.js register { id, maxPeople, play(box, round, ctx) } and must

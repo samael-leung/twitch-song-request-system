@@ -1025,6 +1025,9 @@
   #gv-history-box[hidden] { display: none; }
   .gv-item .gv-line { flex: 1; display: flex; gap: 6px; align-items: center; }
   .gv-item .gv-line .modes-input { flex: 1; max-width: none; }
+  .gv-cup { border-style: solid; border-color: var(--accent); }
+  .gv-cup-state { font-weight: 700; }
+  .gv-cup-state.warn { color: var(--warn); }
 
   .bot-preview { font-size: calc(13px * var(--ts)); color: var(--text); overflow-wrap: anywhere; }
   .bot-preview:empty { display: none; }
@@ -1565,11 +1568,13 @@
       </div>
       <p class="setting-hint" data-i18n="dash.gv.intro"></p>
       <div class="al-row" id="gv-settings"></div>
+      <div class="al-row" id="gv-cup-settings"></div>
     </section>
     <section class="modes-box">
       <h3 data-i18n="dash.gv.overlayTitle">📺 On stream</h3>
       <p class="setting-hint" data-i18n="dash.gv.overlayHint"></p>
       <div class="al-row" id="gv-overlay"></div>
+      <div id="gv-test-cup"></div>
     </section>
     <section class="modes-box"><div class="bot-list" id="gv-list"></div></section>
     <section class="modes-box" id="gv-history-box" hidden>
@@ -4902,15 +4907,16 @@ function onEffectsMessage(status) {
 // ── 🎁 Giveaway tab (server/giveaway.js) ── Each change saves at once (on leaving a field). While a field
 // has focus, updates from the server (a new entry…) wait, so typing isn't lost. Removing, canceling and
 // refunding ask once more in the button itself.
-const gvView = { status: null, later: false, open: new Set() };   // open: ids of giveaways with their entry list shown
+const gvView = { status: null, later: false, open: new Set(), at: 0, testPeople: 16 };   // open: ids of giveaways with their entry list shown; at: when the status came (🏆 countdown)
 
 async function loadGiveaways() {
   const st = await botRequest('GET', '/api/giveaways');
-  if (st) { gvView.status = st; paintGiveaways(); }
+  if (st) { gvView.status = st; gvView.at = Date.now(); paintGiveaways(); }
 }
 
 function onGiveaways(st) {
   gvView.status = st;
+  gvView.at = Date.now();
   if (currentTab === 'giveaway') paintGiveaways();
 }
 
@@ -4943,10 +4949,11 @@ function gvPrize(g, p) {
   const draft = g.state === 'draft';
   const drawable = ['closed', 'drawing'].includes(g.state) && p.won < p.winners;
   const last = [...g.rounds].reverse().find(r => r.prize === p.id);
+  const cup = p.game === 'tournament' ? (g.cups || {})[p.id] || null : null;
   const st = gvView.status.stage;
   const board = st.show === 'board' && st.id === g.id && st.prize === p.id;   // everyone who's in is up: next, the spin
-  const drawLabel = board ? 'dash.gv.spin' : last && last.lucky ? 'dash.gv.redraw' : 'dash.gv.draw';
-  const drawTip = board ? 'dash.gv.spinTip' : last ? '' : 'dash.gv.drawBoardTip';
+  const drawLabel = p.game !== 'tournament' ? (board ? 'dash.gv.spin' : last && last.lucky ? 'dash.gv.redraw' : 'dash.gv.draw') : cup ? 'dash.gv.cupNextInLine' : 'dash.gv.cupStart';
+  const drawTip = p.game !== 'tournament' ? (board ? 'dash.gv.spinTip' : last ? '' : 'dash.gv.drawBoardTip') : cup ? 'dash.gv.cupNextInLineTip' : 'dash.gv.cupStartTip';
   const pool = g.method === 'tickets'
     ? gvChecks('pool', g.tickets.map(x => x.id), p.pool, id => (g.tickets.find(x => x.id === id) || {}).name || id, !draft)
     : gvChecks('pool', gvView.status.groups, p.pool, x => t('dash.gv.group.' + x), !draft);
@@ -4956,10 +4963,12 @@ function gvPrize(g, p) {
     + `<select class="modes-input" data-f="game">${gvView.status.games.map(x => `<option value="${x}"${x === p.game ? ' selected' : ''}>${esc(t('dash.gv.game.' + x))}</option>`).join('')}</select>`
     + `<select class="modes-input" data-f="length">${gvView.status.lengths.map(x => `<option value="${x}"${x === p.length ? ' selected' : ''}>${esc(t('dash.gv.length.' + x))}</option>`).join('')}</select>`
     + (g.state === 'draft' ? '' : `<span class="bot-meta">${esc(t('dash.gv.poolInfo', { people: p.poolPeople, tickets: p.poolTickets }))} · ${esc(t('dash.gv.won', { won: p.won, winners: p.winners }))}</span>`)
-    + (drawable ? `<button class="btn add" type="button" data-gv="draw"${drawTip ? ` title="${esc(t(drawTip))}"` : ''}>${esc(t(drawLabel))}</button>` : '')
+    + (drawable && (!cup || (cup.phase === 'done' && !cup.tie)) ? `<button class="btn add" type="button" data-gv="draw"${drawTip ? ` title="${esc(t(drawTip))}"` : ''}>${esc(t(drawLabel))}</button>` : '')
     + (draft ? `<button class="btn danger" type="button" data-gv="remove-prize" title="${esc(t('dash.gv.remove'))}">✕</button>` : '') + '</div>'
     + `<div class="al-row"><span>${esc(t('dash.gv.pool'))}</span>${pool}</div>`
-    + (p.game === 'wheel' && p.poolPeople > 40 ? `<div class="reward-warn">${esc(t('dash.gv.wheelBig'))}</div>` : '') + '</div>';
+    + (p.game === 'wheel' && p.poolPeople > 40 ? `<div class="reward-warn">${esc(t('dash.gv.wheelBig'))}</div>` : '')
+    + (p.game === 'tournament' && !cup && p.poolPeople > 32 ? `<div class="setting-hint">${esc(t('dash.gv.cupBig'))}</div>` : '')
+    + (cup ? gvCup(g.id, p.id, cup) : '') + '</div>';
 }
 
 function gvRound(g, r) {
@@ -4971,8 +4980,52 @@ function gvRound(g, r) {
     reply = r.repliedAt ? t('dash.gv.replied') : Date.now() - r.at < g.replySeconds * 1000 ? t('dash.gv.waitingReply') : t('dash.gv.noReply');
     reply = ` <span class="chat-tag">${esc(reply)}</span>`;
   }
-  return `<div class="gv-round" data-round="${esc(r.id)}">${esc(t('dash.gv.roundWin', { name: r.name, prize: prize(r.prize), tickets: r.tickets, of: r.of }))}${r.text ? ` <span class="gv-text">${esc(t('dash.gv.entryText', { text: r.text }))}</span>` : ''}${reply}`
+  const won = r.cup ? t('dash.gv.roundPlace', { place: r.place, name: r.name, prize: prize(r.prize), tickets: r.tickets, of: r.of })
+    : t('dash.gv.roundWin', { name: r.name, prize: prize(r.prize), tickets: r.tickets, of: r.of });
+  return `<div class="gv-round" data-round="${esc(r.id)}">${esc(won)}${r.text ? ` <span class="gv-text">${esc(t('dash.gv.entryText', { text: r.text }))}</span>` : ''}${reply}`
     + (g.state === 'drawing' ? ` <button class="btn" type="button" data-gv="forfeit" title="${esc(t('dash.gv.forfeitTip'))}">${esc(t('dash.gv.forfeit'))}</button>` : '') + '</div>';
+}
+
+// 🏆 A tournament as it goes: where it is, and the one button for what comes next (the test's too: gid and prize 'test')
+function gvCup(gid, pid, c) {
+  const st = gvView.status;
+  const here = st.stage.show === 'cup' && st.stage.id === gid && st.stage.cup === pid;
+  const b = (act, label, tip, cls = '') => `<button class="btn ${cls}" type="button" data-gv="${act}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(label)}</button>`;
+  const T = (k, p) => t('dash.gv.cup.' + k, p);
+  let what, next = '';
+  if (c.phase === 'map') {
+    what = T('map', { n: c.people.length }) + (c.prelim ? ' · ' + T('prelim', c.prelim) : '');
+    next = b('cup-go', T('go_'), T('goTip', { s: st.settings.tournament.goSeconds }), 'add') + b('cup-next', T('skip'), T('skipTip'));
+  } else if (c.phase === 'go') {
+    const left = Math.max(0, Math.ceil((c.goEndsAt - c.now - (Date.now() - gvView.at)) / 1000));
+    what = T('go', { s: left, swaps: c.swaps });
+    next = b('cup-next', T('endGo'), T('endGoTip'));
+  } else if (c.phase === 'done' && c.tie) {   // the prizes ran out inside a shared place
+    const x = c.tie;
+    what = x.playing || x.shown ? T('tieOn', x) : T('tieNeeded', { ...x, n: x.people.length, names: x.people.map(p => p.name).join(T('sep')) });
+    next = x.playing ? `<button class="btn" type="button" disabled>${esc(T('busy'))}</button>`
+      : b('cup-tie', x.shown ? T('tieNext', { k: x.shown + 1, n: x.rounds }) : T('tie'), T('tieTip'), 'add');
+  } else if (c.phase === 'done') {
+    what = T('done');
+  } else if (c.playing) {
+    what = T('playing', { k: c.playing.round + 1, n: c.total });
+    next = `<button class="btn" type="button" disabled>${esc(T('busy'))}</button>`;
+  } else if (c.prelimOn) {
+    what = T('prelimOn', c.prelim);
+    next = b('cup-next', T('skipPrelim'), T('skipPrelimTip'));
+  } else if (c.introducing) {
+    what = T('intro');
+    next = b('cup-next', T('skipIntro'));
+  } else {
+    what = T('played', { k: c.shown, n: c.total });
+    next = b('cup-next', c.shown === c.total - 1 ? T('final') : T('next', { k: c.shown + 1, n: c.total }), '', 'add');
+  }
+  const drop = c.phase === 'done' ? '' : gid === 'test'
+    ? b('cup-drop', T('testEnd'))
+    : `<button class="btn danger" type="button" data-gv="cup-drop" data-sure="${esc(T('dropSure'))}" title="${esc(T('dropTip'))}">${esc(T('drop'))}</button>`;
+  return `<div class="gv-sub gv-cup" data-cup="${esc(pid)}"><div class="al-row"><span class="gv-cup-state${c.tie && !c.tie.playing && !c.tie.shown ? ' warn' : ''}">${esc(what)}</span>`
+    + (here ? `<span class="chat-tag">${esc(t('dash.gv.onStream.cup'))}</span>` : b('cup-show', T('show'), T('showTip')))
+    + next + `<span class="bot-meta right"></span>${drop}</div></div>`;
 }
 
 // Two clicks for what can't be undone: the first turns the button into "Sure?"
@@ -5049,6 +5102,13 @@ function paintGiveaways() {
   const m = st.settings.myTickets;
   document.getElementById('gv-settings').innerHTML = `<label><input type="checkbox" data-gv-set="on"${m.on ? ' checked' : ''}> ${esc(t('dash.gv.myTicketsOn'))}</label>`
     + `<input class="modes-input" data-gv-set="name" maxlength="25" value="${esc(m.name)}"> <span class="bot-meta">${esc(t('dash.gv.myTicketsHint'))}</span>`;
+  const cs = st.settings.tournament;
+  const opts = (k, list, label) => list.map(x => `<option value="${x}"${cs[k] === x ? ' selected' : ''}>${esc(label(x))}</option>`).join('');
+  document.getElementById('gv-cup-settings').innerHTML = `<strong>${esc(t('dash.gv.cupSettings'))}</strong>`
+    + `<label title="${esc(t('dash.gv.cupGoTip'))}">${esc(t('dash.gv.cupGo'))} <input type="number" class="cooldown-input" data-gv-cup="goSeconds" min="30" max="600" value="${cs.goSeconds}"> ${esc(t('dash.gv.cupGoAfter'))}</label>`
+    + `<label>${esc(t('dash.gv.cupSwapCap'))} <input type="number" class="cooldown-input" data-gv-cup="swapCap" min="0" max="20" value="${cs.swapCap}"> ${esc(t('dash.gv.cupSwapCapAfter'))}</label>`
+    + `<label>${esc(t('dash.gv.cupPrevious'))} <select class="modes-input" data-gv-cup="previous">${opts('previous', ['join', 'out'], x => t('dash.gv.cupPrev.' + x))}</select></label>`;
+  document.getElementById('gv-test-cup').innerHTML = st.test ? `<div data-gid="test">${gvCup('test', 'test', st.test)}</div>` : '';
   const ov = st.settings.overlay;
   const url = `${location.origin}/overlay/giveaway.html`;
   const soundPick = (k) => `<label>${esc(t('dash.gv.sound.' + k))} <select class="modes-input" data-gv-ov="${k}">`
@@ -5057,7 +5117,8 @@ function paintGiveaways() {
   document.getElementById('gv-overlay').innerHTML = `<code title="${esc(url)}">${esc(url)}</code> <button class="btn" type="button" data-url="${esc(url)}">${esc(t('dash.chat.overlayCopy'))}</button>`
     + `<label title="${esc(t('dash.gv.volume'))}">🔊 <input type="range" class="opacity-slider" min="0" max="100" step="5" data-gv-ov="volume" value="${ov.volume}"></label>`
     + ['tick', 'win', 'lucky'].map(soundPick).join('')
-    + ['reel', 'wheel', 'lucky'].map(k => `<button class="btn" type="button" data-gv-test="${k}" title="${esc(t('dash.gv.testTip'))}">${esc(t('dash.gv.test.' + k))}</button>`).join('')
+    + ['reel', 'wheel', 'lucky', 'tournament'].map(k => `<button class="btn" type="button" data-gv-test="${k}" title="${esc(t('dash.gv.testTip'))}">${esc(t('dash.gv.test.' + k))}</button>`).join('')
+    + `<label><input type="number" class="cooldown-input" data-gv-test-people min="2" max="128" value="${gvView.testPeople}"> ${esc(t('dash.gv.testPeople'))}</label>`
     + (st.stage.show === 'board' && !st.stage.id ? `<button class="btn add" type="button" data-gv-test="spin">${esc(t('dash.gv.test.spin'))}</button>` : '')
     + (st.stage.show !== 'none' ? `<button class="btn" type="button" data-gv-test="hide" title="${esc(t('dash.gv.hideTip'))}">${esc(t('dash.gv.hide'))}</button>` : '');
   const on = st.giveaways.filter(g => !['done', 'canceled'].includes(g.state)).reverse();
@@ -5068,11 +5129,14 @@ function paintGiveaways() {
   document.getElementById('gv-history').innerHTML = past.map(gvCard).join('');
 }
 
-// The reply check: "⏳ waiting" turns into "⌛ no answer yet" by itself
+// The reply check: "⏳ waiting" turns into "⌛ no answer yet" by itself (every 5 s); 🏆 Go for it! counts down (every second)
+let gvTicks = 0;
 setInterval(() => {
   if (currentTab !== 'giveaway' || !gvView.status || document.hidden) return;
-  if (gvView.status.giveaways.some(g => g.state === 'drawing' && g.replySeconds)) paintGiveaways();
-}, 5000);
+  const st = gvView.status;
+  const going = [st.test, ...st.giveaways.flatMap(g => Object.values(g.cups || {}))].some(c => c && c.phase === 'go');
+  if (going || (++gvTicks % 5 === 0 && st.giveaways.some(g => g.state === 'drawing' && g.replySeconds))) paintGiveaways();
+}, 1000);
 
 const gvUrl = (card, rest = '') => '/api/giveaways/' + encodeURIComponent(card.dataset.gid) + rest;
 async function gvDo(method, url, body) {
@@ -5092,6 +5156,15 @@ gvTab().addEventListener('change', async (e) => {
   if (el.dataset.gvOv) {
     const k = el.dataset.gvOv;
     await gvDo('POST', '/api/giveaways/settings', { overlay: k === 'volume' ? { volume: Number(el.value) } : { sounds: { [k]: el.value } } });
+    return;
+  }
+  if (el.dataset.gvCup) {
+    const k = el.dataset.gvCup;
+    await gvDo('POST', '/api/giveaways/settings', { tournament: { [k]: el.type === 'number' ? Number(el.value) : el.value } });
+    return;
+  }
+  if (el.matches('[data-gv-test-people]')) {
+    gvView.testPeople = Math.min(128, Math.max(2, Math.round(Number(el.value)) || 16));
     return;
   }
   if (el.dataset.gvSet) {
@@ -5128,7 +5201,8 @@ gvTab().addEventListener('click', async (e) => {
     const k = test.dataset.gvTest;
     if (k === 'hide') await gvDo('POST', '/api/giveaways/stage', { show: 'none' });
     else if (k === 'spin') await gvDo('POST', '/api/giveaways/test', { spin: true });
-    else await gvDo('POST', '/api/giveaways/test', k === 'lucky' ? { game: 'reel', length: 'short', lucky: true } : { game: k });
+    else await gvDo('POST', '/api/giveaways/test', k === 'lucky' ? { game: 'reel', length: 'short', lucky: true }
+      : k === 'tournament' ? { game: k, people: gvView.testPeople } : { game: k });
     return;
   }
   const b = e.target.closest('[data-gv]');
@@ -5158,7 +5232,19 @@ gvTab().addEventListener('click', async (e) => {
     else if (['open', 'close', 'finish', 'cancel', 'delete-rewards', 'catch-up'].includes(act)) await gvDo('POST', gvUrl(card, '/' + act));
     else if (act === 'draw') {
       const out = await gvDo('POST', gvUrl(card, '/prizes/' + encodeURIComponent(b.closest('[data-prize]').dataset.prize) + '/draw'));
-      if (out && !out.round.lucky) showToast(t('dash.gv.drawn', { name: out.round.name }));
+      if (out && out.round && !out.round.lucky) showToast(t('dash.gv.drawn', { name: out.round.name }));   // 🏆 the start: no round yet
+      else if (out && !out.round && out.giveaway?.cups?.[b.closest('[data-prize]').dataset.prize]?.tie) showToast(t('dash.gv.cup.tieToast'));
+    } else if (act.startsWith('cup-')) {
+      const pid = b.closest('[data-cup]').dataset.cup;
+      const url = gvUrl(card, '/prizes/' + encodeURIComponent(pid) + '/cup');
+      const stage = gvView.status.stage;
+      const shown = stage.show === 'cup' && stage.id === card.dataset.gid && stage.cup === pid;
+      if (act === 'cup-drop') await gvDo('DELETE', url);
+      else {
+        // what comes next is for the stream: this tournament goes up first (something else may be on)
+        if (!shown && !await gvDo('POST', '/api/giveaways/stage', { id: card.dataset.gid, show: 'cup', prize: pid })) return;
+        if (act !== 'cup-show') await gvDo('POST', url + ({ 'cup-go': '/go', 'cup-tie': '/tie' }[act] || '/next'));
+      }
     } else if (act === 'forfeit') await gvDo('POST', gvUrl(card, '/rounds/' + encodeURIComponent(b.closest('[data-round]').dataset.round) + '/forfeit'));
     else if (act === 'stage-panel') await gvDo('POST', '/api/giveaways/stage', { id: card.dataset.gid, show: 'panel' });
     else if (act === 'stage-summary') await gvDo('POST', '/api/giveaways/stage', { id: card.dataset.gid, show: 'summary' });

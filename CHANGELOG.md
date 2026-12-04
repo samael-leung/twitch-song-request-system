@@ -9,6 +9,46 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 ---
 
+## 2026.12-2 — unreleased
+
+### 繁體中文
+
+#### 新功能
+
+- **🏆 淘汰賽**：抽獎獎品的第三種遊戲，一場淘汰賽決定這個獎品的所有得獎人
+  （說明：[docs/tabs/giveaway_zh_TW.md#-淘汰賽](docs/tabs/giveaway_zh_TW.md#-淘汰賽)）。
+  - 每場對戰的勝率看抽獎券張數（4 張對 1 張約 67%），開打前顯示在卡片上；張數少的贏了是「**爆冷！**」。拿到冠軍的機會大約等於抽獎券的比例。
+  - 同一輪被淘汰的人同名次（準決賽輸的兩人都是第 3 名）。名額卡在同一個名次時會提醒「**需要同分加賽**」，按「**▶ 同分加賽**」讓他們再打，直到分出誰得獎。
+  - 頭像外框顏色表示抽獎券多寡（灰 → 綠 → 藍 → 紫 → 橘紅），確切張數只在對戰卡上顯示。
+  - 「**▶ Go for it!**」：參賽者在聊天室打 `!換` 或 `!swap` 飛到隨機的位置（每張抽獎券一次，有上限；最後 10 秒換位會延長）。
+  - 超過 32 人（最多 128 人）：Go for it! 是一格一組的畫面，接著在直播上打「**預賽**」，一次 8 場，剩下 32 人進對戰表。
+  - 接著是「**🎴 選手介紹**」，然後每按一次「**▶ 下一輪**」就打一輪：每場對戰單獨放大，有連擊、會心一擊、閃過，偶爾是一刀定勝負的武士對決；
+    輸的人會被打飛、碎成玻璃、飛成星星、化成灰或被踩扁。
+  - 設定：Go for it! 的秒數、換位上限、已中獎的人要不要參賽。「**▶ 測試 🏆 淘汰賽**」可以選人數（2–128）。
+
+### English
+
+#### What's new
+
+- **🏆 Tournament**: a third game for a giveaway prize; one tournament decides every winner of that prize
+  ([docs/tabs/giveaway.md#-tournament](docs/tabs/giveaway.md#-tournament)).
+  - Each fight is a chance by tickets (4 vs 1: about 67%), shown on the cards before it; fewer tickets winning is an
+    **Upset!**. The champion is about as likely as their share of the tickets.
+  - Everyone out in the same round shares a place (both semi-final losers are 3rd). When the prizes run out inside a
+    shared place, you're told **a tie breaker is needed**: **▶ Tie breaker** has them fight again until it's settled.
+  - Avatar outlines show who has more tickets (grey → green → blue → purple → orange-red); the exact count is on the fight card.
+  - **▶ Go for it!**: contestants type `!換` or `!swap` in chat to fly to a random place (one per ticket, up to a cap; a
+    late swap adds time).
+  - More than 32 people (up to 128): Go for it! is on a grid of pairs, then a **preliminary** plays on stream, 8 fights at
+    a time, until 32 are left for the map.
+  - Then **🎴 the players' intro**, and **▶ Next round** plays a round at a time: every fight zoomed in, with combos, crits and
+    dodges, now and then a one-slash samurai duel; the loser is knocked away, shattered, sent up to a star, crumbled to dust
+    or stomped flat.
+  - Settings: Go for it!'s seconds, the swap cap, and whether earlier winners play. **▶ Test 🏆 tournament** takes a number
+    of people (2–128).
+
+---
+
 ## 2026.12-1 — 2026-12-07
 
 ### 繁體中文

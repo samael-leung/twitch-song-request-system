@@ -349,3 +349,4 @@ test('👕 a VTube Studio cloth wheel plays on the overlay only while it shows n
   gv.showWheel(null);
   assert.strictEqual(fake.stages.at(-1).show, 'panel', 'null leaves a giveaway alone');
 });
+
