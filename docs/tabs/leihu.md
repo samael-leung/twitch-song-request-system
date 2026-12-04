@@ -20,6 +20,10 @@ to it by itself; when it isn't running, everything else works as before. This ta
    backing track and lyrics. A few minutes a song, on the GPU: best started when you're not streaming.
 4. Optional: ⚙ → **Start Leihu with the song queue**. **▶ Start Leihu** runs it without a window of its own,
    so it shows only in this tab.
+5. Optional, with two NVIDIA graphics cards: Leihu always uses the first one. To use the other, find its UUID
+   with `nvidia-smi -L` and add it to `.env`, e.g. `LEIHU_GPU=GPU-ef3c03a0-…` (or its number there: `LEIHU_GPU=1`), then
+   restart the song queue. This works when the song queue starts Leihu (**▶ Start Leihu**, or with the song queue);
+   Leihu opened from its own shortcut still uses the first card.
 
 ## During a stream
 

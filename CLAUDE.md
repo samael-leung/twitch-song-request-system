@@ -379,6 +379,8 @@ vtuber-song-queue/
   the window, so Leihu closes with the song queue. Folder: `LEIHU_ROOT`, else `leihu-home.json` (`remember()`,
   called from `refresh()` with Leihu's `root`), else `%LOCALAPPDATA%\LeihuLiantai`. ■ closes only a Leihu the
   song queue started (`launched` in `/api/leihu/status`); Leihu's own shortcut reuses a running server.
+  `LEIHU_GPU` (UUID or nvidia-smi index, `gpuEnv()`) → `CUDA_VISIBLE_DEVICES` + `CUDA_DEVICE_ORDER=PCI_BUS_ID` for
+  that child (Leihu always uses CUDA card 0); not for a Leihu opened from its own shortcut
 - Stream window (stream-window.js, `POST /api/stream-window`; start.ps1 / start_zh.ps1 call it with
   `{tab:'queue', lang?}`, falling back to the default browser — 409 until setup is done; 🔊 in the Leihu tab's ⚙): opens
   `/dashboard?window=stream[&lang=][#leihu]` in Chrome (else Edge) with `--user-data-dir=%LOCALAPPDATA%\SongRequestDashboard\stream-window`
@@ -731,6 +733,7 @@ See `.env.example` for full descriptions.
   `VTS_OUTFIT_CLOTHES` (JSON [{ id, name }]: the cloth hotkeys), `VTS_OUTFIT_DEFAULT` (a cloth's hotkey ID, ☆),
   `VTS_OUTFIT_MINUTES` (0 = stays) — 👕 outfits in VTube Studio (vts-outfits.js)
 - `LEIHU_ROOT` — optional: Leihu's folder for starting it; unset = remembered from Leihu's `/api/status` `root`
+- `LEIHU_GPU` — optional: the graphics card for a Leihu the song queue starts (GPU UUID or nvidia-smi index; leihu-launcher.js)
 - `STREAM_APP` (`streamlabs` / `obs`), `STREAMLABS_TOKEN`, `STREAMLABS_PORT`, `OBS_WS_PORT`, `OBS_WS_PASSWORD` — modes' streaming app (🎛 Modes tab)
 
 ---

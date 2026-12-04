@@ -46,6 +46,8 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   - **👕 VTube Studio 換裝**：「🎟️ 兌換」多了「**👕 換裝（VTube Studio）**」（原本的改叫「👕 換裝（veadotube）」）。每套衣服是你在
     VTube Studio 做的一個快捷鍵（「換成衣服 A」），在這裡勾選。每個項目可以選「**👕 固定一套**」（直接換上）、「**🖱 我來選**」（跳出卡片）或
     「**🎡 輪盤**」（在抽獎畫面轉輪盤決定）。按 ☆ 設預設的衣服，可以設定幾分鐘後換回來。
+- **🎤 雷虎練唱台用哪張顯示卡**：有兩張 NVIDIA 顯示卡時，可以在 `.env` 設定 `LEIHU_GPU`（顯示卡的 UUID，或 nvidia-smi 的編號），
+  點歌系統啟動雷虎練唱台時就用那張卡（[docs/tabs/leihu_zh_TW.md](docs/tabs/leihu_zh_TW.md)）。用雷虎練唱台自己的捷徑開啟時不受影響。
 
 ### English
 
@@ -90,6 +92,9 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
     (veadotube)"). Each cloth is a hotkey you make in VTube Studio ("change to cloth A"), ticked here. Each reward either puts
     on **👕 its own cloth**, waits for **🖱 your pick** on a card, or spins a **🎡 wheel** on the giveaway overlay. ☆ makes one
     the default, and it can go back after a few minutes.
+- **🎤 Which graphics card Leihu uses**: with two NVIDIA cards, set `LEIHU_GPU` in `.env` (the card's UUID, or its
+  nvidia-smi number) and Leihu uses that card when the song queue starts it ([docs/tabs/leihu.md](docs/tabs/leihu.md)).
+  Leihu opened from its own shortcut isn't affected.
 
 ---
 
