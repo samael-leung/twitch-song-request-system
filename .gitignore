@@ -21,6 +21,8 @@ logs/
 ending-credits.json
 reward-takeovers.json
 stream-session.json
+raids.json
+raids.json.tmp
 stream-modes.json
 alerts.json
 bot.json

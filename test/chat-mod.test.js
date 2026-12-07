@@ -124,8 +124,8 @@ test('pins for a while or until the stream ends, unpins, reads the pinned messag
 test('which buttons the token allows, read again after authorizing again', async () => {
   process.env.TWITCH_USER_ACCESS_TOKEN = 'old';
   axios.get = async () => ({ data: { scopes: ['user:write:chat', 'channel:manage:raids'] } });
-  assert.deepStrictEqual(await chatMod.permissions(), { ban: false, shoutout: false, raid: true, pin: false });
+  assert.deepStrictEqual(await chatMod.permissions(), { ban: false, shoutout: false, raid: true, pin: false, follows: false });
   process.env.TWITCH_USER_ACCESS_TOKEN = 'new';
   axios.get = async () => ({ data: { scopes: Object.values(chatMod.SCOPES) } });
-  assert.deepStrictEqual(await chatMod.permissions(), { ban: true, shoutout: true, raid: true, pin: true });
+  assert.deepStrictEqual(await chatMod.permissions(), { ban: true, shoutout: true, raid: true, pin: true, follows: true });
 });

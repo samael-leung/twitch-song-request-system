@@ -33,6 +33,7 @@ const registerThanks = require('./commands/thanks');
 const registerEndingThanks = require('./commands/ending-thanks');
 const endingCredits = require('./ending-credits');
 const endingRaid = require('./ending-raid');
+const raidSuggest = require('./raid-suggest');
 const redemptions = require('./redemptions');
 const firstChat = require('./first-chat');
 const chatSend = require('./chat-send');
@@ -178,6 +179,7 @@ setChatHandler((event) => {
   handleChatEvent(event);
   giveaway.noteReply(event);
   giveaway.onChat(event);
+  raidSuggest.onChat(event);   // 🚀 chat saying good night opens the raid suggestions
   bot.onChat(event).catch(err => console.error('[bot] Could not answer a command:', err.message));
 });
 setModerationHandler(chatLog.onModeration);
@@ -186,6 +188,7 @@ setNoticeHandler((event) => {
   let rec = null;
   try { rec = chatLog.addNotice(event); } catch (err) { console.error('[chat-log] Could not log a chat notice:', err.message); }
   endingRaid.onRecord(rec);   // a raid coming in stops ours with the ending roll
+  raidSuggest.onRecord(rec);  // 🚀 kept for raid suggestions (raiding back)
 });
 setFollowHandler((event) => {
   try { chatLog.addFollow(event); } catch (err) { console.error('[chat-log] Could not log a follow:', err.message); }
@@ -222,6 +225,14 @@ streamSession.init((session) => {
 singCheck.init(msg => sendChat(msg));   // before modes.init: it tells sing-check the modes
 modes.init(msg => sendChat(msg));   // after mediaQueue.init: a mode may hold clips
 endingRaid.init(msg => sendChat(msg));
+// 🚀 Raid suggestions: our raids from chat-mod, the follows scope, the stream session for "good night"
+raidSuggest.init({
+  send: msg => sendChat(msg),
+  session: () => streamSession.get(),
+  helix: chatMod.helix,
+  canFollows: async () => (await chatMod.permissions()).follows,
+});
+chatMod.setRaidListener(raidSuggest.onRaid);
 outfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 vtubeStudio.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 vtsOutfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
@@ -1050,7 +1061,7 @@ app.post('/api/chat/send', async (req, res) => {
     res.status(err.messageCode ? 400 : 500).json(errorBody(err));
   }
 });
-// Moderation buttons (chat-mod.js): GET → { can: { ban, shoutout, raid, pin }, pinned }. Each POST answers
+// Moderation buttons (chat-mod.js): GET → { can: { ban, shoutout, raid, pin, follows }, pinned }. Each POST answers
 // what Twitch did, or a translated refusal (400).
 function modRoute(fn) {
   return async (req, res) => {
@@ -1074,6 +1085,8 @@ app.post('/api/chat/mod/raid/cancel', modRoute(() => endingRaid.active() ? endin
 // Raid with the ending roll (ending-raid.js): GET → the channel and when the roll and the raid would go; POST starts it
 app.get('/api/chat/mod/raid/roll', modRoute((b, req) => endingRaid.plan(req.query.login)));
 app.post('/api/chat/mod/raid/roll', modRoute(b => endingRaid.start(b.login)));
+// 🚀 Raid suggestions (raid-suggest.js): ?fresh=1 asks Twitch again
+app.get('/api/raid-suggest', modRoute((b, req) => raidSuggest.suggestions({ fresh: req.query.fresh === '1' })));
 app.post('/api/chat/mod/pin', modRoute(b => chatMod.pin(b.id, b.seconds)));
 app.post('/api/chat/mod/unpin', modRoute(b => chatMod.unpin(b.id)));
 
@@ -1434,6 +1447,7 @@ async function start() {
     try { rewardEffects.fromRecord(msg.record); } catch (err) { console.error('[reward-effects] Could not start an effect:', err.message); }
   };
   await chatLog.init(sendChatAndAlert).catch(err => console.error('[chat-log] Could not read the chat log:', err.message));
+  await raidSuggest.seed(chatLog).catch(err => console.error('[raid-suggest] Could not read raids from the chat logs:', err.message));
   fs.mkdirSync(alerts.MEDIA_DIR, { recursive: true });
   leihu.start();
 

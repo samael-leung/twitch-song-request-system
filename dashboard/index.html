@@ -353,6 +353,27 @@
   .mod-confirm-text { color: var(--text); font-size: calc(13px * var(--ts)); line-height: 1.45; }
   .mod-menu .chat-act.go { color: var(--bg); background: var(--warn); border-color: var(--warn); font-weight: 700; }
   .mod-note a { color: var(--info); }
+  /* 🚀 Raid suggestions: a panel at the top right, a card per channel */
+  .rs-any .mod-row { flex-wrap: nowrap; }
+  .raid-suggest .rs-any .rs-who { flex: 1; width: auto; min-width: 0; }
+  .rs-any .mod-confirm { margin-top: 8px; }
+  .raid-suggest { right: 16px; top: 64px; width: calc(440px * var(--ts)); max-height: calc(100vh - 88px); overflow-y: auto; }
+  .rs-head { display: flex; align-items: center; gap: 6px; font-size: calc(15px * var(--ts)); }
+  .rs-head b { flex: 1; }
+  .rs-head .chat-act { margin-left: 0; }
+  .rs-why { color: var(--warn); }
+  .rs-list { display: flex; flex-direction: column; gap: 8px; }
+  .rs-empty { color: var(--text-dim); padding: 8px 0; }
+  .rs-card { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: start; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+  .rs-card .chat-act { margin-left: 0; }
+  .rs-card .mod-confirm { grid-column: 1 / -1; }
+  .rs-pic { width: 40px; height: 40px; border-radius: 50%; background: var(--bg); object-fit: cover; }
+  .rs-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .rs-meta, .rs-title { color: var(--text-dim); font-size: calc(12px * var(--ts)); }
+  .rs-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rs-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+  .rs-tag { font-size: calc(11px * var(--ts)); padding: 1px 6px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-dim); }
+  .rs-tag.owed { color: var(--warn); border-color: rgba(var(--warn-rgb), 0.5); }
   .chat-compose[hidden], .chat-compose [hidden] { display: none; }
   .chat-replying { display: flex; align-items: center; gap: 6px; font-size: calc(12px * var(--ts)); color: var(--text-dim); margin-bottom: 6px; }
   .chat-replying span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1316,6 +1337,7 @@
         </label>
         <span class="chat-count" id="chat-count"></span>
         <button class="btn" type="button" id="chat-mod-btn" onclick="openModMenu(null, this)" data-i18n="dash.chat.mod.open">🛡 Moderate</button>
+        <button class="btn" type="button" id="chat-raid-btn" onclick="openRaidSuggest(null, true)" data-i18n="dash.raidSuggest.open">🚀 Raid</button>
         <a class="btn" id="chat-popout" target="_blank" rel="noopener" hidden data-i18n="dash.chat.popout">↗ Twitch chat</a>
         <button class="btn tab-config-btn" onclick="toggleTabConfig('chat')" aria-expanded="false" aria-controls="config-chat" data-i18n="dash.settings">⚙ Settings</button>
       </div>
@@ -1777,6 +1799,7 @@ function connect() {
       else if (m.type === 'giveaways') onGiveaways(m.status);
       else if (m.type === 'rewards-changed') onRewardsChanged();
       else if (m.type === 'ending-raid') onEndingRaid(m);
+      else if (m.type === 'raid-suggest') openRaidSuggest(m);   // chat is saying good night
       else if (m.type === 'settings') applyLook(m);
     } catch(_){}
   };
@@ -3950,8 +3973,9 @@ function openModMenu(user, anchor) {
   const units = Object.keys(MOD_UNITS).map(u => `<option value="${u}"${u === 'm' ? ' selected' : ''}>${esc(t('dash.chat.mod.unit.' + u))}</option>`).join('');
   menu.innerHTML = head
     + `<div class="mod-row"><button class="chat-act" data-mod="shoutout"${off('shoutout')}>📣 Shoutout</button>`
-    + `<button class="chat-act" data-mod="raid"${off('raid')}>🚀 ${esc(t('dash.chat.mod.raid'))}</button></div>`
-    + `<label class="mod-check"><input type="checkbox" class="mod-roll" checked${off('raid')} /> ${esc(t('dash.chat.mod.withRoll'))}</label>`
+    // a raid to a channel typed in: 🚀 Raid at the top (raid suggestions); from a name in the chat: here too
+    + (user ? `<button class="chat-act" data-mod="raid"${off('raid')}>🚀 ${esc(t('dash.chat.mod.raid'))}</button></div>`
+      + `<label class="mod-check"><input type="checkbox" class="mod-roll" checked${off('raid')} /> ${esc(t('dash.chat.mod.withRoll'))}</label>` : '</div>')
     + `<div class="mod-label">${esc(t('dash.chat.mod.timeout'))}</div>`
     + `<div class="mod-row">${MOD_TIMEOUTS.map(s => `<button class="chat-act" data-mod="timeout" data-s="${s}"${off('ban')}>${esc(modDuration(s))}</button>`).join('')}</div>`
     + `<div class="mod-row"><input type="number" class="mod-n" min="1" step="1"${off('ban')} aria-label="${esc(t('dash.chat.mod.timeout'))}" />`
@@ -4000,14 +4024,7 @@ async function onModMenuClick(e, user, menu) {
   if (act === 'raid') {
     b.disabled = true;
     try {
-      const res = await fetch(`/api/chat/mod/${withRoll ? 'raid/roll' : 'channel'}?login=${encodeURIComponent(login)}`);
-      const ch = await res.json();
-      if (!res.ok) throw new Error(I18N.server(ch, 'dash.toast.requestFailed'));
-      const sure = t(ch.live ? 'dash.chat.mod.raidSureLive' : 'dash.chat.mod.raidSureOffline', { name: ch.name, n: ch.viewers });
-      const when = !withRoll ? '' : ch.rollMs
-        ? ' ' + t('dash.chat.mod.raidSureRoll', { roll: modClock(ch.rollIn), length: modClock(ch.rollMs), lands: modClock(ch.landsIn) })
-        : ' ' + t('dash.chat.mod.raidSureNoRoll');
-      showRaidConfirm(menu, sure + when, withRoll);
+      showRaidConfirm(menu, await raidAsk(login, withRoll), withRoll);
     } catch (err) {
       b.disabled = false;
       showToast(err.message, true);
@@ -4028,22 +4045,41 @@ async function onModMenuClick(e, user, menu) {
       const reason = r.twitch ? I18N.server(r.twitch, 'dash.toast.requestFailed') : '';
       const key = r.twitch ? (r.clip ? 'shoutoutClipOnly' : 'shoutoutNothing') : (r.clip ? 'shoutoutBoth' : 'shoutoutNoClip');
       showToast(t('dash.chat.mod.' + key, { name: r.name, reason }), !!r.twitch && !r.clip);
-    } else if (act === 'raid-go' && withRoll) {
-      const r = await modPost('/api/chat/mod/raid/roll', { login });
-      chat.mod.raid = rollRaid(r);
-      paintChatBanners();
-      showToast(t(r.rollMs ? 'dash.chat.mod.raidRollStarted' : 'dash.chat.mod.raidStarted', { name: r.name, roll: modClock(r.rollAt - Date.now()), lands: modClock(r.landsAt - Date.now()) }));
     } else if (act === 'raid-go') {
-      const r = await modPost('/api/chat/mod/raid', { login });
-      chat.mod.raid = { name: r.name, until: Date.now() + RAID_COUNTDOWN_MS };
-      paintChatBanners();
-      showToast(t('dash.chat.mod.raidStarted', { name: r.name }));
+      await raidStart(login, withRoll);
     }
     closeModMenu();
   } catch (err) {
     b.disabled = false;
     if (b.classList.contains('sure')) { b.classList.remove('sure'); b.textContent = b.dataset.label; }
     showToast(err.message, true);
+  }
+}
+
+// What 🚀 Raid asks first: where the viewers would go (with the ending roll: when the roll and the raid go)
+async function raidAsk(login, withRoll) {
+  const res = await fetch(`/api/chat/mod/${withRoll ? 'raid/roll' : 'channel'}?login=${encodeURIComponent(login)}`);
+  const ch = await res.json();
+  if (!res.ok) throw new Error(I18N.server(ch, 'dash.toast.requestFailed'));
+  const sure = t(ch.live ? 'dash.chat.mod.raidSureLive' : 'dash.chat.mod.raidSureOffline', { name: ch.name, n: ch.viewers });
+  const when = !withRoll ? '' : ch.rollMs
+    ? ' ' + t('dash.chat.mod.raidSureRoll', { roll: modClock(ch.rollIn), length: modClock(ch.rollMs), lands: modClock(ch.landsIn) })
+    : ' ' + t('dash.chat.mod.raidSureNoRoll');
+  return sure + when;
+}
+
+// 🚀 Raid now: starts it (with the ending roll or not); the banner above the chat counts down
+async function raidStart(login, withRoll) {
+  if (withRoll) {
+    const r = await modPost('/api/chat/mod/raid/roll', { login });
+    chat.mod.raid = rollRaid(r);
+    paintChatBanners();
+    showToast(t(r.rollMs ? 'dash.chat.mod.raidRollStarted' : 'dash.chat.mod.raidStarted', { name: r.name, roll: modClock(r.rollAt - Date.now()), lands: modClock(r.landsAt - Date.now()) }));
+  } else {
+    const r = await modPost('/api/chat/mod/raid', { login });
+    chat.mod.raid = { name: r.name, until: Date.now() + RAID_COUNTDOWN_MS };
+    paintChatBanners();
+    showToast(t('dash.chat.mod.raidStarted', { name: r.name }));
   }
 }
 
@@ -4066,6 +4102,140 @@ function closeRaidConfirm(menu) {
   menu.querySelector('.mod-confirm')?.remove();
   const raid = menu.querySelector('[data-mod="raid"]');
   if (raid && chat.mod.can.raid) raid.disabled = false;
+}
+
+// ── 🚀 Raid (the button at the top of the chat): a box for any channel name, then the suggestions
+// (server/raid-suggest.js): live channels you follow and channels that raided you, the ones you owe a raid first.
+// Opened by the button, or by the server when chat says good night (m.names); stays until ✕ or Esc. Each 🚀 asks
+// like a name's raid in the chat (where the viewers go, with the ending roll or not), then goes.
+const raidSug = { data: null, names: null, loading: false, error: '', roll: true, who: '' };
+
+function closeRaidSuggest() {
+  document.getElementById('raid-suggest')?.remove();
+}
+
+async function openRaidSuggest(m, fresh = false) {
+  closeModMenu();
+  let box = document.getElementById('raid-suggest');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'raid-suggest';
+    box.className = 'mod-menu raid-suggest';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', t('dash.raidSuggest.title'));
+    document.body.appendChild(box);
+    box.addEventListener('click', onRaidSuggestClick);
+    box.addEventListener('change', (e) => { if (e.target.classList.contains('rs-roll')) { raidSug.roll = e.target.checked; box.querySelector('.mod-confirm')?.remove(); } });
+    box.addEventListener('input', (e) => { if (e.target.classList.contains('rs-who')) raidSug.who = e.target.value; });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.classList.contains('rs-who')) { e.preventDefault(); box.querySelector('.rs-any [data-rs="raid"]').click(); }
+    });
+    raidSug.names = null;
+    raidSug.who = '';
+  }
+  if (m && m.names) raidSug.names = m.names;
+  raidSug.loading = true;
+  paintRaidSuggest();
+  if (!m) box.querySelector('.rs-who')?.focus();
+  try {
+    const res = await fetch('/api/raid-suggest' + (fresh ? '?fresh=1' : ''));
+    const data = await res.json();
+    if (!res.ok) throw new Error(I18N.server(data, 'dash.toast.requestFailed'));
+    raidSug.data = data;
+    raidSug.error = '';
+  } catch (err) {
+    raidSug.error = err.message;
+  }
+  raidSug.loading = false;
+  paintRaidSuggest();
+}
+
+// ms ago → "today" / "3 days ago"
+function raidAgo(ms) {
+  return t('dash.history.ago', { n: Math.max(0, Math.floor((Date.now() - ms) / 86400000)) });
+}
+
+function raidCardHtml(i) {
+  const tags = [];
+  if (i.raidedMe) {
+    tags.push(`<span class="rs-tag${i.owed ? ' owed' : ''}">🔁 ${esc(t('dash.raidSuggest.raidedMe', { ago: raidAgo(i.raidedMe.at), n: i.raidedMe.viewers }))}`
+      + `${i.raidedMe.times > 1 ? esc(t('dash.raidSuggest.times', { n: i.raidedMe.times })) : ''}</span>`);
+  }
+  tags.push(`<span class="rs-tag">🚀 ${esc(i.lastRaided ? t('dash.raidSuggest.lastRaided', { ago: raidAgo(i.lastRaided) }) : t('dash.raidSuggest.neverRaided'))}</span>`);
+  if (i.follows) tags.push(`<span class="rs-tag">⭐ ${esc(t('dash.raidSuggest.following'))}</span>`);
+  const mins = i.startedAt ? Math.max(0, Math.floor((Date.now() - i.startedAt) / 60000)) : null;
+  const meta = [`👥 ${i.viewers}`, ...(mins === null ? [] : [t('dash.raidSuggest.liveFor', { h: Math.floor(mins / 60), m: mins % 60 })]), ...(i.game ? [i.game] : [])];
+  return `<div class="rs-card" data-login="${esc(i.login)}">`
+    + (i.avatar ? `<img class="rs-pic" src="${esc(i.avatar)}" alt="" />` : '<span class="rs-pic"></span>')
+    + `<div class="rs-main"><div class="rs-name"><b>${esc(i.name)}</b></div>`
+    + `<div class="rs-meta">${esc(meta.join(' · '))}</div>`
+    + (i.title ? `<div class="rs-title" title="${esc(i.title)}">${esc(i.title)}</div>` : '')
+    + `<div class="rs-tags">${tags.join('')}</div></div>`
+    + `<button class="chat-act" data-rs="raid"${chat.mod.can.raid ? '' : ' disabled'}>🚀 ${esc(t('dash.chat.mod.raid'))}</button></div>`;
+}
+
+function paintRaidSuggest() {
+  const box = document.getElementById('raid-suggest');
+  if (!box) return;
+  const d = raidSug.data, can = chat.mod.can;
+  let list;
+  if (raidSug.error) list = `<div class="mod-note">${esc(raidSug.error)}</div>`;
+  else if (!d) list = `<div class="rs-empty">${esc(t('dash.raidSuggest.loading'))}</div>`;
+  else if (!d.items.length) list = `<div class="rs-empty">${esc(t('dash.raidSuggest.empty'))}</div>`;
+  else list = d.items.map(raidCardHtml).join('');
+  box.innerHTML = `<div class="rs-head"><b>🚀 ${esc(t('dash.raidSuggest.title'))}</b>`
+    + `<button class="chat-act" data-rs="refresh" title="${esc(t('dash.raidSuggest.refresh'))}" aria-label="${esc(t('dash.raidSuggest.refresh'))}"${raidSug.loading ? ' disabled' : ''}>↻</button>`
+    + `<button class="chat-act" data-rs="close" title="${esc(t('dash.raidSuggest.close'))}" aria-label="${esc(t('dash.raidSuggest.close'))}">✕</button></div>`
+    + (raidSug.names ? `<div class="rs-why">🌙 ${esc(t('dash.raidSuggest.goodnight', { names: raidSug.names.join(t('dash.raidSuggest.sep')) }))}</div>` : '')
+    + `<label class="mod-check"><input type="checkbox" class="rs-roll"${raidSug.roll ? ' checked' : ''}${can.raid ? '' : ' disabled'} /> ${esc(t('dash.chat.mod.withRoll'))}</label>`
+    + (d && !d.follows ? `<div class="mod-note">${esc(t('dash.raidSuggest.needFollows'))} <a href="/setup?reauth=1">${esc(t('dash.chat.followsAuthorize'))}</a></div>` : '')
+    + (!can.raid ? `<div class="mod-note">${esc(t('dash.chat.mod.needAuth'))} <a href="/setup?reauth=1">${esc(t('dash.chat.followsAuthorize'))}</a></div>` : '')
+    + `<div class="rs-any"><div class="mod-row"><input type="text" class="mod-who rs-who" autocomplete="off" value="${esc(raidSug.who)}" placeholder="${esc(t('dash.chat.mod.who'))}" aria-label="${esc(t('dash.chat.mod.who'))}" />`
+    + `<button class="chat-act" data-rs="raid"${can.raid ? '' : ' disabled'}>🚀 ${esc(t('dash.chat.mod.raid'))}</button></div></div>`
+    + `<div class="mod-label">${esc(t('dash.raidSuggest.suggested'))}</div>`
+    + `<div class="rs-list">${list}</div>`;
+}
+
+async function onRaidSuggestClick(e) {
+  const b = e.target.closest('[data-rs]');
+  if (!b || b.disabled) return;
+  const act = b.dataset.rs, card = b.closest('.rs-card, .rs-any');
+  const box = document.getElementById('raid-suggest');
+  if (act === 'close') { closeRaidSuggest(); return; }
+  if (act === 'refresh') { openRaidSuggest(null, true); return; }
+  if (act === 'back') { card.querySelector('.mod-confirm')?.remove(); return; }
+  const login = card.dataset.login || raidSug.who.trim().replace(/^@/, '');
+  if (act === 'raid') {
+    if (!login) { showToast(t('dash.chat.mod.whoFirst'), true); box.querySelector('.rs-who').focus(); return; }
+    box.querySelector('.mod-confirm')?.remove();
+    b.disabled = true;
+    try {
+      const text = await raidAsk(login, raidSug.roll);
+      const confirm = document.createElement('div');
+      confirm.className = 'mod-confirm';
+      confirm.setAttribute('role', 'alert');
+      confirm.dataset.roll = raidSug.roll ? '1' : '';
+      confirm.innerHTML = `<div class="mod-confirm-text">${esc(text)}</div>`
+        + `<div class="mod-row"><button class="chat-act go" data-rs="go">${esc(t('dash.chat.mod.raidGo'))}</button>`
+        + `<button class="chat-act" data-rs="back">${esc(t('dash.chat.mod.raidBack'))}</button></div>`;
+      card.appendChild(confirm);
+      confirm.querySelector('[data-rs="go"]').focus();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+    b.disabled = false;
+    return;
+  }
+  if (act === 'go') {
+    b.disabled = true;
+    try {
+      await raidStart(login, card.querySelector('.mod-confirm').dataset.roll === '1');
+      closeRaidSuggest();
+    } catch (err) {
+      b.disabled = false;
+      showToast(err.message, true);
+    }
+  }
 }
 
 // 📌 on a message: how long it stays pinned
@@ -4102,7 +4272,7 @@ document.addEventListener('mousedown', (e) => {
   const menu = document.getElementById('mod-menu');
   if (menu && !menu.contains(e.target)) closeModMenu();
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (document.getElementById('mod-menu')) closeModMenu(); else closeRaidSuggest(); } });
 
 // The pinned message and a raid on its way; their countdowns tick in place
 let chatBannerTick = null;
@@ -4358,6 +4528,7 @@ I18N.init();
 document.title = pageTitle();
 I18N.onChange(() => {
   document.title = pageTitle();
+  paintRaidSuggest();
   render();
   paintBadges();
   paintBulk();
@@ -5708,7 +5879,7 @@ const PERM_FEATURES = {
   'user:write:chat': 'chat', 'moderator:read:followers': 'followers', 'bits:read': 'bits',
   'moderator:manage:banned_users': 'mod', 'moderator:manage:shoutouts': 'mod', 'channel:manage:raids': 'mod', 'moderator:manage:chat_messages': 'mod',
   'channel:read:redemptions': 'rewards', 'channel:manage:redemptions': 'rewards', 'user:read:chat': 'chatRead',
-  'channel:read:subscriptions': 'giveaway', 'channel:read:vips': 'giveaway',
+  'channel:read:subscriptions': 'giveaway', 'channel:read:vips': 'giveaway', 'user:read:follows': 'raidSuggest',
 };
 const permWarn = { missing: [], hidden: false };
 async function loadPermissions() {

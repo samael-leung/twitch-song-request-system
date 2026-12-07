@@ -13,7 +13,18 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 ### 繁體中文
 
+#### ⚠ 需要動手
+
+- **重新啟動**程式（關掉後再執行 `start.bat`／`start_zh.bat`），並重新整理控制台。
+- 想讓「🚀 揪團」的建議列出你追隨的頻道：控制台上方會出現權限提示，按「**重新授權 →**」，讓 Twitch 多給一項權限（讀取你追隨的頻道）。
+
 #### 新功能
+
+- **🚀 揪團建議**：「💬 聊天室」上方的「**🚀 揪團**」可以輸入頻道名稱揪團，下面列出建議：現在有在直播的、你追隨的和以前揪團過你的頻道
+  （說明：[docs/tabs/chat_zh_TW.md](docs/tabs/chat_zh_TW.md#揪團和揪團建議)）。原本「🛡 管理」裡輸入名稱揪團的地方搬到這裡；點聊天室裡的名字一樣可以揪團。
+  - 揪團過你、你還沒揪回去的排最前面，其他的照你多久沒揪團給對方排。每張卡片寫著為什麼，例如「🔁 3 天前帶 25 人來揪團」。
+  - 按卡片上的「🚀 揪團」和平常一樣先確認，可以搭配片尾名單。
+  - 聊天室有好幾位觀眾在說晚安（晚安、掰掰、gn、おやすみ…）時，「🚀 揪團」會自己打開。只在控制台，不會自己揪團。
 
 - **🏆 淘汰賽**：抽獎獎品的第三種遊戲，一場淘汰賽決定這個獎品的所有得獎人
   （說明：[docs/tabs/giveaway_zh_TW.md#-淘汰賽](docs/tabs/giveaway_zh_TW.md#-淘汰賽)）。
@@ -28,8 +39,22 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 ### English
 
+#### ⚠ Action needed
+
+- **Restart** the app (close it, run `start.bat` / `start_zh.bat` again) and refresh the dashboard.
+- For 🚀 Raid's suggestions to list the channels you follow: press **Authorize again →** in the permission notice at the top
+  of the dashboard, so Twitch gives one more permission (reading who you follow).
+
 #### What's new
 
+- **🚀 Raid suggestions**: **🚀 Raid** at the top of 💬 Chat takes a channel name, and below it suggests channels to raid
+  now: live ones you follow and live ones that raided you before ([docs/tabs/chat.md](docs/tabs/chat.md#raid-and-raid-suggestions)).
+  Raiding a typed name moved here from 🛡 Moderate; clicking a name in the chat still offers 🚀 Raid.
+  - Channels that raided you and haven't been raided back come first; the rest go by how long since you raided them.
+    Each card says why, e.g. "🔁 raided you 3 days ago with 25".
+  - A card's **🚀 Raid** asks first as usual, with the ending roll if you like.
+  - When several viewers say good night in chat (晚安, 掰掰, gn, おやすみ…), **🚀 Raid** opens by itself. Only on the
+    dashboard, and it never raids by itself.
 - **🏆 Tournament**: a third game for a giveaway prize; one tournament decides every winner of that prize
   ([docs/tabs/giveaway.md#-tournament](docs/tabs/giveaway.md#-tournament)).
   - Each fight is a chance by tickets (4 vs 1: about 67%), shown on the cards before it; fewer tickets winning is an

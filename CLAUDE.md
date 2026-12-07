@@ -115,7 +115,12 @@ vtuber-song-queue/
 │                          written one after another through a queue: separate appends can swap; returns when written)
 │   ├── bot.js             🤖 Bot tab: the streamer's commands + timers (instead of Nightbot), posted via chat-send; bot.json;
 │                          isOwn() keeps its own posts from running commands; $(…) variables filled once, no fetch / eval
-│   ├── chat-mod.js        The Chat tab's ban / timeout / unban, Twitch Shoutout, raid / cancel, pin / unpin (Helix)
+│   ├── chat-mod.js        The Chat tab's ban / timeout / unban, Twitch Shoutout, raid / cancel, pin / unpin (Helix);
+│                          setRaidListener tells raid-suggest.js our raids (started / canceled / refused)
+│   ├── raid-suggest.js    🚀 Raid suggestions (the Chat tab's 🚀 Raid panel: a name box + these; 🛡 without a name no
+│                          longer raids): live followed channels (user:read:follows) + past raiders, owed first, then
+│                          not raided lately; raids both ways in raids.json (seeded once from chat logs); 3 viewers saying
+│                          good night in 2 min (live, 30 min in) push { type: 'raid-suggest' } to dashboards (15 min quiet)
 │   ├── chat-badges.js     Badge pictures for the chat on stream (Helix /chat/badges, global + channel, read once)
 │   ├── veadotube.js       veadotube mini windows (~/.veadotube/instances → WebSocket): avatar states, set, thumbnails
 │   ├── outfits.js         👕 Outfit rewards: redemptions wait for the streamer's pick; time limit back to the default
