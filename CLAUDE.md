@@ -102,7 +102,8 @@ vtuber-song-queue/
 │                          land on round.winner; they set box.dataset.landed for tests)
 │   ├── mood.js            🎭 情境點歌: Claude (Opus 5.5, @anthropic-ai/sdk, ANTHROPIC_API_KEY) picks a song for a viewer's
 │                          mood (MOOD_REWARDS); waits in Pending Review (entry.mood) until the streamer sends it (queued +
-│                          line posted), 🔁 / ✕; mood tags from Leihu lyrics via a Message Batch, mood-tags.json; logPick → mood-picks.jsonl
+│                          line posted), 🔁 / ✕; mood tags from Leihu lyrics via a Message Batch, mood-tags.json; logPick → mood-picks.jsonl (lines
+│                          written one after another through a queue: separate appends can swap; returns when written)
 │   ├── bot.js             🤖 Bot tab: the streamer's commands + timers (instead of Nightbot), posted via chat-send; bot.json;
 │                          isOwn() keeps its own posts from running commands; $(…) variables filled once, no fetch / eval
 │   ├── chat-mod.js        The Chat tab's ban / timeout / unban, Twitch Shoutout, raid / cancel, pin / unpin (Helix)

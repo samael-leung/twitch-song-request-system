@@ -95,12 +95,17 @@ test('a pick says what it cost, a failed one too; the pick log keeps one line ea
   await assert.rejects(mood.pick({ text: 'sad' }), (err) => err.messageCode === 'moodBadPick' && Math.abs(err.usd - 0.008) < 1e-9);
 
   mood.logPick({ id: 'a1', event: 'picked', text: '好累\n', title: '稻香' });
-  mood.logPick({ id: 'a1', event: 'sent', as: 'zh' });
-  await new Promise(r => setTimeout(r, 100));
-  const lines = fs.readFileSync(process.env.MOOD_PICKS_FILE, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  await mood.logPick({ id: 'a1', event: 'sent', as: 'zh' });   // written in order: waiting for the last waits for all
+  let lines = fs.readFileSync(process.env.MOOD_PICKS_FILE, 'utf8').trim().split('\n').map(l => JSON.parse(l));
   assert.deepStrictEqual(lines.map(l => [l.id, l.event]), [['a1', 'picked'], ['a1', 'sent']]);
   assert.strictEqual(lines[0].text, '好累\n', 'one line each, whatever the viewer wrote');
   assert.ok(!Number.isNaN(Date.parse(lines[0].at)));
+  // many at once still land in the order they happened (separate appends used to swap now and then)
+  let last;
+  for (let i = 0; i < 200; i++) { mood.logPick({ id: 'b' + i, event: 'picked' }); last = mood.logPick({ id: 'b' + i, event: 'sent' }); }
+  await last;
+  lines = fs.readFileSync(process.env.MOOD_PICKS_FILE, 'utf8').trim().split('\n').map(l => JSON.parse(l)).slice(2);
+  assert.deepStrictEqual(lines.map(l => l.id + ' ' + l.event), Array.from({ length: 200 }, (_, i) => ['b' + i + ' picked', 'b' + i + ' sent']).flat());
 });
 
 test('the line can\'t start a command, and stays one short line', async () => {

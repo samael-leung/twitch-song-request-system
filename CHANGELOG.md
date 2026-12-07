@@ -49,6 +49,10 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 - **🎤 雷虎練唱台用哪張顯示卡**：有兩張 NVIDIA 顯示卡時，可以在 `.env` 設定 `LEIHU_GPU`（顯示卡的 UUID，或 nvidia-smi 的編號），
   點歌系統啟動雷虎練唱台時就用那張卡（[docs/tabs/leihu_zh_TW.md](docs/tabs/leihu_zh_TW.md)）。用雷虎練唱台自己的捷徑開啟時不受影響。
 
+#### 修正
+
+- **🎭 情境點歌的紀錄**（`mood-picks.jsonl`）：同時發生的兩件事（例如選歌和送出）偶爾會倒過來記；現在一定照發生的順序。
+
 ### English
 
 #### ⚠ Action needed
@@ -95,6 +99,11 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 - **🎤 Which graphics card Leihu uses**: with two NVIDIA cards, set `LEIHU_GPU` in `.env` (the card's UUID, or its
   nvidia-smi number) and Leihu uses that card when the song queue starts it ([docs/tabs/leihu.md](docs/tabs/leihu.md)).
   Leihu opened from its own shortcut isn't affected.
+
+#### Fixes
+
+- **🎭 Mood request log** (`mood-picks.jsonl`): two things happening at once (say, the pick and the send) were sometimes
+  written in the wrong order; now always in the order they happened.
 
 ---
 
