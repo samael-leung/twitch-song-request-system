@@ -93,16 +93,10 @@ app.use('/shared', express.static(path.join(__dirname, '..', 'shared')));   // l
 app.use('/docs', express.static(path.join(__dirname, '..', 'docs')));       // starter guide, song list template
 
 // ── Setup detection: redirect to wizard if not configured ─────────────────────
+// Setup is done once Twitch is (setup-state.js); song requests (the 點歌 reward, the sheet) are optional
+const setupState = require('./setup-state');
 function isSetupComplete() {
-  const required = [
-    'TWITCH_CLIENT_ID',
-    'TWITCH_BROADCASTER_ID',
-    'TWITCH_USER_ACCESS_TOKEN',
-    'GOOGLE_SHEET_ID',
-    'SHEET_SONG_COLUMN',
-  ];
-  if (!required.every(k => process.env[k] && !process.env[k].includes('your_'))) return false;
-  return !!(process.env.TWITCH_REWARD_ID && !process.env.TWITCH_REWARD_ID.includes('your_'));
+  return setupState.twitchReady();
 }
 
 app.get('/', (req, res) => {
@@ -117,6 +111,7 @@ app.get('/', (req, res) => {
 // first time configuration becomes complete — either at boot, or mid-run
 // when the setup wizard finishes writing .env. Without this, finishing the
 // wizard would leave the dashboard open with no song list until restart.
+// A song sheet set up later (song requests are optional) is read as soon as it's saved.
 //
 // initHistory() is called every time (it's a cheap no-op once initialized)
 // rather than gated behind the one-time flag below: HISTORY_SHEET_ID comes
@@ -124,10 +119,17 @@ app.get('/', (req, res) => {
 // complete after the required fields already triggered this function — so
 // it may not exist yet on the first pass and needs a later retry.
 let coreServicesStarted = false;
+let sheetLoaded = null;   // the sheet and columns the song list was last read with
 async function activateServiceIfReady() {
   if (!isSetupComplete()) return;
+  const sheetKey = [process.env.GOOGLE_SHEET_ID, process.env.SHEET_SONG_COLUMN, process.env.SHEET_ARTIST_COLUMN, process.env.SHEET_KEY_COLUMN].join('|');
+  if (coreServicesStarted && sheetKey !== sheetLoaded && setupState.sheetReady()) {
+    sheetLoaded = sheetKey;
+    require('./sheets').fetchSongs().catch(err => console.error('[sheets] Could not read the song sheet:', err.message));
+  }
   if (!coreServicesStarted) {
     coreServicesStarted = true;
+    sheetLoaded = sheetKey;
     console.log('\n[setup] Configuration complete — starting song queue services...\n');
     await startAutoRefresh();
     // EXCLUDED_TABS (before 2026.11-4) → the practice tab and each reward's tabs, once

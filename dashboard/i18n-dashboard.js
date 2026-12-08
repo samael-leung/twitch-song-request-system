@@ -483,6 +483,10 @@ gv: {
         showAll: 'Show all ✕',
       },
       leihuYtOff: 'Leihu\'s YouTube downloads are off: in Leihu, click its title (top left) five times within 3 seconds to turn them on (mind YouTube\'s terms). No new songs are imported until then.',
+      songsSetup: {
+        text: 'Song requests aren’t set up yet: viewers can’t request songs with Channel Points.',
+        button: 'Set up song requests →',
+      },
       raidSuggest: {
         open: '🚀 Raid',
         title: 'Raid',
@@ -1515,6 +1519,10 @@ gv: {
         showAll: '顯示全部 ✕',
       },
       leihuYtOff: '雷虎練唱台的 YouTube 下載還沒開啟：在雷虎練唱台 3 秒內點左上角的標題五下開啟（請遵守 YouTube 的使用規範）。開啟前不會匯入新歌。',
+      songsSetup: {
+        text: '點歌還沒設定：觀眾還不能用頻道點數點歌。',
+        button: '設定點歌 →',
+      },
       raidSuggest: {
         open: '🚀 揪團',
         title: '揪團',

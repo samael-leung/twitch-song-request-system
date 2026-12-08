@@ -27,6 +27,8 @@ async function getAuthClient() {
   return auth.getClient();
 }
 
+let noSheetSaid = false;
+
 async function fetchSongs() {
   const sheetId = process.env.GOOGLE_SHEET_ID;
   const songCol = process.env.SHEET_SONG_COLUMN || 'title';
@@ -35,9 +37,12 @@ async function fetchSongs() {
   const urlCol = config.YT_LINK_HEADER;   // filled by the link finder
 
   if (!sheetId) {
-    console.warn('[sheets] GOOGLE_SHEET_ID not set — using empty song list');
+    // Song requests not set up (optional): said once, not at every refresh
+    if (!noSheetSaid) console.warn('[sheets] No song sheet set up (GOOGLE_SHEET_ID) — the song list is empty');
+    noSheetSaid = true;
     return [];
   }
+  noSheetSaid = false;
 
   try {
     const auth = await getAuthClient();

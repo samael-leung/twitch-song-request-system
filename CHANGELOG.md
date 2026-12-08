@@ -9,6 +9,34 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 ---
 
+## 2026.12-3 — unreleased
+
+### 繁體中文
+
+#### 新功能
+
+- **安裝精靈：點歌變成選用**：只有連接 Twitch 是必要的，接著精靈會問「**要設定點歌嗎？**」，可以「先跳過」。
+  只想用聊天室、通知、抽獎、雷虎練唱台這些功能，不需要 Google 帳號和歌單
+  （說明：[docs/STARTER_GUIDE_zh_TW.md](docs/STARTER_GUIDE_zh_TW.md#7-執行安裝精靈)）。
+  - 跳過點歌的話，「🎵 點歌佇列」上方會寫「**點歌還沒設定**」，按「**設定點歌 →**」就從點歌的部分繼續。
+  - 最後一頁列出其他每個功能，各有「**打開分頁**」和「**使用說明**」。
+  - 精靈的說明也更新了：Twitch 授權列出所有權限，點歌的步驟改叫「點歌 1～6」。
+
+### English
+
+#### What's new
+
+- **Setup wizard: song requests are optional**: only connecting Twitch is required; then the wizard asks
+  **Set up song requests?**, and you can skip it. For chat, alerts, giveaways or Leihu alone, no Google account or
+  song list is needed ([docs/STARTER_GUIDE.md](docs/STARTER_GUIDE.md#7-run-the-setup-wizard)).
+  - With song requests skipped, the 🎵 Song Queue tab says **Song requests aren't set up yet**: **Set up song
+    requests →** goes on from the song part.
+  - The last page lists every other feature, each with **Open tab** and **How-to**.
+  - The wizard's text is up to date too: the Twitch step lists every permission, and the song steps are now
+    "Song requests 1–6".
+
+---
+
 ## 2026.12-2 — 2026-12-14
 
 ### 繁體中文

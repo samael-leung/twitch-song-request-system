@@ -341,7 +341,19 @@ ol.steps-list a:hover { text-decoration: underline; }
 }
 .summary-item .check { color: var(--good); font-size: 14px; }
 .summary-item .label { color: var(--text-dim); flex: 1; }
-.summary-item .value { color: var(--text); }
+.summary-item .value { color: var(--text); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.summary-item .check.skip { color: var(--text-dim); }
+.btn.btn-small { font-size: 11px; padding: 4px 10px; }
+
+/* The other features: one line each, with their tab and how-to */
+.feature-list { display: flex; flex-direction: column; gap: 6px; }
+.feature-row {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px;
+}
+.feature-text { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+.feature-text strong { color: var(--text); font-size: 13px; }
+.feature-links { display: flex; gap: 6px; flex-shrink: 0; }
 
 /* ── Buttons ── */
 .btn {

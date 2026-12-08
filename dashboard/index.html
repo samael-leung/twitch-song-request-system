@@ -970,6 +970,11 @@
   .sing-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 16px;
     background: color-mix(in srgb, var(--warn) 18%, var(--bg-panel)); border-bottom: 2px solid var(--warn); color: var(--text); }
   .sing-warn[hidden] { display: none; }
+  .songs-setup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 16px 0; padding: 12px 16px;
+    border: 1px dashed var(--border); border-radius: 8px; background: var(--bg-panel); }
+  .songs-setup[hidden] { display: none; }
+  .songs-setup-text { flex: 1 1 18em; color: var(--text); }
+  .songs-setup .btn { text-decoration: none; }
   .sing-warn .sing-warn-text { flex: 1 1 18em; font-weight: 600; }
   /* What a mode holds (top bar): "⏸ N waiting", the list under it */
   .held-box { position: relative; }
@@ -1648,6 +1653,11 @@
 </div>
 
 <div class="tab-page" id="tab-queue" role="tabpanel" aria-labelledby="tabbtn-queue">
+<!-- Song requests are optional in setup (since 2026.12-3): until the 點歌 reward and the sheet are set, a way back to the wizard -->
+<div class="songs-setup" id="songs-setup" hidden>
+  <span class="songs-setup-text" data-i18n="dash.songsSetup.text">Song requests aren't set up yet: viewers can't request songs with Channel Points.</span>
+  <a class="btn" id="songs-setup-link" href="/setup?songs=1" data-i18n="dash.songsSetup.button">Set up song requests →</a>
+</div>
 <div class="request-bar">
   <span class="request-label" data-i18n="dash.manual.label">+ Manual</span>
   <div class="request-input-wrap">
@@ -1801,6 +1811,7 @@ function connect() {
     loadWaiting();
     loadSingCheck();
     loadPermissions();
+    loadSongsSetup();
     loadChat();   // fills in chat missed while disconnected
     loadModes(currentTab === 'modes');
     loadOutfits();
@@ -4584,6 +4595,7 @@ I18N.onChange(() => {
   const redraw = [
     () => { document.title = pageTitle(); },
     paintRaidSuggest,
+    loadSongsSetup,   // the 🎵 card's link carries the language
     render, paintBadges, paintBulk, paintLeihuView, paintChatDays,
     placeChat,   // draws the chat, and the panel button's words
     paintChatMore, paintRewards,
@@ -6024,6 +6036,14 @@ const PERM_FEATURES = {
   'channel:read:subscriptions': 'giveaway', 'channel:read:vips': 'giveaway', 'moderation:read': 'giveaway', 'user:read:follows': 'raidSuggest',
 };
 const permWarn = { missing: [], hidden: false };
+// 🎵 Song requests not set up (skipped in setup): the card at the top of the song queue, into the wizard's song part
+async function loadSongsSetup() {
+  let songs = true;
+  try { songs = !!(await (await fetch('/setup/api/status')).json()).configured.songs; } catch { return; }
+  document.getElementById('songs-setup').hidden = songs;
+  document.getElementById('songs-setup-link').href = '/setup?songs=1&lang=' + encodeURIComponent(I18N.getLang());
+}
+
 async function loadPermissions() {
   try { permWarn.missing = (await (await fetch('/api/twitch/permissions')).json()).missing || []; } catch { return; }
   paintPermWarn();

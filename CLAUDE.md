@@ -54,6 +54,7 @@ vtuber-song-queue/
 │   ├── clip-level.js      Clips' talking level (median ebur128 short-term, silence out) on /api/clip-stream's buffer → X-Clip-Gain-Db (to -18 LUFS);
 │   │                      the clip player adds the gain + compressor + limiter (Web Audio). CLIP_LEVEL=0 off
 │   ├── setup-routes.js    All /setup/api/* endpoints for the web setup wizard
+│   ├── setup-state.js     What setup has done, from .env: twitchReady (required), sheetReady, songsReady (optional)
 │   ├── request-guard.js   Blocks cross-site and DNS-rebinding requests (HTTP + WebSocket)
 │   ├── sheets.js          Reads song list from Google Sheets, caches to song-cache.json
 │   ├── matcher.js         Fuse.js fuzzy matching with AUTO_ACCEPT_THRESHOLD
@@ -174,7 +175,7 @@ vtuber-song-queue/
 │                          (Theme.apply / scale / nameColor; ?theme= on an overlay URL), loudness.js
 │                          (the overlays even out every sound file to −16 LUFS as it plays; maths tested in Node)
 ├── dashboard/i18n-dashboard.js, i18n-links.js, i18n-prompter.js   Page strings, EN + zh-TW
-├── setup/                 Web setup wizard (index.html, setup.css, setup.js, i18n.js — EN + zh-TW)
+├── setup/                 Web setup wizard (index.html, setup.css, setup.js, i18n.js — EN + zh-TW); Twitch required, 點歌 optional
 ├── overlay/index.html     OBS Browser Source — song queue, in the overlay theme (Neon: cyberpunk dark/neon)
 ├── overlay/chat.html      OBS Browser Source — the chat on stream (?style=panel | bubble | list | row)
 ├── overlay/alerts.html    OBS Browser Source — 🔔 alerts, one at a time (?layout=vertical 800×600 | horizontal 1600×300)
@@ -859,10 +860,21 @@ See `.env.example` for full descriptions.
 
 ## Setup wizard (setup/ + server/setup-routes.js)
 
-Built for non-technical streamers. When `.env` is incomplete, `/` redirects to `/setup`.
-Steps: welcome → Twitch app (Client ID) → Twitch authorization (device code) → rewards →
-Google credentials (drag in JSON) → song sheet (paste URL, click columns) → per-tab random
-rewards → history sheet (optional) → OBS instructions → done.
+Built for non-technical streamers. Until Twitch is set up, `/` redirects to `/setup`.
+Steps: welcome → Twitch app (Client ID) → Twitch authorization (device code) → **「要設定點歌嗎？」**
+(songs-choice: set up now, or skip to done) → rewards → Google credentials (drag in JSON) → song sheet
+(paste URL, click columns) → per-tab random rewards → history sheet (optional) → OBS instructions → done.
+
+- **Only Twitch is required** (server/setup-state.js: twitchReady = Client ID + broadcaster ID + token). Once
+  it's there, isSetupComplete() is true and the app connects to Twitch, with no sheet or 點歌 reward; the
+  song list is empty until a sheet is set, and a sheet saved later is read at once (activateServiceIfReady).
+  Song requests are set up when songsReady (TWITCH_REWARD_ID + sheet); /setup/api/status gives it as
+  `configured.songs`
+- `/setup?songs=1` (the 🎵 tab's 「點歌還沒設定 → 設定點歌」 card, shown while !configured.songs) starts at the first
+  song step not done (rewards, else Google credentials). Plain `/setup` after Twitch and before songs:
+  the songs-choice page. The song steps are titled 「點歌 1–6」 / "Song requests 1–6"
+- The done page: Twitch ✓, 點歌 set or 「設定點歌 →」, and FEATURES (setup.js): one line per other feature with
+  "open this tab" (/dashboard#<tab>) and "how-to" (docs on GitHub at this copy's tag, like the dashboard's ❓)
 
 - Progress resumes from what `.env` already has (`/setup/api/status`); if only the Twitch
   tokens are missing it jumps straight to re-authorization. `/setup?reauth=1` does the same for a
