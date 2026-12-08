@@ -14,7 +14,7 @@
   - 「**👕 換裝（veadotube）**」：由你選服裝（「[🐯 虛擬形象 › 👕 veadotube](outfits_zh_TW.md#-veadotube)」）。
   - 「**👕 換裝（VTube Studio）**」：換衣服的快捷鍵：固定一套、由你選，或轉 🎡 輪盤（「[🐯 虛擬形象 › 🎥 VTube Studio](outfits_zh_TW.md#-vtube-studio-換裝)」）。
   - 「**🎭 情境點歌**」：Claude 依觀眾的心情選一首歌（「[🎭 情境點歌](../features/mood-requests_zh_TW.md)」）。一樣要讓觀眾輸入文字；
-    Anthropic API 金鑰和心情標記在清單下方設定。
+    按它的「**⚙**」打開設定（Anthropic API 金鑰、心情標記），在「[🎵 點歌佇列 › ⚙ 設定](queue_zh_TW.md#-設定)」。
   - 「**🎁 抽獎券**」：由它的抽獎設定，不在這裡改；按「**⚙**」打開（「[🎁 抽獎](giveaway_zh_TW.md)」）。
   - 或是無。
 - 「**🎟️ 特效**」—— 音效或圖片，可以單獨使用，也可以加在主要用途上（例如換裝時加一個音效）。「**→ 特效設定**」打開「[🔔 通知](alerts_zh_TW.md#兌換特效)」裡的設定。

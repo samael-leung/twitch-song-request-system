@@ -379,7 +379,7 @@ vtuber-song-queue/
   download, so Leihu retries the same song instead of adding a new one
 - Dashboard tabs: `TABS` in dashboard/index.html, each a `.tabs` button + `.tab-page` with its own settings
   (`.tab-config-btn` ⚙ at the right end of the tab's top row → `#config-<tab>` panel, `toggleTabConfig`; no
-  global settings popover: Song Queue holds the random cooldown + overlay look, Chat the song-notes switch and the
+  global settings popover: Song Queue holds the random cooldown + 🎭 mood request settings (key, tagging, cost) + overlay look, Chat the song-notes switch and the
   `!endingtk` preview (`/api/credits`)); the 🎟️ Rewards tab (`#rewards`) is every reward's use, effect and takeover; `#leihu` / `#chat` in the URL selects
   the tab. Planned tab: OBS / Streamlabs control. The Leihu tab shows Leihu's own UI
   with Leihu's settings (auto-prepare, auto-start, the two steps below) in its ⚙ panel (bulk progress

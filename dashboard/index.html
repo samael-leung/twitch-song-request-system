@@ -542,6 +542,9 @@
   /* 🎭 情境點歌: Claude's pick waits here for the streamer (song, why, the line for chat) */
   .pending-card.mood-card { border-left-color: var(--accent); }
   .mood-state { font-size: calc(13px * var(--ts)); color: var(--text-dim); margin-bottom: 6px; }
+  /* 🎭 settings, in 🎵 Song Queue → ⚙ */
+  .mood-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: calc(13px * var(--ts)); color: var(--text); }
+  .mood-row .modes-input { flex: 1; min-width: 140px; }
   .mood-state.err { color: var(--danger); }
   .mood-song { font-size: calc(15px * var(--ts)); color: var(--text); font-weight: 700; }
   .mood-song small { font-weight: 400; color: var(--text-dim); }
@@ -1559,23 +1562,6 @@
       <div class="reward-rows" id="reward-rows"></div>
       <p class="setting-hint" data-i18n="dash.chat.rewardsHint"></p>
     </section>
-    <section class="modes-box" id="mood-box">
-      <h3 data-i18n="dash.mood.title">🎭 Mood requests</h3>
-      <p class="setting-hint" data-i18n="dash.mood.intro"></p>
-      <div class="modes-row">
-        <span id="mood-key-state"></span>
-        <input type="password" class="modes-input" id="mood-key" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" data-i18n-aria-label="dash.mood.keyLabel">
-        <button class="btn" type="button" data-mood="save-key" data-i18n="dash.mood.saveKey">Save key</button>
-        <button class="btn danger" type="button" data-mood="clear-key" data-i18n="dash.mood.clearKey">Remove key</button>
-      </div>
-      <p class="setting-hint"><span data-i18n="dash.mood.keyHint"></span> <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a></p>
-      <div class="modes-row">
-        <span id="mood-tag-state"></span>
-        <button class="btn" type="button" data-mood="tag" data-i18n="dash.mood.tag">🏷 Tag songs by mood</button>
-      </div>
-      <p class="setting-hint" data-i18n="dash.mood.tagHint"></p>
-      <p class="setting-hint" id="mood-spent"></p>
-    </section>
   </div>
 </div>
 
@@ -1674,6 +1660,24 @@
       </select>
     </label>
     <p class="setting-hint" data-i18n="dash.set.pickHint">Weighted: songs not requested for a while come up more often.</p>
+  </section>
+  <!-- 🎭 Mood requests: the Anthropic API key, tagging the songs by mood, what it has cost (server/mood.js) -->
+  <section id="mood-box">
+    <h3 data-i18n="dash.mood.title">🎭 Mood requests</h3>
+    <p class="setting-hint" data-i18n="dash.mood.intro"></p>
+    <div class="mood-row"><span id="mood-key-state"></span></div>
+    <div class="mood-row">
+      <input type="password" class="modes-input" id="mood-key" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" data-i18n-aria-label="dash.mood.keyLabel">
+      <button class="btn" type="button" data-mood="save-key" data-i18n="dash.mood.saveKey">Save key</button>
+      <button class="btn danger" type="button" data-mood="clear-key" data-i18n="dash.mood.clearKey">Remove key</button>
+    </div>
+    <p class="setting-hint"><span data-i18n="dash.mood.keyHint"></span> <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a></p>
+    <div class="mood-row">
+      <span id="mood-tag-state"></span>
+      <button class="btn" type="button" data-mood="tag" data-i18n="dash.mood.tag">🏷 Tag songs by mood</button>
+    </div>
+    <p class="setting-hint" data-i18n="dash.mood.tagHint"></p>
+    <p class="setting-hint" id="mood-spent"></p>
   </section>
   <section>
     <h3 data-i18n="dash.set.clearTitle">Clear the queue</h3>
@@ -2399,6 +2403,7 @@ function toggleTabConfig(tab, open) {
   panel.hidden = open === undefined ? !panel.hidden : !open;
   if (tab === 'chat' && !panel.hidden) loadCredits();
   if (tab === 'leihu' && !panel.hidden) loadPrompterAddresses();
+  if (tab === 'queue' && !panel.hidden) loadMood();
   const btn = document.querySelector(`.tab-config-btn[aria-controls="config-${tab}"]`);
   if (!btn) return;
   btn.setAttribute('aria-expanded', String(!panel.hidden));
@@ -2837,7 +2842,7 @@ function showTab(name) {
   if (name === 'modes') loadModes(true);
   if (name === 'outfits') { loadOutfits(); loadOutfitRewards(); if (avShown() === 'vts') loadVts(); }
   if (name === 'alerts') loadAlerts();
-  if (name === 'rewards') { loadRewards(); loadMood(); }
+  if (name === 'rewards') loadRewards();
   if (name === 'bot') loadBot();
   if (name === 'giveaway') loadGiveaways();
   paintOutfitPick();
@@ -3649,7 +3654,8 @@ function paintRewards() {
       + (r.role === 'giveaway'
         ? `<span class="reward-cell one-line"><span>${esc(t('dash.rewards.use.giveaway'))}</span>${go('giveaway', 'dash.rewards.goGiveaway')}</span>`
         : `<span class="reward-cell one-line"><select class="modes-input" data-rw-use aria-label="${esc(t('dash.rewards.col.use'))}"${song ? ` disabled title="${esc(t('dash.rewards.songFixed'))}"` : ''}>${uses}</select>`
-          + (r.role === 'outfit' || r.role === 'vtsOutfit' ? go('outfits', 'dash.rewards.goOutfits').replace('<a ', `<a data-av-go="${r.role === 'outfit' ? 'veado' : 'vts'}" `) : '') + '</span>')
+          + (r.role === 'outfit' || r.role === 'vtsOutfit' ? go('outfits', 'dash.rewards.goOutfits').replace('<a ', `<a data-av-go="${r.role === 'outfit' ? 'veado' : 'vts'}" `) : '')
+          + (r.role === 'mood' ? go('queue', 'dash.rewards.goMood') : '') + '</span>')
       + `<span class="reward-cell one-line"><label class="reward-fx"><input type="checkbox" data-rw-fx${r.effect ? ' checked' : ''}> ${esc(t('dash.rewards.effect'))}</label>`
         + (r.effect ? go('alerts', 'dash.rewards.goEffect') : '') + '</span>';
     const under = (r.role === 'random' || song ? `<div class="reward-more">${esc(t(song ? 'dash.rewards.songTabs' : 'dash.rewards.tabs'))} ${offeredTabs().map(n =>
@@ -3755,6 +3761,7 @@ document.getElementById('reward-rows').addEventListener('click', async (e) => {
     showTab(go.dataset.rwGo);
     if (go.dataset.rwGo === 'alerts') document.getElementById('fx-box').scrollIntoView({ block: 'start' });
     if (go.dataset.avGo) showAvPage(go.dataset.avGo);   // 👕 veadotube / VTube Studio
+    if (go.dataset.rwGo === 'queue') { toggleTabConfig('queue', true); document.getElementById('mood-box').scrollIntoView({ block: 'start' }); }   // 🎭
     return;
   }
   const b = e.target.closest('[data-takeover]');
@@ -4558,7 +4565,7 @@ const ALERT_ICONS = { follow: '💜', sub: '⭐', gift: '🎁', cheer: '💎', r
 const ALERT_LAYOUTS = { vertical: '800 × 600', horizontal: '1600 × 300' };
 const alertsView = { status: null };
 
-// ── 🎭 情境點歌 settings (🎟️ Rewards tab) ── the key (the page never gets it back, only whether it's set),
+// ── 🎭 情境點歌 settings (🎵 Song Queue → ⚙; the 🎭 reward's ⚙ in 🎟️ Rewards opens it) ── the key (the page never gets it back, only whether it's set),
 // tagging the songs by mood (one batch; checked every minute while it runs), what it has cost so far
 const moodView = { status: null };
 
@@ -4582,7 +4589,7 @@ function paintMood() {
   document.getElementById('mood-spent').textContent = t('dash.mood.spent', { usd: st.spent.usd.toFixed(2), picks: st.spent.picks, tagged: st.spent.tagged });
 }
 
-setInterval(() => { if (currentTab === 'rewards' && moodView.status && moodView.status.job && !document.hidden) loadMood(); }, 60000);
+setInterval(() => { if (!document.getElementById('config-queue').hidden && moodView.status && moodView.status.job && !document.hidden) loadMood(); }, 60000);
 
 document.getElementById('mood-box').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-mood]');

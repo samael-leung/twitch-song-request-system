@@ -47,7 +47,7 @@
       },
       mood: {
         title: '🎭 Mood requests (情境點歌)',
-        intro: 'A viewer redeems a reward set to 🎭 and writes how they feel ("I\u2019m feeling lonely today"). Claude (Anthropic\u2019s AI, model Claude Opus 5.5) picks one song from your list and writes a line for chat, in 中文 and in English. Nothing happens by itself: the pick waits in 🎵 Song Queue → Pending Review, where you read the lines, change them if you like, and press ✓ 中文 or ✓ English to queue the song and post that line — or 🔁 for another song, or ✕ to refund. Only songs 🎤 requests can take are picked.',
+        intro: 'A viewer redeems the 🎭 reward and writes how they feel; Claude (Anthropic\u2019s AI) picks a song from your list and writes a line for chat. The pick waits in Pending Review until you send it (or 🔁 another, ✕ refund). Which reward is 🎭: 🎟️ Rewards.',
         keyLabel: 'Anthropic API key',
         keySet: '🔑 API key saved',
         keyMissing: '🔑 No API key yet',
@@ -300,6 +300,7 @@ gv: {
         effect: '🎟️ Effect',
         goEffect: 'Effect settings (🔔 Alerts)',
         goOutfits: 'Outfit settings (🐯 Avatars)',
+        goMood: 'Mood request settings (🎵 Song Queue → ⚙)',
         go: '→ 🎟️ Rewards',
         tabs: 'Draws from (none ticked = every tab but the practice tab):',
         songTabs: 'Takes requests from (none ticked = every tab but the practice tab):',
@@ -1037,7 +1038,7 @@ gv: {
       },
       mood: {
         title: '🎭 情境點歌',
-        intro: '觀眾兌換設成 🎭 的項目，寫下現在的心情（例如「今天好寂寞」），Claude（Anthropic 的 AI，Claude Opus 5.5 模型）會從你的歌單挑一首歌，並寫一句要發到聊天室的話（中文和英文各一句）。不會自動發生任何事：選好的歌會在「🎵 點歌佇列 → 待審核」等你，看過（可以修改）之後按「發中文」或「發英文」，才會加入佇列並把那一句發到聊天室；也可以按 🔁 換一首，或按 ✕ 退還點數。只會選 🎤 點歌可以點的歌。',
+        intro: '觀眾兌換 🎭 的項目、寫下現在的心情，Claude（Anthropic 的 AI）會從你的歌單挑一首歌，並寫一句要發到聊天室的話。選好的歌會在「待審核」等你按送出（也可以 🔁 換一首、✕ 退還點數）。哪個項目是 🎭：在「🎟️ 兌換」分頁設定。',
         keyLabel: 'Anthropic API 金鑰',
         keySet: '🔑 已儲存 API 金鑰',
         keyMissing: '🔑 還沒有 API 金鑰',
@@ -1290,6 +1291,7 @@ gv: {
         effect: '🎟️ 特效',
         goEffect: '特效設定（🔔 通知）',
         goOutfits: '換裝設定（🐯 虛擬形象）',
+        goMood: '情境點歌設定（🎵 點歌佇列 → ⚙）',
         go: '→ 🎟️ 兌換',
         tabs: '從這些分頁抽（都不勾 = 練習分頁以外全部）：',
         songTabs: '可以點這些分頁（都不勾 = 練習分頁以外全部）：',
