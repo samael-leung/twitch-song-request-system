@@ -1,3 +1,7 @@
+# 整合分支更新（2026-12-08）
+
+合併上游 2026.12-1（44d1283），加入關鍵字／抽獎券抽獎、拉霸／輪盤畫面、VTube Studio 操作與換裝、LEIHU_GPU 顯示卡指定和情境點歌記錄排序。保留所有既有功能，包含雙向選歌與永久配對、點歌者／KEY、獨立視窗修正、即時取消 Clip 暫停、舊 CLI 設定及兩個 ZIP 修復工具。套件版本與安全鎖定不變；lockfile 僅同步應用程式版本。
+
 # 整合分支更新（2026-11-29）
 
 合併上游 2026.11-4 與各分頁說明（bdd83ed），保留雙向選歌、永久配對、點歌者／KEY、Clip 即時取消暫停、獨立視窗修正、舊 CLI 設定與兩個 ZIP 修復工具。新增機器人指令／計時器、情境點歌、獎勵用途與分頁範圍、手機提詞器及 Clip 響度／最新選項。說明連結改用本分支，提詞器網址使用實際連接埠。既有相依套件鎖定版本不變，只加入上游要求的 Anthropic SDK。
@@ -22,6 +26,104 @@
 Versions are `YYYY.MM-W`: the year, the month (two digits) and which release weekend of that month it
 is, counted by its Saturday. A hotfix between weekends adds `.N` (`2026.11-1.1`). The version shows in
 the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action needed** before updating.
+
+---
+
+## 2026.12-1 — 2026-12-07
+
+### 繁體中文
+
+#### ⚠ 需要動手
+
+- **重新啟動**程式（關掉後再執行 `start.bat`／`start_zh.bat`），並重新整理控制台。
+- 想讓抽獎券只給訂閱者或 VIP：控制台上方會出現權限提示，按「**重新授權 →**」，讓 Twitch 多給兩項權限（讀取訂閱者和 VIP）。
+  只用追隨者或關鍵字抽獎的話不需要。
+
+#### 新功能
+
+- **🎁 抽獎**：新的「**🎁 抽獎**」分頁，可以同時開好幾個抽獎（說明：[docs/tabs/giveaway_zh_TW.md](docs/tabs/giveaway_zh_TW.md)）。
+  - **💬 關鍵字抽獎**：在一場直播內，觀眾在聊天室打關鍵字（例如 `!抽獎`）就參加，每人一次；可以選誰能參加
+    （追隨者、T1／T2／T3 訂閱、VIP 任意組合）。
+  - **🎟️ 抽獎券抽獎**：可以跨好幾場直播（例如兩週）。每種抽獎券是一個兌換項目（開始抽獎時由程式建立），各自設定點數、
+    哪些群組可以買、每人最多幾張；**只有直播中才能買**。買的人不符合、超過上限或抽獎已截止，會自動退還點數並在聊天室說明。
+    抽獎券會留在 Twitch 等待，抽完標成完成、取消就全部退還。
+    抽獎券可以設定「**觀眾要輸入文字**」（例如學新歌的歌名和歌手）：文字列在參加名單（不適當的用「↩」退還），抽中那張的文字跟著得獎人上直播畫面和聊天室。
+  - **獎品和抽獎池**：每個獎品設定從哪些抽獎券（或群組）抽、抽幾位。機率依張數。
+  - **🍀 LUCKY**：已經中過的人還是可能被抽到 —— 不會拿到這個獎，準備好再按「🔁 重抽」。
+  - 可以設定自動截止的時間、得獎人要在聊天室回應的秒數、得獎時發到聊天室的話。觀眾可以用 `!我的抽獎券` 查自己有幾張。
+  - 抽獎券不會出現在聊天室的「要宣讀」和「待處理兌換」；片尾名單照樣算在兌換。
+  - **📺 直播畫面**（新的瀏覽器來源 `/overlay/giveaway.html`，1600 × 900，縮小到 50%）：抽獎開放時顯示面板（怎麼參加、目前張數和人數、獎品、截止時間）；
+    每個獎品第一次抽時先顯示「**參加名單**」（每個人的名字和張數），按「**▶ 開轉**」才開始；
+    每次抽獎播放那個獎品選的遊戲 ——「🎰 拉霸」或「🎡 輪盤」（輪盤每人一塊，大小依張數），長度可選短／一般／長 —— 然後顯示得獎卡片
+    （頭像、名字、獎品、彩帶）或 🍀 LUCKY 卡片，直到你按「⏭ 下一位」；最後可以顯示「🏆 得獎名單」。得獎的那句話等畫面揭曉後才發到聊天室。
+    音效有內建的，也可以換成 `alert-media` 裡的檔案；「▶ 測試」只在直播畫面上播一次假的抽獎。
+- **🎥 VTube Studio**：「👕 換裝」分頁改名為「**🐯 虛擬形象**」，上方可以切換「👕 veadotube」和「🎥 VTube Studio」兩頁
+  （說明：[docs/tabs/outfits_zh_TW.md](docs/tabs/outfits_zh_TW.md#-vtube-studio)）。
+  - 在 VTube Studio 打開「啟動 API（允許外掛）」，按「**▶ 連線**」並在 VTube Studio 按「允許」，之後它開著就會自動連上。
+  - 在控制台按目前模型的**快捷鍵**（和按鍵盤一樣）、開關**表情**、**載入模型**（按兩次才載入）。
+  - 兌換也能按快捷鍵：「🔔 通知」的每個兌換特效多了「**🎥 VTube Studio 快捷鍵**」和「**多久後還原**」（表情回到原本的樣子，其他快捷鍵再按一次）。
+    特效可以只有快捷鍵；VTube Studio 沒連上時，只有快捷鍵的兌換會退還點數。
+  - **👕 VTube Studio 換裝**：「🎟️ 兌換」多了「**👕 換裝（VTube Studio）**」（原本的改叫「👕 換裝（veadotube）」）。每套衣服是你在
+    VTube Studio 做的一個快捷鍵（「換成衣服 A」），在這裡勾選。每個項目可以選「**👕 固定一套**」（直接換上）、「**🖱 我來選**」（跳出卡片）或
+    「**🎡 輪盤**」（在抽獎畫面轉輪盤決定）。按 ☆ 設預設的衣服，可以設定幾分鐘後換回來。
+- **🎤 雷虎練唱台用哪張顯示卡**：有兩張 NVIDIA 顯示卡時，可以在 `.env` 設定 `LEIHU_GPU`（顯示卡的 UUID，或 nvidia-smi 的編號），
+  點歌系統啟動雷虎練唱台時就用那張卡（[docs/tabs/leihu_zh_TW.md](docs/tabs/leihu_zh_TW.md)）。用雷虎練唱台自己的捷徑開啟時不受影響。
+
+#### 修正
+
+- **🎭 情境點歌的紀錄**（`mood-picks.jsonl`）：同時發生的兩件事（例如選歌和送出）偶爾會倒過來記；現在一定照發生的順序。
+
+### English
+
+#### ⚠ Action needed
+
+- **Restart** the app (close it, run `start.bat` / `start_zh.bat` again) and refresh the dashboard.
+- For giveaway tickets only subs or VIPs can buy: press **Authorize again →** in the permission notice at the top of the
+  dashboard, so Twitch gives two more permissions (reading subscribers and VIPs). Not needed for followers or keyword giveaways.
+
+#### What's new
+
+- **🎁 Giveaways**: a new **🎁 Giveaway** tab; several giveaways can be open at once ([docs/tabs/giveaway.md](docs/tabs/giveaway.md)).
+  - **💬 Keyword giveaway**: within one stream, viewers type the keyword (e.g. `!抽獎`) in chat to enter, once each; you pick
+    who may enter (followers, Tier 1 / 2 / 3 subs, VIPs, any mix).
+  - **🎟️ Ticket giveaway**: can run over several streams (e.g. two weeks). Each ticket type is a reward (made by the app when the
+    giveaway opens) with its own points, the groups that may buy it and a limit per viewer; **buyable only while you're live**.
+    A ticket from someone outside its groups, over the limit, or after the close is refunded, with the reason in chat. Tickets
+    wait on Twitch: done when the giveaway is finished, all refunded if it's canceled. A ticket can ask for text (**Viewers type
+    text**, e.g. a song to learn): it's listed with the entry (**↩** refunds an unsuitable one), and the drawn ticket's text goes
+    with its winner on stream and in chat.
+  - **Prizes and pools**: each prize draws from the ticket types (or groups) you pick, with how many winners. Odds go by tickets.
+  - **🍀 LUCKY**: someone who already won can be drawn again — they don't get that prize, and you press **🔁 Redraw** when ready.
+  - A closing time, a reply check (the winner answers in chat within N seconds) and the winner's chat line can be set. Viewers can
+    check their tickets with `!我的抽獎券`.
+  - Tickets aren't in the Chat tab's "to announce" and "waiting redemptions"; the ending roll still counts them as redemptions.
+  - **📺 On stream** (a new Browser Source, `/overlay/giveaway.html`, 1600 × 900, scaled to 50%): a panel while a giveaway is open
+    (how to enter, the running total, the prizes, the closing time); a prize's first draw shows **everyone who's in** (names and
+    tickets) until you press **▶ Spin**; each draw plays its prize's game — **🎰 reel** or **🎡 wheel**
+    (one slice each, sized by tickets), short / normal / long — then the winner card (picture, name, prize, confetti) or the 🍀 LUCKY
+    card until you press **⏭ Next**; and **🏆 the winners** at the end. The winner's chat line waits until the overlay shows who it
+    is. Built-in sounds, or files from `alert-media`; **▶ Test** plays a made-up draw on stream only.
+- **🎥 VTube Studio**: the 👕 Outfits tab is now **🐯 Avatars**, with two pages at the top: 👕 veadotube and 🎥 VTube Studio
+  ([docs/tabs/outfits.md](docs/tabs/outfits.md#-vtube-studio)).
+  - Turn on **Start API (allow plugins)** in VTube Studio, press **▶ Connect** and click Allow there; after that it connects by
+    itself whenever VTube Studio is running.
+  - Press the current model's **hotkeys** from the dashboard (as the keyboard does), turn **expressions** on and off, and
+    **load models** (two clicks).
+  - Rewards can press a hotkey too: each reward effect in 🔔 Alerts has a **🎥 VTube Studio hotkey** and **back after** (an
+    expression goes back to how it was, any other hotkey is pressed again). An effect can be just a hotkey; while VTube Studio
+    isn't connected, a reward with only a hotkey is refunded.
+  - **👕 Outfits in VTube Studio**: 🎟️ Rewards has a new use, **👕 Outfit (VTube Studio)** (the old one is now "👕 Outfit
+    (veadotube)"). Each cloth is a hotkey you make in VTube Studio ("change to cloth A"), ticked here. Each reward either puts
+    on **👕 its own cloth**, waits for **🖱 your pick** on a card, or spins a **🎡 wheel** on the giveaway overlay. ☆ makes one
+    the default, and it can go back after a few minutes.
+- **🎤 Which graphics card Leihu uses**: with two NVIDIA cards, set `LEIHU_GPU` in `.env` (the card's UUID, or its
+  nvidia-smi number) and Leihu uses that card when the song queue starts it ([docs/tabs/leihu.md](docs/tabs/leihu.md)).
+  Leihu opened from its own shortcut isn't affected.
+
+#### Fixes
+
+- **🎭 Mood request log** (`mood-picks.jsonl`): two things happening at once (say, the pick and the send) were sometimes
+  written in the wrong order; now always in the order they happened.
 
 ---
 

@@ -23,6 +23,7 @@ try { fs.linkSync(process.execPath, path.join(pyDir, pyName)); } catch { fs.copy
 fs.writeFileSync(path.join(root, 'app.py'), `
   require('http').createServer((req, res) => res.end(JSON.stringify([]))).listen(Number(process.env.LIANTAI_PORT), '127.0.0.1');
   console.log('args ' + process.argv.slice(2).join(' '));
+  console.log('gpu ' + (process.env.CUDA_VISIBLE_DEVICES || '-') + ' ' + (process.env.CUDA_DEVICE_ORDER || '-'));
 `);
 
 const freePort = () => new Promise(resolve => {
@@ -60,6 +61,25 @@ test("Leihu's folder is remembered, and Leihu starts there without its window an
   }
   assert.deepStrictEqual(launcher.status(), { launched: false, starting: false });
   assert.strictEqual(launcher.stop(), false, 'a Leihu the song queue did not start is left alone');
+});
+
+test('LEIHU_GPU picks the graphics card Leihu is started on (a UUID or an nvidia-smi number; anything else is ignored)', async () => {
+  assert.deepStrictEqual(launcher.gpuEnv(''), {});
+  assert.deepStrictEqual(launcher.gpuEnv('1'), { CUDA_VISIBLE_DEVICES: '1', CUDA_DEVICE_ORDER: 'PCI_BUS_ID' });
+  assert.deepStrictEqual(launcher.gpuEnv('0,1'), {});
+  assert.deepStrictEqual(launcher.gpuEnv('RTX 5060 Ti'), {});
+  const uuid = 'GPU-ef3c03a0-a414-0a64-e8c5-c48f93f23b53';
+  process.env.LEIHU_GPU = ` ${uuid} `;
+  launcher.remember(root);
+  const base = `http://127.0.0.1:${await freePort()}`;
+  try {
+    assert.deepStrictEqual(await launcher.start(base), { started: true });
+    await new Promise(r => setTimeout(r, 200));
+    assert.match(fs.readFileSync(path.join(root, 'logs', 'app.log'), 'utf8'), new RegExp(`gpu ${uuid} PCI_BUS_ID`));
+  } finally {
+    delete process.env.LEIHU_GPU;
+    launcher.stop();
+  }
 });
 
 test('a Leihu that exits during start is reported with its log folder', async () => {

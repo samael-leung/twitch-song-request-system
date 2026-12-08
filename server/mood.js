@@ -203,9 +203,15 @@ async function pick({ text = '', requester = '', exclude = [] } = {}) {
 }
 
 // One line in the pick log: { at, ...what happened }. A log that can't be written never stops a pick.
+// The lines are written one after another (separate appends can land out of order: "sent" before "picked").
+// Returns when this line is written (tests wait for it).
+let logQueue = Promise.resolve();
 function logPick(record) {
   const line = JSON.stringify({ at: new Date().toISOString(), ...record });
-  fs.appendFile(PICKS_FILE, line + '\n', (err) => { if (err) console.error('[mood] Could not write the pick log:', err.message); });
+  logQueue = logQueue
+    .then(() => fs.promises.appendFile(PICKS_FILE, line + '\n'))
+    .catch((err) => { console.error('[mood] Could not write the pick log:', err.message); });
+  return logQueue;
 }
 
 // ── Tagging ──

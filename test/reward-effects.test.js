@@ -14,13 +14,16 @@ const fx = require('../server/reward-effects');
 
 const sent = [];
 const settled = [];
-fx.init({ toOverlays: m => sent.push(m), toDashboards: () => {}, settle: (r, action) => settled.push([r.id, action]) });
+const vts = { on: true, fired: [], connected: () => vts.on, fire: async (id, back) => { vts.fired.push([id, back]); } };
+fx.init({ toOverlays: m => sent.push(m), toDashboards: () => {}, settle: (r, action) => settled.push([r.id, action]), vts });
 test.after(() => { fx._reset(); fs.rmSync(dir, { recursive: true, force: true }); });
 test.beforeEach(() => {
   fs.rmSync(process.env.REWARD_EFFECTS_FILE, { force: true });
   fx._reset();
   sent.length = 0;
   settled.length = 0;
+  vts.on = true;
+  vts.fired = [];
 });
 
 const redeem = (n, rewardId = 'r1') => ({ kind: 'redeem', id: 'red' + n, rewardId, reward: 'Horn', user: { name: 'Viewer' + n }, text: '' });
@@ -155,4 +158,27 @@ test('attach / detach from the Rewards tab; a taken-over reward\'s copy keeps th
   fx.detach('copy9');
   assert.deepStrictEqual(fx.status().effects, []);
   assert.throws(() => fx.attach('bad id!', 'x'), { messageCode: 'effectBadSetting' });
+});
+
+test('🎥 an effect can press a VTube Studio hotkey; one with only a hotkey skips the overlay, and is refunded while VTS is away', async () => {
+  fx.update({ effects: [horn({ vts: 'hk-wave', vtsName: 'Wave', vtsBack: 30 }), { rewardId: 'r2', title: 'Blush', vts: 'hk-blush', vtsName: 'Blush', vtsBack: 10 }] });
+  assert.throws(() => fx.update({ effects: [horn({ vts: 'bad"id' })] }), { messageCode: 'effectBadSetting' });
+  assert.deepStrictEqual(fx.update({ effects: [horn({ vtsBack: 30 })] }).effects[0].vtsBack, 0, 'no hotkey: nothing to put back');
+  fx.update({ effects: [horn({ vts: 'hk-wave', vtsName: 'Wave', vtsBack: 30 }), { rewardId: 'r2', title: 'Blush', vts: 'hk-blush', vtsName: 'Blush', vtsBack: 10 }] });
+  fx.setOverlays(1);
+  fx.fromRecord(redeem(1));
+  assert.deepStrictEqual(vts.fired, [['hk-wave', 30]], 'with its sound');
+  assert.strictEqual(plays().length, 1);
+  fx.ended(plays()[0].id);
+  fx.fromRecord(redeem(2, 'r2'));
+  assert.deepStrictEqual(vts.fired.at(-1), ['hk-blush', 10]);
+  assert.strictEqual(plays().length, 1, 'only a hotkey: nothing on the overlay');
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepStrictEqual(settled.at(-1), ['red2', 'done'], 'and over at once');
+  assert.strictEqual(fx.status().playing, 0);
+  vts.on = false;
+  fx.fromRecord(redeem(3, 'r2'));
+  assert.deepStrictEqual(settled.at(-1), ['red3', 'refund'], 'VTS away: only a hotkey is refunded');
+  fx.fromRecord(redeem(4));
+  assert.strictEqual(plays().length, 2, 'the sound still plays');
 });

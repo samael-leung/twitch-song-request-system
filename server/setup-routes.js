@@ -127,7 +127,8 @@ router.post('/validate-client-id', async (req, res) => {
 // Shoutout, raid and pin buttons (chat-mod.js); bits:read: Bits spent on Power-ups for !endingtk (not cheers in chat).
 // A setup from before one was added lacks it: the dashboard says so (GET /api/twitch/permissions)
 const SCOPES = ['channel:read:redemptions', 'channel:manage:redemptions', 'user:read:chat', 'user:write:chat', 'moderator:read:followers',
-  'moderator:manage:banned_users', 'moderator:manage:shoutouts', 'channel:manage:raids', 'moderator:manage:chat_messages', 'bits:read'];
+  'moderator:manage:banned_users', 'moderator:manage:shoutouts', 'channel:manage:raids', 'moderator:manage:chat_messages', 'bits:read',
+  'channel:read:subscriptions', 'channel:read:vips'];   // the last two: 🎁 giveaway tickets for subs / VIPs (giveaway-check.js)
 
 // POST /setup/api/start-device-auth
 router.post('/start-device-auth', async (req, res) => {

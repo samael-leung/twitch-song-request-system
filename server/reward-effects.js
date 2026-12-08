@@ -14,6 +14,9 @@
 // waiting redemptions stay in Twitch's queue. Settings are kept in reward-effects.json.
 // The picture '@reward' is the reward's own icon on Twitch (112 × 112, Twitch's standard one when it has
 // none), served by /api/reward-effects/icon/:id; a newly attached effect starts with it, at the smallest size.
+// An effect can also press a VTube Studio hotkey (vtube-studio.js) when it starts, and put it back after
+// vtsBack seconds (0 = leave it). One with only a hotkey (no sound, picture or name) is refunded while
+// VTube Studio isn't connected.
 
 const fs = require('fs');
 const path = require('path');
@@ -32,14 +35,15 @@ const SOUNDS_MAX = 10;
 const FALLBACK_SECONDS = 65;   // the overlay never said it ended: the longest effect (60 s) and some
 
 const DEFAULTS = { state: 'on', together: 'queue', volume: 80, effects: [] };
-const EFFECT = { rewardId: '', title: '', on: true, sounds: [], image: '', place: 'center', size: 25, seconds: 0, volume: 80, showName: false };
-const LIMITS = { size: [10, 60], seconds: [0, 60], volume: [0, 100] };
+const EFFECT = { rewardId: '', title: '', on: true, sounds: [], image: '', place: 'center', size: 25, seconds: 0, volume: 80, showName: false, vts: '', vtsName: '', vtsBack: 0 };
+const LIMITS = { size: [10, 60], seconds: [0, 60], volume: [0, 100], vtsBack: [0, 600] };
 
 let data = load();
 let toOverlays = () => {};
 let toDashboards = () => {};
 let settle = (redemption, action) => require('./redemptions').settle(redemption, action);
 let hasMainUse = (rewardId) => !!require('./reward-uses').useOf(rewardId);
+let vts = require('./vtube-studio');
 let modePaused = false;
 let overlays = 0;
 let queue = [];               // [{ id, effect, redemption }] waiting
@@ -58,12 +62,14 @@ function save() {
   try { fs.writeFileSync(FILE, JSON.stringify(data, null, 1)); } catch (err) { console.error('[reward-effects] Could not save reward-effects.json:', err.message); }
 }
 
-// { toOverlays, toDashboards, settle?, hasMainUse? } — redemptions.settle and reward-uses (tests pass their own)
+// { toOverlays, toDashboards, settle?, hasMainUse?, vts? } — redemptions.settle, reward-uses and vtube-studio
+// (tests pass their own)
 function init(opts) {
   toOverlays = opts.toOverlays || toOverlays;
   toDashboards = opts.toDashboards || toDashboards;
   if (opts.settle) settle = opts.settle;
   if (opts.hasMainUse) hasMainUse = opts.hasMainUse;
+  if (opts.vts) vts = opts.vts;
 }
 
 // Done / refunded here only when the reward has no main use (that one decides)
@@ -119,6 +125,11 @@ function checkEffect(e, files) {
     out[key] = Math.round(n);
   }
   if (out.seconds > 0 && out.seconds < 2) out.seconds = 2;
+  if (e.vts) {
+    if (!/^[\w.\- ]{1,64}$/.test(String(e.vts))) throw bad('vts must be a VTube Studio hotkey ID');
+    out.vts = String(e.vts);
+    out.vtsName = String(e.vtsName || '').slice(0, 64);
+  } else out.vtsBack = 0;
   return out;
 }
 
@@ -166,12 +177,21 @@ function payload(item) {
   };
 }
 
+// Only a hotkey: nothing to see or hear on the overlay
+const hotkeyOnly = e => !!e.vts && !e.sounds.length && !e.image && !e.showName;
+
 function start(item) {
   const p = payload(item);
-  const timer = setTimeout(() => ended(item.id), (item.effect.seconds || FALLBACK_SECONDS) * 1000 + 5000);
+  const e = item.effect;
+  if (e.vts) {
+    vts.fire(e.vts, e.vtsBack, e.vtsName).catch(err => console.warn(`[reward-effects] VTube Studio hotkey "${e.vtsName || e.vts}" did not play:`, err.message));
+  }
+  // Only a hotkey: over at once, or after its set time (the next one waits that long); the overlay isn't told
+  const timer = hotkeyOnly(e) ? setTimeout(() => ended(item.id), e.seconds * 1000)
+    : setTimeout(() => ended(item.id), (e.seconds || FALLBACK_SECONDS) * 1000 + 5000);
   playing.set(item.id, { item, timer });
-  toOverlays({ type: 'reward-effect', effect: p });
-  console.log(`[reward-effects] ${p.test ? 'Test: ' : ''}${item.effect.title || item.effect.rewardId}${item.redemption ? ` for ${item.redemption.name}` : ''}`);
+  if (!hotkeyOnly(e)) toOverlays({ type: 'reward-effect', effect: p });
+  console.log(`[reward-effects] ${p.test ? 'Test: ' : ''}${e.title || e.rewardId}${item.redemption ? ` for ${item.redemption.name}` : ''}`);
 }
 
 // Starts what may start now
@@ -207,6 +227,7 @@ function fromRecord(rec) {
   if (!effect || !effect.on) return null;
   const item = { id: `fx${Date.now()}-${nextId++}`, effect, redemption: { id: rec.id, rewardId: rec.rewardId, name: rec.user ? rec.user.name : '', text: rec.text || '' } };
   if (data.state === 'off') { refund(item, 'turned off'); return null; }
+  if (hotkeyOnly(effect) && !vts.connected()) { refund(item, 'VTube Studio is not connected'); return null; }
   const busy = playing.size > 0 || queue.length > 0;
   if (data.together === 'skip' && busy) { refund(item, 'another is playing'); return null; }
   if (queue.length >= QUEUE_MAX) { refund(item, 'the queue is full'); return null; }

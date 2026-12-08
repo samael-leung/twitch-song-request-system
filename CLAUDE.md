@@ -86,17 +86,41 @@ vtuber-song-queue/
 │   ├── redemptions.js     Redemptions done / refunded (Chat tab, queue songs); taking over rewards made on Twitch
 │   ├── first-chat.js      Anonymous read-only IRC: Twitch's first-msg flag → chat-log markFirst
 │   ├── chat-send.js       The Chat tab's message box: Helix POST /chat/messages (replies too)
+│   ├── giveaway.js        🎁 Giveaway tab: keyword (one stream, once each) or ticket giveaways (rewards the
+│                          app makes, buyable only while live, a limit per viewer per ticket type, over one stream or
+│                          weeks); groups follower/t1/t2/t3/vip checked once when entering (literal: T3 isn't t1);
+│                          prizes draw from pools (ticket types or groups), weighted by tickets; an earlier winner
+│                          drawn again is 🍀 LUCKY (shown, not given; the streamer redraws). A prize's first 🎰/🎡 draw
+│                          shows the board (stage 'board': everyone in the pool) and the next draw spins; a ticket with
+│                          askText keeps user_input as entry.text, the drawn entry's text goes on the round (🏆: all of
+│                          theirs), the card and the winner line ({text}). Tickets stay unfulfilled
+│                          until finish (done) / cancel (refunded); catchUp() on start / reconnect; giveaways.json.
+│                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'
+│   ├── giveaway-check.js  🎁 A viewer's groups from Helix (followers, subscriptions, vips), cached 5 min; avatarsOf
+│                          (overlay/giveaway.html: panel, draw, card, winners — giveaway-subscribe; games in
+│                          overlay/giveaway-games/*.js register { id, maxPeople, play(box, round, ctx) } and must
+│                          land on round.winner; they set box.dataset.landed for tests)
 │   ├── mood.js            🎭 情境點歌: Claude (Opus 5.5, @anthropic-ai/sdk, ANTHROPIC_API_KEY) picks a song for a viewer's
 │                          mood (MOOD_REWARDS); waits in Pending Review (entry.mood) until the streamer sends it (queued +
-│                          line posted), 🔁 / ✕; mood tags from Leihu lyrics via a Message Batch, mood-tags.json; logPick → mood-picks.jsonl
+│                          line posted), 🔁 / ✕; mood tags from Leihu lyrics via a Message Batch, mood-tags.json; logPick → mood-picks.jsonl (lines
+│                          written one after another through a queue: separate appends can swap; returns when written)
 │   ├── bot.js             🤖 Bot tab: the streamer's commands + timers (instead of Nightbot), posted via chat-send; bot.json;
 │                          isOwn() keeps its own posts from running commands; $(…) variables filled once, no fetch / eval
 │   ├── chat-mod.js        The Chat tab's ban / timeout / unban, Twitch Shoutout, raid / cancel, pin / unpin (Helix)
 │   ├── chat-badges.js     Badge pictures for the chat on stream (Helix /chat/badges, global + channel, read once)
 │   ├── veadotube.js       veadotube mini windows (~/.veadotube/instances → WebSocket): avatar states, set, thumbnails
 │   ├── outfits.js         👕 Outfit rewards: redemptions wait for the streamer's pick; time limit back to the default
+│   ├── vtube-studio.js    🎥 VTube Studio plugin API (ws://127.0.0.1:VTS_PORT): token once (VTS's Allow popup, VTS_TOKEN),
+│                          then reconnects every 5 s; hotkeys / expressions / models (events + 5 s poll); fire(id, back):
+│                          back = an expression set to how it was, else pressed again; again in time = timer restarts
+│   ├── vts-outfits.js     👕 VTube Studio clothes = hotkeys (VTS_OUTFIT_CLOTHES [{ id, name }], found by ID or name).
+│                          Each reward (VTS_OUTFIT_REWARDS [{ id, mode, hotkey }]): hotkey (its own, at once) / pick (the
+│                          pick card shared with outfits.js, the older one first) / wheel (giveaway.showWheel, pressed when
+│                          shown). Can't go → waits on the card. Pressed → done; time limit presses the ⭐ default
 │   ├── alerts.js          🔔 Alerts from chat-log records (follow / sub / gift / cheer / raid); alerts.json
-│   ├── reward-effects.js  🎟️ Reward effects: a reward plays sounds / a picture (queue, pause, done / refund); reward-effects.json
+│   ├── reward-effects.js  🎟️ Reward effects: a reward plays sounds / a picture (queue, pause, done / refund); reward-effects.json.
+│                          An effect can press a VTS hotkey (vts, vtsName, vtsBack); hotkey only = no overlay message,
+│                          over after `seconds`, refunded while VTS isn't connected
 │   ├── reward-uses.js     🎟️ Rewards tab: each reward's main use (song / random + tabs / outfit, in .env); moved() for takeovers
 │   ├── modes.js           Modes (🎛 tab, top-bar buttons): save / apply the streaming app's state + this app's part
 │   ├── sing-check.js      Leihu playing outside a 🎤 mode → dashboard banner
@@ -141,7 +165,7 @@ vtuber-song-queue/
 
 **Never commit** (all gitignored): `.env`, `google-credentials.json`, `song-cache.json`,
 `setup-progress.json`, `queue-state.json`, `song-links.json`, `leihu-home.json`, `chat-logs/`, `link-search.json`, `package-lock.json`,
-`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `stream-modes.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`,
+`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `stream-modes.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`, `giveaways.json`,
 `reward-effects.json`, `alert-media/`, `logs/`, `.env` backups.
 `setup-progress.json`, `queue-state.json` and `package-lock.json` contain personal info.
 
@@ -188,7 +212,7 @@ vtuber-song-queue/
   `channel.channel_points_custom_reward_redemption.update` (any reward, done here or on Twitch)
   and the app's own PATCH response
 - Each reward's main use is reward-uses.js (`useOf` = `roleOf`): one of TWITCH_REWARD_ID (always one: `change`
-  refuses to take it away, choosing 🎤 elsewhere moves it), TWITCH_RANDOM_REWARDS, OUTFIT_REWARDS. A 🎟️ effect
+  refuses to take it away, choosing 🎤 elsewhere moves it), TWITCH_RANDOM_REWARDS, OUTFIT_REWARDS, VTS_OUTFIT_REWARDS. A 🎟️ effect
   (reward-effects.json) can sit on any reward; with a main use, reward-effects.js only plays (`settleIfOurs`):
   done / refund is the main use's
 - Takeover of a reward made on Twitch (🎟️ Rewards tab): `startTakeover` creates a
@@ -355,7 +379,9 @@ vtuber-song-queue/
   `LIANTAI_PORT` from `LEIHU_URL`, output appended to Leihu's `logs/app.log` — like Leihu's desktop.py minus
   the window, so Leihu closes with the song queue. Folder: `LEIHU_ROOT`, else `leihu-home.json` (`remember()`,
   called from `refresh()` with Leihu's `root`), else `%LOCALAPPDATA%\LeihuLiantai`. ■ closes only a Leihu the
-  song queue started (`launched` in `/api/leihu/status`); Leihu's own shortcut reuses a running server
+  song queue started (`launched` in `/api/leihu/status`); Leihu's own shortcut reuses a running server.
+  `LEIHU_GPU` (UUID or nvidia-smi index, `gpuEnv()`) → `CUDA_VISIBLE_DEVICES` + `CUDA_DEVICE_ORDER=PCI_BUS_ID` for
+  that child (Leihu always uses CUDA card 0); not for a Leihu opened from its own shortcut
 - Stream window (stream-window.js, `POST /api/stream-window`; start.ps1 / start_zh.ps1 call it with
   `{tab:'queue', lang?}`, falling back to the default browser — 409 until setup is done; 🔊 in the Leihu tab's ⚙): opens
   `/dashboard?window=stream[&lang=][#leihu]` in Chrome (else Edge) with `--user-data-dir=%LOCALAPPDATA%\SongRequestDashboard\stream-window`
@@ -604,13 +630,25 @@ register it in index.js.
 | POST | `/api/outfits/drop` | `{ id, refund }` — refund a waiting redemption, or just close its card |
 | POST | `/api/outfits/keep` | Stop the time limit |
 | POST | `/api/outfits/settings` | `{ rewards?, default?, window?, minutes? }` (OUTFIT_* in .env) |
+| GET | `/api/vts` | 🎥 `{ state: off/connecting/allow/denied/connected, error: unreachable/revoked/…, port, version, model, models, hotkeys, expressions, backs }` (vtube-studio.js) |
+| POST | `/api/vts/connect` | Connect (no token: VTS shows its Allow popup) |
+| POST | `/api/vts/forget` | Disconnect and forget the token |
+| POST | `/api/vts/settings` | `{ port }` (VTS_PORT) |
+| POST | `/api/vts/hotkey` | `{ id }` — press a hotkey of the current model |
+| POST | `/api/vts/expression` | `{ file, active }` — an expression on / off |
+| POST | `/api/vts/model` | `{ id }` — load a model |
+| GET | `/api/vts/outfits` | 👕 `{ rewards: [{ id, mode, hotkey }], clothes: [{ id, name }], default, minutes, worn, pending, revertAt, spinning }` (vts-outfits.js) |
+| POST | `/api/vts/outfits/pick` | `{ hotkey, id? }` — press a cloth; with a redemption id: done (once pressed) + time limit |
+| POST | `/api/vts/outfits/drop` | `{ id, refund }` — refund a waiting redemption, or just close its card |
+| POST | `/api/vts/outfits/keep` | Stop the time limit |
+| POST | `/api/vts/outfits/settings` | `{ clothes?: [{ id, name }], default?: cloth id or '', minutes?, reward?: { id, mode?: hotkey/pick/wheel, hotkey? } }` (VTS_OUTFIT_* in .env) |
 | GET | `/api/alerts` | 🔔 Per-kind settings (sound '@default' = defaultSound), alert-media files and folder, the latest alerts (alerts.js) |
 | POST | `/api/alerts/settings` | `{ defaultSound?, kinds?: { follow?: { on?, min?, seconds?, image?, sound?, volume?, bigAt?, bigSeconds?, bigImage?, bigSound? } } }` |
 | POST | `/api/alerts/test` | `{ kind, big? }` — a made-up alert on stream only |
 | POST | `/api/alerts/replay` | `{ id }` — show a recent alert again |
 | POST | `/api/alerts/skip` | End the alert showing now |
 | GET | `/api/reward-effects` | 🎟️ `{ state, together, volume, effects, modePaused, overlays, playing, queue, sounds, pictures, folder }` (reward-effects.js) |
-| POST | `/api/reward-effects/settings` | `{ state?: on/paused/off, together?: queue/overlap/skip, volume?, effects?: [{ rewardId, title, on, sounds, image, place, size, seconds, volume, showName }] }` |
+| POST | `/api/reward-effects/settings` | `{ state?: on/paused/off, together?: queue/overlap/skip, volume?, effects?: [{ rewardId, title, on, sounds, image, place, size, seconds, volume, showName, vts, vtsName, vtsBack }] }` |
 | POST | `/api/reward-effects/test` | `{ rewardId }` — plays it on stream only |
 | POST | `/api/reward-effects/skip` | End the ones playing (done) |
 | POST | `/api/reward-effects/clear` | Refund the waiting ones |
@@ -689,8 +727,14 @@ See `.env.example` for full descriptions.
 - `CHAT_OVERLAY_MAX` (1–50, 10), `CHAT_OVERLAY_SIZE` (60–200 %, 100), `CHAT_OVERLAY_REDEEMS` / `_EVENTS` (on),
   `CHAT_OVERLAY_COMMANDS` / `_BOTS` (off) — the chat on stream; `chatOverlay` in /api/settings, set from Chat ⚙
 - `OUTFIT_REWARDS` (reward IDs, comma-separated), `OUTFIT_DEFAULT` (veadotube state), `OUTFIT_MINUTES` (0 = stays) —
-  the 👕 Outfits tab; `VEADOTUBE_DIR` overrides ~/.veadotube/instances (tests)
+  the 🐯 Avatars tab (👕 veadotube page); `VEADOTUBE_DIR` overrides ~/.veadotube/instances (tests)
+- `VTS_PORT` (default 8001), `VTS_TOKEN` (written by the app after VTube Studio's Allow; cleared by ✕ Disconnect or
+  when VTS no longer takes it) — the 🐯 Avatars tab (🎥 VTube Studio page)
+- `VTS_OUTFIT_REWARDS` (JSON [{ id, mode: hotkey/pick/wheel, hotkey }]; added in 🎟️ Rewards, the way set in 🐯 Avatars),
+  `VTS_OUTFIT_CLOTHES` (JSON [{ id, name }]: the cloth hotkeys), `VTS_OUTFIT_DEFAULT` (a cloth's hotkey ID, ☆),
+  `VTS_OUTFIT_MINUTES` (0 = stays) — 👕 outfits in VTube Studio (vts-outfits.js)
 - `LEIHU_ROOT` — optional: Leihu's folder for starting it; unset = remembered from Leihu's `/api/status` `root`
+- `LEIHU_GPU` — optional: the graphics card for a Leihu the song queue starts (GPU UUID or nvidia-smi index; leihu-launcher.js)
 - `STREAM_APP` (`streamlabs` / `obs`), `STREAMLABS_TOKEN`, `STREAMLABS_PORT`, `OBS_WS_PORT`, `OBS_WS_PASSWORD` — modes' streaming app (🎛 Modes tab)
 
 ---

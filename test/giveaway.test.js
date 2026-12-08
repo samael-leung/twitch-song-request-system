@@ -1,0 +1,351 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'giveaway-'));
+process.env.GIVEAWAYS_FILE = path.join(dir, 'giveaways.json');
+const gv = require('../server/giveaway');
+
+// Twitch and chat, faked: nothing is created, paused, refunded or posted for real
+let fake;
+function setup({ live = true, groups = {} } = {}) {
+  gv._reset();
+  fake = {
+    stages: [], live, groups, rewards: [], paused: {}, settled: [], said: [], waiting: {}, failCheck: false, nextReward: 1,
+  };
+  gv.init({
+    groupsOf: async (userId, needed) => {
+      if (fake.failCheck) throw Object.assign(new Error('Twitch is down'), { messageCode: 'giveawayCheckFailed' });
+      return new Set((fake.groups[userId] || []).filter(x => needed.has(x)));
+    },
+    settle: async (rewardId, id, action) => { fake.settled.push([id, action]); },
+    createReward: async ({ title, cost, paused, prompt, textRequired }) => { const id = 'rw' + fake.nextReward++; fake.rewards.push({ id, title, cost, prompt, textRequired }); fake.paused[id] = paused; return { id, title }; },
+    setPaused: async (id, paused) => { fake.paused[id] = paused; },
+    deleteReward: async (id) => { fake.rewards = fake.rewards.filter(r => r.id !== id); },
+    unfulfilled: async (id) => fake.waiting[id] || [],
+    say: async (text) => { fake.said.push(text); },
+    live: () => fake.live,
+    language: () => 'zh-TW',
+    broadcasterId: () => 'me',
+    toDashboards: () => {},
+    toOverlays: (m) => fake.stages.push(m.stage),
+    revealDelay: () => 0,   // the winner's line: at once here (on stream, after the game)
+  });
+}
+test.after(() => { gv._reset(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+const redeem = (rewardId, n, user, at = Date.now(), text) => ({
+  id: 'red' + n, reward: { id: rewardId }, user_id: user, user_login: user, user_name: user.toUpperCase(), redeemed_at: new Date(at).toISOString(),
+  ...(text ? { user_input: text } : {}),
+});
+// A prize's first draw: everyone who's in goes up first, Draw again spins
+async function spin(gid, pid, rand) {
+  const b = await gv.draw(gid, pid);
+  assert.strictEqual(b.round, null);
+  assert.strictEqual(fake.stages.at(-1).show, 'board');
+  return gv.draw(gid, pid, rand);
+}
+const chat = (user, text, badges = []) => ({ chatter_user_id: user, chatter_user_login: user, chatter_user_name: user.toUpperCase(), message: { text }, badges });
+const settle = async (g) => { await gv._idle(g.id); await new Promise(r => setImmediate(r)); };
+const get = (id) => gv.status().giveaways.find(x => x.id === id);
+
+// The example: 「全體」 for everyone, 「T3／VIP」 for Tier 3 subs and VIPs; prize A from both, B from T3／VIP only
+async function ticketGiveaway() {
+  const g = gv.create({ name: '生日活動', method: 'tickets' });
+  const all = gv.addTicket(g.id, { name: '全體', cost: 100, groups: ['follower', 't1', 't2', 't3', 'vip'], limit: 3 });
+  const top = gv.addTicket(g.id, { name: 'T3／VIP', cost: 500, groups: ['t3', 'vip'], limit: 1 });
+  const a = gv.addPrize(g.id, { name: 'A', pool: [all.id, top.id], winners: 2 });
+  const b = gv.addPrize(g.id, { name: 'B', pool: [top.id], winners: 1, game: 'wheel' });
+  await gv.open(g.id);
+  const v = get(g.id);
+  return { g: v, all: v.tickets[0], top: v.tickets[1], a, b };
+}
+
+test('opening makes each ticket a reward, buyable only while live and open', async () => {
+  setup({ live: false });
+  const { g, all, top } = await ticketGiveaway();
+  assert.deepStrictEqual(fake.rewards.map(r => [r.title, r.cost]), [['全體', 100], ['T3／VIP', 500]]);
+  assert.strictEqual(fake.paused[all.rewardId], true, 'offline: paused');
+  fake.live = true;
+  await gv.setLive();
+  assert.deepStrictEqual([fake.paused[all.rewardId], fake.paused[top.rewardId]], [false, false]);
+  await gv.close(g.id);
+  assert.strictEqual(fake.paused[all.rewardId], true, 'closed: paused, even live');
+  assert.ok(gv.isTicketReward(all.rewardId) && !gv.isTicketReward('other'));
+  assert.throws(() => gv.updatePrize(g.id, g.prizes[0].id, { pool: [] }), { messageCode: 'giveawayLocked' });
+});
+
+test('a ticket is checked when it comes in: groups, the limit per viewer, the close', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['t3'], cat: [] } });
+  const { g, all, top } = await ticketGiveaway();
+  for (let i = 1; i <= 4; i++) gv.onRedemption(redeem(all.rewardId, i, 'amy'));   // the 4th is over the limit of 3
+  gv.onRedemption(redeem(top.rewardId, 5, 'amy'));   // a follower, not T3 / VIP
+  gv.onRedemption(redeem(top.rewardId, 6, 'ben'));
+  gv.onRedemption(redeem(all.rewardId, 7, 'cat'));   // in no group
+  gv.onRedemption(redeem(all.rewardId, 8, 'me'));    // the broadcaster
+  await settle(g);
+  const v = get(g.id);
+  assert.deepStrictEqual(v.entries.map(e => [e.name, e.ticket]), [['AMY', all.id], ['AMY', all.id], ['AMY', all.id], ['BEN', top.id]]);
+  assert.deepStrictEqual(fake.settled, [['red4', 'refund'], ['red5', 'refund'], ['red7', 'refund'], ['red8', 'refund']]);
+  assert.match(fake.said[0], /@AMY 「全體」每人最多 3 張/);
+  assert.match(fake.said[1], /「T3／VIP」是給T3 訂閱者／VIP的抽獎券/);
+  assert.strictEqual(gv.onRedemption(redeem('not-a-ticket', 9, 'amy')), false, 'other rewards are left to their own use');
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));   // the same redemption again (replayed after a drop): once
+  await settle(g);
+  assert.strictEqual(get(g.id).entries.length, 4);
+  await gv.close(g.id);
+  gv.onRedemption(redeem(all.rewardId, 10, 'ben', Date.now() + 1000));   // bought after the close
+  await settle(g);
+  assert.deepStrictEqual(fake.settled.at(-1), ['red10', 'refund'], 'after the close');
+});
+
+test('Twitch can\'t check: the ticket waits and is checked on the next catch-up, with ones bought while the app was closed', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['vip'] } });
+  const { g, all, top } = await ticketGiveaway();
+  fake.failCheck = true;
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));
+  await settle(g);
+  assert.deepStrictEqual([get(g.id).entries.length, get(g.id).unchecked.length, fake.settled.length], [0, 1, 0], 'not refunded for that');
+  fake.failCheck = false;
+  fake.waiting[all.rewardId] = [redeem(all.rewardId, 1, 'amy')];
+  fake.waiting[top.rewardId] = [redeem(top.rewardId, 2, 'ben')];   // came in while the app was closed
+  await gv.catchUp();
+  assert.deepStrictEqual(get(g.id).entries.map(e => e.name).sort(), ['AMY', 'BEN']);
+  assert.strictEqual(get(g.id).unchecked.length, 0);
+});
+
+test('a ticket refunded on Twitch by hand leaves the giveaway; the dashboard\'s ✕ refunds one', async () => {
+  setup({ groups: { amy: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));
+  gv.onRedemption(redeem(all.rewardId, 2, 'amy'));
+  await settle(g);
+  gv.onRedemptionUpdate({ id: 'red1', reward: { id: all.rewardId }, status: 'canceled' });
+  assert.deepStrictEqual(get(g.id).entries.map(e => e.redemptionId), ['red2']);
+  await gv.removeEntry(g.id, get(g.id).entries[0].id);
+  assert.deepStrictEqual([get(g.id).entries.length, fake.settled.at(-1)], [0, ['red2', 'refund']]);
+});
+
+test('the draw: weighted by tickets, a winner\'s line in chat, 🍀 LUCKY for someone who already won, full prizes', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['t3'], cat: ['follower'] } });
+  const { g, all, top, a, b } = await ticketGiveaway();
+  for (let i = 1; i <= 3; i++) gv.onRedemption(redeem(all.rewardId, i, 'amy'));
+  gv.onRedemption(redeem(top.rewardId, 4, 'ben'));
+  gv.onRedemption(redeem(all.rewardId, 5, 'cat'));
+  await settle(g);
+  await assert.rejects(gv.draw(g.id, a.id), { messageCode: 'giveawayNotClosed' });
+  await gv.close(g.id);
+  const pool = gv.poolOf(get(g.id), get(g.id).prizes[0]);
+  assert.deepStrictEqual(pool.map(p => [p.name, p.tickets]), [['AMY', 3], ['BEN', 1], ['CAT', 1]], 'A: both ticket types, tickets as weight');
+  assert.deepStrictEqual(gv.poolOf(get(g.id), get(g.id).prizes[1]).map(p => p.name), ['BEN'], 'B: T3／VIP only');
+  // amy holds tickets 0-2 of 5, ben 3, cat 4
+  const at = (n) => () => n;
+  const first = await spin(g.id, b.id, at(0));
+  assert.deepStrictEqual([first.round.name, first.round.lucky], ['BEN', false]);
+  await new Promise(r => setTimeout(r, 5));
+  assert.match(fake.said.at(-1), /🎉 恭喜 @BEN 抽中「B」！/);
+  await assert.rejects(gv.draw(g.id, b.id, at(0)), { messageCode: 'giveawayPrizeFull' });
+  const lucky = await spin(g.id, a.id, at(3));   // ben again: already won B
+  assert.deepStrictEqual([lucky.round.lucky, lucky.round.luckyWith], [true, b.id]);
+  const saidBefore = fake.said.length;
+  assert.strictEqual(get(g.id).prizes[0].won, 0, 'LUCKY: not given the prize; nothing posted');
+  assert.strictEqual(fake.said.length, saidBefore);
+  const second = await gv.draw(g.id, a.id, at(2));   // the streamer pressed Redraw
+  assert.strictEqual(second.round.name, 'AMY');
+  // amy doesn't answer: forfeited, out of A's pool
+  gv.forfeit(g.id, second.round.id);
+  assert.deepStrictEqual(gv.poolOf(get(g.id), get(g.id).prizes[0]).map(p => p.name), ['BEN', 'CAT']);
+  await gv.draw(g.id, a.id, at(1));
+  assert.deepStrictEqual(get(g.id).prizes.map(p => p.won), [1, 1]);
+  await gv.finish(g.id);
+  assert.deepStrictEqual(fake.settled.map(([id, act]) => act), ['done', 'done', 'done', 'done', 'done'], 'every ticket: done');
+  await gv.deleteRewards(g.id);
+  assert.deepStrictEqual(fake.rewards, []);
+});
+
+test('weighted pick: a viewer with 3 tickets of 4 wins about 3 times in 4', () => {
+  const pool = [{ userId: 'a', tickets: 3 }, { userId: 'b', tickets: 1 }];
+  const wins = { a: 0, b: 0 };
+  for (let i = 0; i < 4000; i++) wins[gv.pick(pool).userId]++;
+  assert.ok(wins.a > 2800 && wins.a < 3200, `a won ${wins.a} of 4000`);
+});
+
+test('cancel refunds every ticket', async () => {
+  setup({ groups: { amy: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));
+  gv.onRedemption(redeem(all.rewardId, 2, 'amy'));
+  await settle(g);
+  await gv.cancel(g.id);
+  assert.deepStrictEqual(fake.settled, [['red1', 'refund'], ['red2', 'refund']]);
+  assert.strictEqual(get(g.id).state, 'canceled');
+  assert.strictEqual(fake.paused[all.rewardId], true);
+});
+
+test('a keyword giveaway: once per viewer, groups from badges (and Twitch for following), not the broadcaster', async () => {
+  setup({ groups: { fol: ['follower'] } });
+  const g = gv.create({ name: '快抽', method: 'keyword' });
+  gv.update(g.id, { keyword: { text: '+1', groups: ['follower', 't2', 'vip'] } });
+  const p = gv.addPrize(g.id, { name: '貼圖', pool: ['t2', 'vip'] });
+  await gv.open(g.id);
+  gv.onChat(chat('sub2', '+1', [{ set_id: 'subscriber', id: '2012' }]));
+  gv.onChat(chat('sub2', '+1', [{ set_id: 'subscriber', id: '2012' }]));   // again: once
+  gv.onChat(chat('vip', '+1 hi', [{ set_id: 'vip', id: '1' }]));
+  gv.onChat(chat('fol', '+1'));                                           // following: asked of Twitch
+  gv.onChat(chat('nobody', '+1'));
+  gv.onChat(chat('sub1', '+1', [{ set_id: 'subscriber', id: '12' }]));    // Tier 1: not accepted
+  gv.onChat(chat('me', '+1'));
+  gv.onChat(chat('vip', 'hello +1'));                                     // not at the start
+  await settle(g);
+  const v = get(g.id);
+  assert.deepStrictEqual(v.entries.map(e => [e.name, e.groups]), [['SUB2', ['t2']], ['VIP', ['vip']], ['FOL', ['follower']]]);
+  assert.ok(gv.reserved().includes('+1 '), 'the bot can\'t take the keyword while it\'s open');
+  await gv.close(g.id);
+  assert.deepStrictEqual(gv.poolOf(get(g.id), get(g.id).prizes[0]).map(x => x.name), ['SUB2', 'VIP'], 'the prize: T2 and VIP only');
+  assert.ok(p.id);
+});
+
+test('!我的抽獎券 lists a viewer\'s tickets in the open giveaways', async () => {
+  setup({ groups: { amy: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));
+  gv.onRedemption(redeem(all.rewardId, 2, 'amy'));
+  await settle(g);
+  gv.onChat(chat('amy', '!我的抽獎券'));
+  gv.onChat(chat('amy', '!我的抽獎券'));   // within 30 s: once
+  gv.onChat(chat('zed', '!我的抽獎券'));
+  await new Promise(r => setImmediate(r));
+  assert.deepStrictEqual(fake.said, ['@AMY 你有 2 張「全體」', '@ZED 你還沒有抽獎券']);
+});
+
+test('closing at its time, and the file is kept', async () => {
+  setup({ groups: { amy: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));
+  await settle(g);
+  gv.update(g.id, { closeAt: Date.now() - 1000 });
+  await gv.autoClose();
+  assert.strictEqual(get(g.id).state, 'closed');
+  const saved = JSON.parse(fs.readFileSync(process.env.GIVEAWAYS_FILE, 'utf8'));
+  assert.deepStrictEqual([saved.giveaways[0].state, saved.giveaways[0].entries.length], ['closed', 1]);
+});
+
+test('on stream: the panel when it opens, each draw as its prize\'s game, the winners; Hide', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['t3'] } });
+  const { g, all, top, a, b } = await ticketGiveaway();
+  let s = fake.stages.at(-1);
+  assert.deepStrictEqual([s.show, s.panel.name, s.panel.tickets.map(t => t.name)], ['panel', '生日活動', ['全體', 'T3／VIP']], 'opening shows its panel');
+  gv.onRedemption(redeem(all.rewardId, 1, 'amy'));
+  gv.onRedemption(redeem(top.rewardId, 2, 'ben'));
+  await settle(g);
+  await new Promise(r => setTimeout(r, 600));
+  assert.deepStrictEqual([fake.stages.at(-1).panel.entries, fake.stages.at(-1).panel.people], [2, 2], 'the running total');
+  await gv.close(g.id);
+  await gv.draw(g.id, b.id, () => 0);
+  s = fake.stages.at(-1);
+  assert.deepStrictEqual([s.show, s.board.prize, s.board.people, s.board.tickets], ['board', 'B', [{ name: 'BEN', tickets: 1, avatar: '' }], 1], 'first, everyone who’s in');
+  assert.strictEqual(get(g.id).rounds.length, 0, 'nobody drawn yet');
+  assert.deepStrictEqual([gv.status().stage.show, gv.status().stage.prize], ['board', b.id]);
+  await gv.draw(g.id, b.id, () => 0);   // ▶ Spin
+  s = fake.stages.at(-1);
+  assert.strictEqual(s.show, 'round');
+  assert.deepStrictEqual([s.round.game, s.round.ms, s.round.prize, s.round.name, s.round.lucky], ['wheel', 7000, 'B', 'BEN', false]);
+  assert.deepStrictEqual(s.round.entries.map(e => [e.name, e.tickets]), [['BEN', 1]]);
+  await spin(g.id, a.id, () => 1);   // ben again, in A's pool: 🍀
+  s = fake.stages.at(-1);
+  assert.deepStrictEqual([s.round.lucky, s.round.had, s.round.game], [true, 'B', 'reel']);
+  gv.setStage(g.id, 'summary');
+  s = fake.stages.at(-1);
+  assert.deepStrictEqual(s.summary.prizes.map(p => [p.name, p.winners.map(w => w.name)]), [['A', []], ['B', ['BEN']]]);
+  assert.deepStrictEqual(s.summary.lucky, [{ name: 'BEN', n: 1 }]);
+  gv.setStage(null, 'none');
+  assert.strictEqual(fake.stages.at(-1).show, 'none');
+  assert.throws(() => gv.test({ spin: true }), { messageCode: 'giveawayNoBoard' });
+  gv.test({ game: 'reel', length: 'short' });
+  s = fake.stages.at(-1);
+  assert.deepStrictEqual([s.show, s.board.people.length], ['board', 30]);
+  gv.test({ spin: true });
+  s = fake.stages.at(-1);
+  assert.deepStrictEqual([s.round.test, s.round.ms, s.round.entries.length, s.round.game], [true, 4000, 30, 'reel']);
+  assert.ok(s.round.entries.some(e => e.id === s.round.winner), 'the winner is one of the names');
+  gv.test({ game: 'reel', lucky: true });
+  assert.strictEqual(fake.stages.at(-1).round.lucky, true, '🍀 test: straight to the spin');
+});
+
+test('everyone who’s in: by name, before the first spin only; Redraw and the next winner spin at once', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['follower'], cat: ['follower'] } });
+  const g = gv.create({ name: '新歌', method: 'tickets' });
+  const tk = gv.addTicket(g.id, { name: '點新歌', limit: 3 });
+  const p = gv.addPrize(g.id, { name: '練新歌', pool: [tk.id], winners: 2, game: 'wheel' });
+  await gv.open(g.id);
+  const rw = get(g.id).tickets[0].rewardId;
+  gv.onRedemption(redeem(rw, 1, 'cat'));
+  gv.onRedemption(redeem(rw, 2, 'amy'));
+  gv.onRedemption(redeem(rw, 3, 'amy'));
+  gv.onRedemption(redeem(rw, 4, 'ben'));
+  await settle(g);
+  await gv.close(g.id);
+  await gv.draw(g.id, p.id);
+  const s = fake.stages.at(-1);
+  assert.deepStrictEqual(s.board.people.map(x => [x.name, x.tickets]), [['AMY', 2], ['BEN', 1], ['CAT', 1]], 'by name, with their tickets');
+  assert.deepStrictEqual([s.board.tickets, s.board.game, s.board.giveaway], [4, 'wheel', '新歌']);
+  await gv.draw(g.id, p.id, () => 0);   // ▶ Spin: amy (tickets 0-1)
+  assert.strictEqual(fake.stages.at(-1).show, 'round');
+  await gv.draw(g.id, p.id, () => 2);   // the second winner, ben: at once
+  assert.strictEqual(fake.stages.at(-1).show, 'round');
+  assert.strictEqual(get(g.id).rounds.length, 2);
+  // hidden, then a draw for another prize's board doesn't count for this one
+  gv.setStage(null, 'none');
+  await assert.rejects(gv.draw(g.id, p.id), { messageCode: 'giveawayPrizeFull' });
+});
+
+test('a ticket with text: Twitch asks for it, it’s kept, and the drawn ticket’s text goes with its winner', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['follower'] } });
+  const g = gv.create({ name: '新歌', method: 'tickets' });
+  const tk = gv.addTicket(g.id, { name: '點新歌', limit: 3, askText: true, prompt: '輸入歌名和歌手' });
+  const plain = gv.addTicket(g.id, { name: '一般' });
+  assert.throws(() => gv.updateTicket(g.id, tk.id, { prompt: 'x'.repeat(201) }), { messageCode: 'giveawayPromptLong' });
+  const p = gv.addPrize(g.id, { name: '練新歌', pool: [tk.id, plain.id], winners: 1 });
+  await gv.open(g.id);
+  assert.deepStrictEqual(fake.rewards.map(r => [r.prompt, r.textRequired]), [['輸入歌名和歌手', true], ['「新歌」抽獎的抽獎券', false]]);
+  assert.throws(() => gv.updateTicket(g.id, tk.id, { askText: false }), { messageCode: 'giveawayLocked' });
+  const [rw] = get(g.id).tickets.map(x => x.rewardId);
+  gv.onRedemption(redeem(rw, 1, 'amy', Date.now(), '  晴天 - 周杰倫\n'));
+  gv.onRedemption(redeem(rw, 2, 'amy', Date.now(), '告白氣球 - 周杰倫'));
+  gv.onRedemption(redeem(rw, 3, 'ben', Date.now(), '小幸運 - 田馥甄'));
+  await settle(g);
+  assert.deepStrictEqual(get(g.id).entries.map(e => e.text), ['晴天 - 周杰倫', '告白氣球 - 周杰倫', '小幸運 - 田馥甄']);
+  await gv.close(g.id);
+  fake.said = [];
+  const { round } = await spin(g.id, p.id, () => 0);   // amy
+  assert.strictEqual(round.name, 'AMY');
+  assert.ok(['晴天 - 周杰倫', '告白氣球 - 周杰倫'].includes(round.text), 'one of amy’s own');
+  assert.strictEqual(get(g.id).entries.find(e => e.id === round.entry).text, round.text, 'the drawn ticket');
+  assert.strictEqual(fake.stages.at(-1).round.text, round.text, 'on the card');
+  await new Promise(r => setTimeout(r, 5));
+  assert.strictEqual(fake.said.at(-1), `🎉 恭喜 @AMY 抽中「練新歌」！（${round.text}）`);
+  // the giveaway's own line, with {text}
+  gv.forfeit(g.id, round.id);
+  gv.update(g.id, { texts: { winner: '{name} 要學「{text}」' } });
+  await gv.draw(g.id, p.id, () => 0);   // ben: after a forfeit, at once
+  await new Promise(r => setTimeout(r, 5));
+  assert.strictEqual(fake.said.at(-1), '@BEN 要學「小幸運 - 田馥甄」');
+});
+
+test('👕 a VTube Studio cloth wheel plays on the overlay only while it shows no giveaway; null takes it down', async () => {
+  setup();
+  const entries = [{ id: 'hk-a', name: '冬裝' }, { id: 'hk-b', name: '睡衣' }];
+  assert.strictEqual(gv.showWheel({ title: '換衣服', subtitle: 'Kuma', entries, winner: 'hk-b', ms: 6000 }), true);
+  const s = fake.stages.at(-1);
+  assert.deepStrictEqual([s.show, s.round.cloth, s.round.game, s.round.name, s.round.entries.length], ['round', true, 'wheel', '睡衣', 2]);
+  assert.strictEqual(gv.showWheel({ title: 'x', entries, winner: 'hk-a', ms: 6000 }), false, 'one at a time');
+  gv.showWheel(null);
+  assert.strictEqual(fake.stages.at(-1).show, 'none');
+  const g = gv.create({ name: '抽獎', method: 'keyword', keyword: '!抽' });
+  gv.setStage(g.id, 'panel');
+  assert.strictEqual(gv.showWheel({ title: 'x', entries, winner: 'hk-a', ms: 6000 }), false, 'a giveaway on stream');
+  gv.showWheel(null);
+  assert.strictEqual(fake.stages.at(-1).show, 'panel', 'null leaves a giveaway alone');
+});

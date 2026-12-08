@@ -60,6 +60,11 @@ positions and audio — and can hold clips, post in chat and switch the dashboar
   the most active chatters.
 - **Raid with the ending roll**: the roll is timed so the raid goes 10 seconds after it ends.
 
+### 🎁 Giveaways
+A keyword in chat, or channel-point tickets over one stream or several weeks (each ticket for the groups you pick, with a
+limit per viewer). Prizes draw from their own pools, weighted by tickets, on stream as a 🎰 reel or 🎡 wheel; someone who
+already won can come up again as 🍀 LUCKY.
+
 ### 🎭 Mood requests (情境點歌)
 A viewer writes how they feel; Claude (Anthropic's AI) picks a song from your list and writes a line for chat, in 中文
 and English. Nothing goes out before you've read it. Uses your own Anthropic API key (about US$0.01–0.05 a pick).
@@ -71,8 +76,9 @@ chat has moved on. They post as your account.
 ### 📱 Prompter
 Leihu's lyrics as they play and the chat, on a tablet behind the mic shield.
 
-### 👕 Outfits (veadotube mini)
-Viewers redeem a reward, a card pops up, and you click the outfit to wear; it can go back to your default after a few minutes.
+### 🐯 Avatars (veadotube mini, VTube Studio)
+veadotube: viewers redeem a reward, a card pops up, and you click the outfit to wear; it can go back to your default after a few minutes.
+VTube Studio: press hotkeys, turn expressions on and off and switch models from the dashboard; a reward effect can press a hotkey and put it back after a while.
 
 ### ☕ Break and starting-soon cards
 Countdown cards for your stream: add `?min=10` or `?at=20:00` to the address.
@@ -155,6 +161,8 @@ is picked at random each time. Restart to pick up new ones. With none there, the
 
 ## Integration branch
 
-This branch merges upstream 2026.11-4 (`bdd83ed`) and retains bidirectional Leihu selection, saved links, requester and queue state, secure dependencies, the legacy CLI setup wizard, and the active-mode Clip hold fix. Turning off Hold clips on the active mode immediately resumes held `!so` clips without reapplying scenes or sending chat. Only `leihu-song-request-sync` is updated. See [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md).
+This branch merges upstream 2026.12-1 (`44d1283`) and retains bidirectional Leihu selection, saved links, requester and queue state, secure dependencies, the legacy CLI setup wizard, and the active-mode Clip hold fix. Turning off Hold clips on the active mode immediately resumes held `!so` clips without reapplying scenes or sending chat. Only `leihu-song-request-sync` is updated. See [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md).
 
 2026-11-29: merged upstream 2026.11-4 and per-tab help. Bot commands/timers, reward roles and mood requests, the prompter, clip loudness and newest-clip selection coexist with all custom integrations and the independent-window fix. Help links target this integration branch.
+
+2026-12-08: merged upstream 2026.12-1 with keyword/ticket giveaways, reel/wheel overlays, VTube Studio controls/outfits, LEIHU_GPU selection and ordered mood logs. All previous integrations, bidirectional selection, persistent links, requester/key preservation, independent-window and immediate Clip-unhold fixes, legacy CLI setup and repair ZIPs remain. Restart and refresh after updating; subscriber/VIP ticket giveaways require the additional Twitch permissions described above.

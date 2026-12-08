@@ -144,6 +144,7 @@ function newRewardBody({ title, cost, prompt, textRequired } = {}) {
 
 async function createReward(input) {
   const body = newRewardBody(input);
+  if (input && input.paused) body.is_paused = true;   // 🎁 a giveaway's ticket, buyable only while live
   let data;
   try {
     ({ data } = await axios.post(API, body, { ...await helix(), params: { broadcaster_id: broadcaster() } }));
@@ -158,7 +159,36 @@ async function createReward(input) {
   return { id: r.id, title: r.title };
 }
 
-// The reward's main use (reward-uses.js): 'song' | 'random' | 'outfit' | ''
+// 🎁 A giveaway's ticket reward: paused (not buyable) or not; deleted once the giveaway is over
+async function setRewardPaused(id, paused) {
+  await axios.patch(API, { is_paused: !!paused }, { ...await helix(), params: { broadcaster_id: broadcaster(), id } });
+}
+
+async function deleteReward(id) {
+  try {
+    await axios.delete(API, { ...await helix(), params: { broadcaster_id: broadcaster(), id } });
+  } catch (err) {
+    if (err.response?.status !== 404) throw new Error(err.response?.data?.message || err.message);
+  }
+  manageable.at = 0;
+}
+
+// Every waiting redemption of a reward the app made (all pages), in EventSub's shape, oldest first
+async function unfulfilledOf(rewardId) {
+  const found = [];
+  let after;
+  do {
+    const { data } = await axios.get(`${API}/redemptions`, {
+      ...await helix(),
+      params: { broadcaster_id: broadcaster(), reward_id: rewardId, status: 'UNFULFILLED', sort: 'OLDEST', first: 50, ...(after ? { after } : {}) },
+    });
+    found.push(...(data.data || []));
+    after = data.pagination?.cursor;
+  } while (after && found.length < 10000);
+  return missedFrom(found, 0);
+}
+
+// The reward's main use (reward-uses.js): 'song' | 'random' | 'outfit' | 'vtsOutfit' | 'mood' | ''
 const roleOf = (id) => require('./reward-uses').useOf(id);
 
 // Undefined when Twitch has no such reward (deleted)
@@ -325,5 +355,5 @@ function songRewardIds() {
 module.exports = {
   manageableIds, channelLogin, setStatus, settle, listRewards, newRewardBody, createReward,
   startTakeover, finishTakeover, cancelTakeover, onRewardRemoved, originalsOf, songRewardIds, copyOf, tempTitle,
-  missedSince, missedFrom,
+  missedSince, missedFrom, setRewardPaused, deleteReward, unfulfilledOf,
 };

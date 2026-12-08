@@ -84,9 +84,10 @@ Open `http://localhost:3000/dashboard` (`start.bat` opens it for you). How each 
 | 🎤 Leihu Singsing | [docs/tabs/leihu.md](docs/tabs/leihu.md): backing tracks, YouTube link finder, 📱 prompter, Leihu's sound in OBS |
 | 💬 Chat | [docs/tabs/chat.md](docs/tabs/chat.md): to announce, posting, moderating, Shoutout, Raid, Pin |
 | 🎛 Modes | [docs/tabs/modes.md](docs/tabs/modes.md): connecting Streamlabs / OBS, making and editing modes |
-| 👕 Outfits | [docs/tabs/outfits.md](docs/tabs/outfits.md): veadotube mini |
+| 🐯 Avatars | [docs/tabs/outfits.md](docs/tabs/outfits.md): veadotube mini, VTube Studio |
 | 🔔 Alerts | [docs/tabs/alerts.md](docs/tabs/alerts.md): alerts and 🎟️ reward effects |
 | 🎟️ Rewards | [docs/tabs/rewards.md](docs/tabs/rewards.md): each reward's use, new rewards, handing rewards over |
+| 🎁 Giveaway | [docs/tabs/giveaway.md](docs/tabs/giveaway.md): keyword and ticket giveaways, prizes, the draw on stream |
 | 🤖 Bot | [docs/tabs/bot.md](docs/tabs/bot.md): commands and timers, instead of Nightbot |
 
 Across tabs: [🎭 Mood requests](docs/features/mood-requests.md) ·
@@ -107,6 +108,7 @@ sizes: [Overlays](docs/features/overlays.md).
 | Chat on stream (optional) | `/overlay/chat.html?style=panel` (`bubble`, `list`, `row`) | e.g. 960 × 1080, scaled to 50% |
 | Alerts (optional) | `/overlay/alerts.html?layout=vertical` (or `horizontal`) | 800 × 600 (1600 × 300), scaled to 50% |
 | Reward effects (optional) | `/overlay/reward-effects.html` | 1920 × 1080, on top |
+| 🎁 Giveaway (optional) | `/overlay/giveaway.html` | 1600 × 900, scaled to 50% |
 | On break / Starting soon (optional) | `/overlay/break.html` (`?card=opening`) | 960 × 260, scaled to 50% |
 
 The dashboard lists each with **Copy**: 🎨 Look & overlays.
@@ -179,6 +181,7 @@ vtuber-song-queue/
 ├── bot.json                  ← 🤖 bot commands and timers
 ├── mood-tags.json            ← 🎭 songs' mood tags and the running cost
 ├── mood-picks.jsonl          ← 🎭 the pick log (viewers' words: don't share it)
+├── giveaways.json            ← 🎁 giveaways, their tickets, entries and draws
 ├── docs/                     ← how to use each tab (docs/README.md)
 ├── server/                   ← the server (see CLAUDE.md for every file)
 │   └── commands/             ← chat commands (!so, !watch, !replay, !stop, !tk, !endingtk)

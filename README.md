@@ -54,6 +54,10 @@
 - `!tk` 感謝名單、`!endingtk` 片尾名單：揪團、訂閱、小奇點、新追隨、兌換、點歌和最活躍的觀眾。
 - **搭配片尾名單揪團**：系統算好時間播片尾名單，名單結束 10 秒後剛好出發。
 
+### 🎁 抽獎
+在聊天室打關鍵字，或用頻道點數買抽獎券（可以跨好幾週，每種抽獎券給你選的群組，每人有上限）。每個獎品從自己的抽獎池抽，機率依張數，
+在直播畫面上用 🎰 拉霸或 🎡 輪盤抽出；已經中過的人再被抽到就是 🍀 LUCKY。
+
 ### 🎭 情境點歌
 觀眾寫下心情，Claude（Anthropic 的 AI）從你的歌單挑一首，並寫一句要發到聊天室的話（中文和英文）。你看過才會送出。
 使用你自己的 Anthropic API 金鑰（每次選歌約 0.01–0.05 美元）。
@@ -64,8 +68,9 @@
 ### 📱 提詞機
 在防噴罩後面的平板上看雷虎練唱台正在播的歌詞和聊天室。
 
-### 👕 換裝（veadotube mini）
-觀眾兌換獎勵後跳出卡片，點一下要穿的衣服；可以設定幾分鐘後換回預設服裝。
+### 🐯 虛擬形象（veadotube mini、VTube Studio）
+veadotube：觀眾兌換獎勵後跳出卡片，點一下要穿的衣服；可以設定幾分鐘後換回預設服裝。
+VTube Studio：在控制台按快捷鍵、開關表情、換模型；兌換特效也能按快捷鍵，時間到自動還原。
 
 ### ☕ 休息中／準備中卡片
 放在直播畫面上的倒數卡片，網址加上 `?min=10` 或 `?at=20:00` 就會倒數。
@@ -158,8 +163,10 @@ body { background-color: rgba(0, 0, 0, 0) !important; margin: 0px auto; overflow
 
 ## 雷虎練唱台雙向同步
 
-本分支以 [sheng7337/twitch-song-request-system](https://github.com/sheng7337/twitch-song-request-system) 的 2026.11-4（`bdd83ed`）為上游，保留原生雷虎整合、聊天室、模式切換與佇列保存，再加入練唱台 1.6.9 使用的 `/api/integrations/leihu/selection`。修復畫面的同步 404 不需要重裝練唱台或安裝 ngrok；已下載原作者 ZIP 者可直接套用相容修復包。兩個整合 repo 都只更新 `leihu-song-request-sync` 分支。部署與修復方式見 [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md)。
+本分支以 [sheng7337/twitch-song-request-system](https://github.com/sheng7337/twitch-song-request-system) 的 2026.12-1（`44d1283`）為上游，保留原生雷虎整合、聊天室、模式切換與佇列保存，再加入練唱台 1.6.9 使用的 `/api/integrations/leihu/selection`。修復畫面的同步 404 不需要重裝練唱台或安裝 ngrok；已下載原作者 ZIP 者可直接套用相容修復包。兩個整合 repo 都只更新 `leihu-song-request-sync` 分支。部署與修復方式見 [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md)。
 
 本次合併新增聊天室顯示層、主題／字體、造型切換、片尾揪團、提醒、兌換特效、記錄檔與斷線恢復，保留原本的同步、配對、佇列、Clip 即時恢復及命令列設定精靈（`setup*.bat` / `setup*.ps1`）。
 
 2026-11-29：合併 2026.11-4 及各分頁說明，保留全部自訂整合與獨立視窗修正。新增機器人指令／計時器、獎勵用途與情境點歌、手機提詞、Clip 音量處理及最新 Clip 選項；說明連結使用本整合分支。
+
+2026-12-08：合併上游 2026.12-1：關鍵字／抽獎券抽獎與拉霸／輪盤畫面、VTube Studio 快捷鍵／表情／模型／換裝、LEIHU_GPU 顯示卡選擇與情境點歌記錄排序。保留全部原有功能、雙向選歌／永久配對、點歌者／KEY、獨立視窗開啟修正、`!so` Clip 即時取消暫停、舊 CLI 設定與修復 ZIP。更新後重新啟動並重新整理控制台；使用訂閱者／VIP 抽獎券時，依提示重新授權 Twitch。

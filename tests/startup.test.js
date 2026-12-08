@@ -17,6 +17,7 @@ test('merged server preserves setup, dashboard, new upstream routes and Leihu se
       REWARD_EFFECTS_FILE: path.join(dir, 'reward-effects.json'), ALERT_MEDIA_DIR: path.join(dir, 'alert-media'),
       BOT_FILE: path.join(dir, 'bot.json'), MOOD_TAGS_FILE: path.join(dir, 'mood-tags.json'),
       MOOD_PICKS_FILE: path.join(dir, 'mood-picks.jsonl'), ANTHROPIC_API_KEY: '',
+      GIVEAWAYS_FILE: path.join(dir, 'giveaways.json'),
       LEIHU_LINKS_FILE: path.join(dir, 'song-links.json'), QUEUE_STATE_FILE: path.join(dir, 'queue-state.json'),
       CHAT_LOG_DIR: path.join(dir, 'chat-logs'), LEIHU_HOME_FILE: path.join(dir, 'leihu-home.json') }, stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -55,6 +56,16 @@ test('merged server preserves setup, dashboard, new upstream routes and Leihu se
   assert.ok(addresses.length > 0);
   assert.ok(addresses.every(url => new URL(url).port === String(port)));
   for (const api of ['bot', 'mood', 'sing-check']) assert.equal((await fetch(base + `/api/${api}`)).status, 200, api);
+  for (const api of ['giveaways', 'vts', 'vts/outfits']) assert.equal((await fetch(base + `/api/${api}`)).status, 200, api);
+  for (const page of ['/overlay/giveaway.html', '/overlay/giveaway-games/reel.js', '/overlay/giveaway-games/wheel.js', '/docs/tabs/giveaway_zh_TW.md']) {
+    assert.equal((await fetch(base + page)).status, 200, page);
+  }
+  const giveaway = await (await fetch(base + '/api/giveaways', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Startup fixture', method: 'keyword' }),
+  })).json();
+  assert.equal(giveaway.name, 'Startup fixture');
+  assert.ok((await (await fetch(base + '/api/giveaways')).json()).giveaways.some(g => g.id === giveaway.id));
   assert.equal((await fetch(base + '/api/mood')).status, 200);
   assert.ok((await (await fetch(base + '/api/logs')).json()).folder.startsWith(dir));
   const status = await (await fetch(base + '/setup/api/status')).json();

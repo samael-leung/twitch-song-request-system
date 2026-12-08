@@ -7,6 +7,10 @@
 //
 // Leihu's folder: LEIHU_ROOT in .env, else the folder Leihu reported last time it ran
 // (leihu.js calls remember(), kept in leihu-home.json), else Leihu's default install folder.
+//
+// Which graphics card: Leihu always uses CUDA card 0. LEIHU_GPU in .env (a GPU UUID like
+// GPU-ef3c…, or an nvidia-smi index) is passed as CUDA_VISIBLE_DEVICES, with the cards numbered
+// as nvidia-smi does (CUDA_DEVICE_ORDER=PCI_BUS_ID), so that card becomes Leihu's card 0.
 
 const fs = require('fs');
 const path = require('path');
@@ -52,6 +56,17 @@ function findPython(root) {
   return candidates.map(p => path.join(root, p)).find(p => fs.existsSync(p)) || null;
 }
 
+// LEIHU_GPU → the environment that points Leihu at that card ({} when unset or not a UUID / index)
+function gpuEnv(value = process.env.LEIHU_GPU) {
+  const gpu = String(value || '').trim();
+  if (!gpu) return {};
+  if (!/^(\d{1,2}|GPU-[0-9a-f-]{8,64})$/i.test(gpu)) {
+    console.warn(`[leihu] LEIHU_GPU "${gpu}" is not a GPU UUID (GPU-…) or an nvidia-smi number: Leihu picks its own card`);
+    return {};
+  }
+  return { CUDA_VISIBLE_DEVICES: gpu, CUDA_DEVICE_ORDER: 'PCI_BUS_ID' };
+}
+
 async function reachable(baseUrl) {
   try {
     await axios.get(`${baseUrl}/api/songs`, { timeout: 2000 });
@@ -81,7 +96,7 @@ async function launch(baseUrl) {
     .map(p => fs.createWriteStream(p, { flags: 'a' }).on('error', () => {}));
   child = spawn(python, [path.join(root, 'app.py'), '--no-browser', '--parent-pid', String(process.pid)], {
     cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, LIANTAI_PORT: port, PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1' },
+    env: { ...process.env, ...gpuEnv(), LIANTAI_PORT: port, PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1' },
   });
   const proc = child;
   for (const out of [proc.stdout, proc.stderr]) out.on('data', chunk => logs.forEach(l => l.write(chunk)));
@@ -90,7 +105,8 @@ async function launch(baseUrl) {
   proc.on('exit', () => { exited = true; if (child === proc) child = null; });
   proc.on('error', () => { exited = true; if (child === proc) child = null; closeLogs(); });
   proc.on('close', closeLogs);
-  console.log(`[leihu] Starting Leihu Singsing without its window (${root})`);
+  const gpu = gpuEnv().CUDA_VISIBLE_DEVICES;
+  console.log(`[leihu] Starting Leihu Singsing without its window (${root})${gpu ? `, on graphics card ${gpu}` : ''}`);
   const end = Date.now() + START_TIMEOUT_MS;
   while (Date.now() < end) {
     if (exited) break;
@@ -115,4 +131,4 @@ function status() {
   return { launched: !!child, starting: !!starting };
 }
 
-module.exports = { start, stop, status, remember, findRoot, findPython };
+module.exports = { start, stop, status, remember, findRoot, findPython, gpuEnv };

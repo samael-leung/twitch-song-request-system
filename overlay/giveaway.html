@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en" data-surface="overlay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Giveaway</title>
+<!-- 🎁 Giveaways on stream (server/giveaway.js, the 🎁 Giveaway tab): a giveaway's panel while it's open (how
+     to enter, the running total, the prizes), each draw as its prize's game (giveaway-games/*.js), then the
+     🎉 winner or 🍀 LUCKY card until the streamer presses Next, and the winners. Transparent when there's nothing.
+     A 🎰 / 🎡 prize's first draw shows its board first (everyone who's in, by name; it scrolls when they don't fit),
+     until the streamer presses ▶ Spin. A winner's ticket text (a ticket that asks for text) goes on their card.
+     The game only acts out the winner the server picked; it always lands on it.
+     Browser Source: width 1600, height 900, scaled to 50% where you like. Overlay theme and language
+     (🎨 Look & overlays, or ?theme=). Sounds: built in, or files from alert-media (🎁 tab), evened out. -->
+<link rel="stylesheet" href="/shared/themes.css">
+<script src="/shared/i18n.js"></script>
+<script src="/shared/i18n-viewer.js"></script>
+<script src="/shared/theme.js"></script>
+<script src="/shared/loudness.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root[data-surface="overlay"] { --panel-bg-alpha: 0.92; --bg-panel: rgba(var(--panel-rgb), var(--panel-bg-alpha)); }
+  html, body { width: 100vw; height: 100vh; background: transparent !important; overflow: hidden;
+    font-family: var(--font-body); color: var(--text); -webkit-font-smoothing: antialiased; }
+
+  .box { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; }
+  .box[hidden] { display: none; }
+  .panel { background: var(--bg-panel); border: 2px solid var(--border); border-left: 8px solid var(--accent); border-radius: 18px;
+    padding: 36px 48px; box-shadow: 0 0 40px rgba(var(--glow-rgb), calc(0.35 * var(--glow-k))); max-width: 1450px; }
+  .enter-in { animation: enter .5s cubic-bezier(.2,.9,.25,1.2) both; }
+  @keyframes enter { from { opacity: 0; scale: .85; } }
+
+  /* the open panel */
+  #panel .panel { display: flex; flex-direction: column; gap: 18px; min-width: 900px; }
+  .p-title { font-family: var(--font-display); font-size: 64px; color: var(--title); line-height: 1.15; }
+  .p-how { font-size: 40px; color: var(--text); }
+  .p-how b { color: var(--accent); }
+  .p-tickets { display: flex; flex-wrap: wrap; gap: 12px; }
+  .chip { font-size: 32px; border: 2px solid var(--border); border-radius: 999px; padding: 6px 22px; background: rgba(var(--card-rgb), .6); }
+  .p-row { display: flex; align-items: baseline; gap: 28px; flex-wrap: wrap; }
+  .p-count { font-family: var(--font-display); font-size: 84px; color: var(--hot); line-height: 1; }
+  .p-close { font-size: 32px; color: var(--text-dim); }
+  .p-prizes { font-size: 34px; color: var(--text-strong); }
+  .p-prizes span + span::before { content: ' · '; color: var(--text-dim); }
+
+  /* a draw */
+  .r-title { font-family: var(--font-display); font-size: 56px; color: var(--title); text-shadow: 0 0 8px rgba(var(--glow-rgb), calc(.35 * var(--glow-k))), 0 2px 4px rgba(0,0,0,.7); }
+  .r-title small { display: block; font-size: 30px; color: var(--text-dim); text-align: center; }
+  #game { position: relative; display: flex; align-items: center; justify-content: center; }
+
+  /* the winner / LUCKY card, over the game */
+  #round.dim #game { opacity: .2; transition: opacity .4s; }
+  .card { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 44px 70px; min-width: 760px; }
+  .card img, .card .ph { width: 220px; height: 220px; border-radius: 50%; border: 6px solid var(--accent); object-fit: cover;
+    background: rgba(var(--card-rgb), 1); display: flex; align-items: center; justify-content: center; font-size: 110px; color: var(--title); }
+  .card .who { font-size: 88px; font-weight: 700; color: var(--title); line-height: 1.1; overflow-wrap: anywhere; }
+  .card .what { font-size: 44px; color: var(--text-strong); }
+  .card .what b { color: var(--hot); }
+  .card .say { font-size: 42px; color: var(--text-strong); max-width: 1300px; overflow-wrap: anywhere; line-height: 1.25; }
+  .card.lucky { border-left-color: var(--good); border-color: var(--good); }
+  .card.lucky img, .card.lucky .ph { border-color: var(--good); }
+  .card.lucky .tag { font-family: var(--font-display); font-size: 96px; color: var(--good); text-shadow: 0 0 24px rgba(var(--good-rgb), .7); }
+  .card .tag { font-size: 54px; }
+  .pop { animation: pop .7s cubic-bezier(.2,1.6,.3,1) both; }
+  @keyframes pop { from { opacity: 0; scale: .3; rotate: -6deg; } }
+
+  /* everyone who's in (before a 🎰 / 🎡 spins) */
+  #board .panel { width: 1500px; max-height: 840px; display: flex; flex-direction: column; gap: 18px; }
+  .b-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+  .b-tag { font-size: 34px; color: var(--accent); font-weight: 700; }
+  .b-title { font-family: var(--font-display); font-size: 58px; color: var(--title); line-height: 1.1; }
+  .b-title small { font-size: 30px; color: var(--text-dim); margin-left: 18px; font-family: var(--font-body); }
+  .b-count { font-family: var(--font-display); font-size: 50px; color: var(--hot); white-space: nowrap; }
+  .b-view { position: relative; overflow: hidden; min-height: 0; flex: 1; }
+  .b-grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--gap); }
+  .b-p { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: var(--fs); padding: 6px 18px 6px 8px;
+    background: rgba(var(--card-rgb), .65); border: 2px solid var(--border); border-radius: 999px; }
+  .b-p.noav { padding-left: 20px; }
+  .b-p .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-strong); }
+  .b-p .tk { flex: none; color: var(--hot); font-size: .8em; font-weight: 700; }
+  .b-p img, .b-p .ph { flex: none; width: var(--av); height: var(--av); border-radius: 50%; object-fit: cover; border: 2px solid var(--accent);
+    background: rgba(var(--card-rgb), 1); display: flex; align-items: center; justify-content: center; font-size: calc(var(--av) * .5); color: var(--title); }
+  .b-in { animation: bIn .4s cubic-bezier(.2,.9,.25,1.2) both; }
+  @keyframes bIn { from { opacity: 0; translate: 0 18px; scale: .9; } }
+
+  /* winners */
+  #summary .panel { min-width: 1000px; display: flex; flex-direction: column; gap: 14px; }
+  .s-title { font-family: var(--font-display); font-size: 60px; color: var(--title); text-align: center; }
+  .s-prize { display: flex; gap: 20px; align-items: baseline; font-size: 40px; }
+  .s-prize .n { color: var(--hot); min-width: 6em; text-align: right; }
+  .s-prize .w { color: var(--text-strong); display: flex; flex-wrap: wrap; gap: 6px 22px; }
+  .s-prize.lucky .n { color: var(--good); }
+
+  #fx { position: absolute; inset: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="box" id="panel" hidden></div>
+<div class="box" id="board" hidden></div>
+<div class="box" id="round" hidden><div class="r-title" id="r-title"></div><div id="game"></div></div>
+<div class="box" id="card" hidden></div>
+<div class="box" id="summary" hidden></div>
+<canvas id="fx"></canvas>
+
+<script>
+// The games register here (giveaway-games/*.js): { id, maxPeople, play(box, round, ctx) → Promise }
+window.GiveawayGames = { list: {}, register(g) { this.list[g.id] = g; } };
+</script>
+<script src="/overlay/giveaway-games/reel.js"></script>
+<script src="/overlay/giveaway-games/wheel.js"></script>
+<script>
+const t = I18N.t;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const $ = id => document.getElementById(id);
+let settings = { volume: 80, sounds: { tick: '@built-in', win: '@built-in', lucky: '@built-in' } };
+let token = 0;        // a new stage stops the game that's playing
+let shownRound = '';  // the round whose card is up (a resend of the same stage doesn't play it again)
+
+// ── Sounds: built-in ones made here, or a file from alert-media (evened out like the alerts') ──
+let actx = null;
+const ac = () => (actx = actx || new (window.AudioContext || window.webkitAudioContext)());
+function tone(freq, start, dur, type = 'sine', gain = 0.3) {
+  const c = ac(), o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.value = freq;
+  const v = gain * settings.volume / 100;
+  g.gain.setValueAtTime(0, c.currentTime + start);
+  g.gain.linearRampToValueAtTime(v, c.currentTime + start + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + start + dur);
+  o.connect(g).connect(c.destination);
+  o.start(c.currentTime + start); o.stop(c.currentTime + start + dur + 0.05);
+}
+const BUILT_IN = {
+  tick: () => tone(1500, 0, 0.04, 'square', 0.12),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.5, 'triangle', 0.35)),
+  lucky: () => [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, i * 0.08, 0.6, 'sine', 0.3)),
+};
+let lastTick = 0;
+function sound(kind) {
+  const pick = settings.sounds[kind];
+  if (!pick) return;
+  if (kind === 'tick') { const now = performance.now(); if (now - lastTick < 45) return; lastTick = now; }
+  try {
+    if (pick === '@built-in') BUILT_IN[kind]();
+    else { const s = Loudness.sound('/alert-media/' + encodeURIComponent(pick), settings.volume / 100); s.play(); }
+  } catch (_) {}
+}
+
+// A seeded random (the game's decoration: where the wheel starts, which names fill the reel)
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+}
+
+// ── Confetti ──
+const fx = $('fx');
+function confetti(lucky) {
+  const c = fx.getContext('2d');
+  fx.width = innerWidth; fx.height = innerHeight;
+  const css = getComputedStyle(document.documentElement);
+  const colors = (lucky ? ['--good', '--good', '--accent', '--title'] : ['--accent', '--hot', '--good', '--info', '--warn', '--vip']).map(v => css.getPropertyValue(v).trim() || '#fff');
+  const bits = Array.from({ length: lucky ? 140 : 220 }, () => ({
+    x: innerWidth / 2 + (Math.random() - .5) * 300, y: innerHeight * .45, vx: (Math.random() - .5) * 26, vy: -10 - Math.random() * 18,
+    r: 6 + Math.random() * 8, a: Math.random() * 6, va: (Math.random() - .5) * .4, c: colors[Math.floor(Math.random() * colors.length)], clover: lucky && Math.random() < .35,
+  }));
+  const my = ++fxRun;
+  const start = performance.now();
+  (function frame(now) {
+    if (my !== fxRun) return;
+    c.clearRect(0, 0, fx.width, fx.height);
+    for (const b of bits) {
+      b.vy += .55; b.vx *= .99; b.x += b.vx; b.y += b.vy; b.a += b.va;
+      c.save(); c.translate(b.x, b.y); c.rotate(b.a);
+      if (b.clover) { c.font = `${b.r * 4}px serif`; c.fillText('🍀', -b.r * 2, b.r * 2); } else { c.fillStyle = b.c; c.fillRect(-b.r, -b.r / 2, b.r * 2, b.r); }
+      c.restore();
+    }
+    if (now - start < 4000) requestAnimationFrame(frame); else c.clearRect(0, 0, fx.width, fx.height);
+  })(start);
+}
+let fxRun = 0;
+
+const BOXES = ['panel', 'board', 'round', 'card', 'summary'];
+function only(id) {
+  for (const x of BOXES) $(x).hidden = x !== id && !(id === 'card' && x === 'round');
+  if (id !== 'board') shownBoard = '';
+  $('round').classList.toggle('dim', id === 'card');   // the game fades behind the card
+  if (id !== 'card') { fxRun++; fx.getContext('2d').clearRect(0, 0, fx.width, fx.height); }   // confetti only with its card
+}
+function hideAll() { shownBoard = ''; for (const x of BOXES) $(x).hidden = true; fxRun++; fx.getContext('2d').clearRect(0, 0, fx.width, fx.height); }
+
+const clock = (ms) => new Date(ms).toLocaleString(I18N.getLang(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+function showPanel(p) {
+  const how = p.method === 'keyword'
+    ? esc(t('giveawayOverlay.enterKeyword', { keyword: '\u0000' })).replace('\u0000', `<b>${esc(p.keyword)}</b>`)
+    : esc(t('giveawayOverlay.enterTickets'));
+  const fresh = $('panel').hidden;
+  $('panel').innerHTML = `<div class="panel${fresh ? ' enter-in' : ''}"><div class="p-title">🎁 ${esc(p.name)}</div><div class="p-how">${how}</div>`
+    + (p.method === 'tickets' ? `<div class="p-tickets">${p.tickets.map(x => `<span class="chip">🎟️ ${esc(t('giveawayOverlay.ticket', { name: x.name, cost: x.cost }))}</span>`).join('')}</div>` : '')
+    + `<div class="p-row"><span class="p-count">${esc(t('giveawayOverlay.count', { entries: p.entries, people: p.people }))}</span>`
+    + `<span class="p-close">${p.state === 'open' ? (p.closeAt ? esc(t('giveawayOverlay.closes', { time: clock(p.closeAt) })) : '') : esc(t('giveawayOverlay.closed'))}</span></div>`
+    + `<div class="p-prizes">🏆 ${p.prizes.map(x => `<span>${esc(t('giveawayOverlay.prize', x))}</span>`).join('')}</div></div>`;
+  only('panel');
+}
+
+// Everyone who's in, before the spin: the more people, the smaller (and no pictures past 40); scrolls slowly
+// up and down when they still don't fit
+let shownBoard = '';
+function showBoard(b) {
+  const key = JSON.stringify(b);
+  if (key === shownBoard && !$('board').hidden) return;   // the same board, sent again
+  shownBoard = key;
+  const n = b.people.length;
+  const [cols, fs, av] = n <= 12 ? [3, 44, 64] : n <= 24 ? [4, 36, 52] : n <= 40 ? [5, 30, 44] : n <= 80 ? [6, 26, 0] : [7, 22, 0];
+  const pics = av && b.people.some(p => p.avatar);
+  const step = Math.min(40, 1500 / Math.max(1, n));
+  const chip = (p, i) => `<div class="b-p b-in${pics ? '' : ' noav'}" style="animation-delay:${Math.round(i * step)}ms">`
+    + (pics ? (p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : `<div class="ph">${esc([...String(p.name || '?')][0])}</div>`) : '')
+    + `<span class="nm">${esc(p.name)}</span>${p.tickets > 1 ? `<span class="tk">×${p.tickets}</span>` : ''}</div>`;
+  $('board').innerHTML = `<div class="panel enter-in" style="--cols:${cols};--fs:${fs}px;--av:${av}px;--gap:${Math.round(fs * .4)}px">`
+    + `<div class="b-head"><div><div class="b-tag">${esc(t('giveawayOverlay.boardTitle'))}</div>`
+    + `<div class="b-title">🎁 ${esc(b.prize)}<small>${esc(b.giveaway)}</small></div></div>`
+    + `<div class="b-count">${esc(t('giveawayOverlay.boardCount', { people: n, tickets: b.tickets }))}</div></div>`
+    + `<div class="b-view"><div class="b-grid">${b.people.map(chip).join('')}</div></div></div>`;
+  only('board');
+  // too many to fit: after they've come in, a slow scroll down and back up, again and again
+  setTimeout(() => {
+    const view = $('board').querySelector('.b-view'), grid = $('board').querySelector('.b-grid');
+    if (!view || shownBoard !== key) return;
+    const over = grid.scrollHeight - view.clientHeight;
+    if (over <= 4) return;
+    const ms = Math.max(4000, over / 45 * 1000);
+    grid.animate([{ transform: 'translateY(0)', offset: 0 }, { transform: 'translateY(0)', offset: .15 },
+      { transform: `translateY(${-over}px)`, offset: .85 }, { transform: `translateY(${-over}px)`, offset: 1 }],
+      { duration: ms + 2000, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+  }, Math.min(2000, n * step + 500));
+}
+
+function avatarHtml(r) {
+  return r.avatar ? `<img src="${esc(r.avatar)}" alt="">` : `<div class="ph">${esc([...String(r.name || '?')][0])}</div>`;
+}
+
+function showCard(r) {
+  shownRound = r.id + ":" + r.startedAt;
+  $('card').innerHTML = r.lucky
+    ? `<div class="panel card lucky pop"><div class="tag">${esc(t('giveawayOverlay.lucky'))}</div>${avatarHtml(r)}<div class="who">${esc(r.name)}</div>`
+      + `<div class="what">${esc(t('giveawayOverlay.luckyLine', { had: r.had }))}</div></div>`
+    : r.cloth   // 👕 a VTube Studio cloth wheel: the cloth, and who redeemed it
+    ? `<div class="panel card pop"><div class="tag">👕</div><div class="who">${esc(r.name)}</div>`
+      + `<div class="what">${esc(t('giveawayOverlay.clothFor', { name: r.giveaway }))}</div></div>`
+    : `<div class="panel card pop"><div class="tag">🎉</div>${avatarHtml(r)}<div class="who">${esc(r.name)}</div>`
+      + `<div class="what">${esc(t('giveawayOverlay.won'))} <b>${esc(r.prize)}</b></div>`
+      + (r.text ? `<div class="say">💬 ${esc(r.text)}</div>` : '')
+      + '</div>';
+  only('card');
+  sound(r.lucky ? 'lucky' : 'win');
+  confetti(r.lucky);
+}
+
+async function playRound(r) {
+  const my = ++token;
+  $('r-title').innerHTML = `${r.cloth ? '👕' : '🎁'} ${esc(r.prize)}<small>${esc(r.giveaway)}</small>`;
+  // opened late (a reload, a scene switch): straight to the card
+  if (Date.now() - r.startedAt > r.ms + 1500) { showCard(r); return; }
+  const game = GiveawayGames.list[r.game] || GiveawayGames.list.reel;
+  const box = $('game');
+  box.innerHTML = '';
+  only('round');
+  fxRun++;
+  const left = Math.max(1500, r.ms - (Date.now() - r.startedAt));
+  try {
+    await game.play(box, { ...r, ms: left }, { random: seeded(r.seed), tick: () => sound('tick'), alive: () => my === token });
+  } catch (err) { console.error('giveaway game', err); }
+  if (my === token) showCard(r);
+}
+
+function showSummary(s) {
+  $('summary').innerHTML = `<div class="panel enter-in"><div class="s-title">${esc(t('giveawayOverlay.winners'))}</div>`
+    + s.prizes.map(p => `<div class="s-prize"><span class="n">${esc(p.name)}</span><span class="w">${p.winners.map(w => `<span>${esc(w.name)}</span>`).join('') || '—'}</span></div>`).join('')
+    + (s.lucky.length ? `<div class="s-prize lucky"><span class="n">${esc(t('giveawayOverlay.luckyRow'))}</span><span class="w">${s.lucky.map(l => `<span>${esc(t('giveawayOverlay.luckyTimes', l))}</span>`).join('')}</span></div>` : '')
+    + '</div>';
+  only('summary');
+}
+
+function onStage(st) {
+  if (st.settings) settings = st.settings;
+  if (st.show === 'round' && st.round) {
+    if (st.round.id + ':' + st.round.startedAt === shownRound && !$('card').hidden) return;   // the same card, sent again
+    playRound(st.round);
+    return;
+  }
+  token++;
+  shownRound = '';
+  if (st.show === 'board' && st.board) showBoard(st.board);
+  else if (st.show === 'panel' && st.panel) showPanel(st.panel);
+  else if (st.show === 'summary' && st.summary) showSummary(st.summary);
+  else hideAll();
+}
+
+function applySettings({ panelBgAlpha, textBrightness, overlayLanguage, overlayTheme }) {
+  if (overlayTheme) Theme.apply(overlayTheme);
+  if (overlayLanguage) I18N.setLang(overlayLanguage, { save: false, tagPage: false });
+  if (panelBgAlpha != null) document.documentElement.style.setProperty('--panel-bg-alpha', panelBgAlpha);
+  if (textBrightness != null) document.documentElement.style.setProperty('--text-brightness', textBrightness);
+}
+
+let ws, reconnectTimer;
+function connect() {
+  ws = new WebSocket(`ws://${location.host}`);
+  ws.onopen = () => { clearTimeout(reconnectTimer); ws.send(JSON.stringify({ type: 'giveaway-subscribe' })); };
+  ws.onclose = () => { reconnectTimer = setTimeout(connect, 3000); };
+  ws.onmessage = (m) => {
+    try {
+      const msg = JSON.parse(m.data);
+      if (msg.type === 'giveaway-stage') onStage(msg.stage);
+      if (msg.type === 'settings') applySettings(msg);
+    } catch (_) {}
+  };
+}
+
+I18N.setLang('en', { save: false, tagPage: false });
+fetch('/api/settings').then(r => r.json()).then(applySettings).catch(() => {});
+connect();
+</script>
+</body>
+</html>
