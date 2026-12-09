@@ -37,6 +37,7 @@
 - 每一種都可以設定開關、最低門檻、顯示多久，以及 `alert-media` 資料夾裡的圖片、GIF、影片和音效（沒有的話用內建的提示音）；全部共用一個預設音效，也可以各自選。每個音效檔會自動調成一樣大聲。
 - 到達一定數量就顯示**大型通知**（例如 50 人以上的揪團）；一次送出多份訂閱只顯示一則。
 - 「**▶ 測試**」只顯示在直播畫面上，不會發到 Twitch。
+- 通知和 🎟️ 兌換特效都是 🎞️ **動畫**：一次顯示一張圖（PNG、GIF、影片），有人兌換、追隨、訂閱…或過了幾秒就換下一張。也可以自己做，例如兌換「餵老虎」→ 吃東西 → 3 秒後吃飽了。
 
 <img src="docs/images/alerts-zh.png" width="640" alt="直播畫面上的通知：圖在上和圖在左">
 
@@ -118,8 +119,9 @@ VTube Studio：在控制台按快捷鍵、開關表情、換模型；兌換特�
 | 歌單 | `http://localhost:3000/overlay/index.html` | 960×1470，在場景裡縮小到 50%（480×735） |
 | Clip 播放器 | `http://localhost:3000/clip-player/index.html` | 1920×1080 |
 | 聊天室 | `http://localhost:3000/overlay/chat.html?style=panel`（或 `bubble`、`list`、`row` 橫向一排） | 例如 960×1080（`row`：3840×200），縮小到 50% |
-| 通知 | `http://localhost:3000/overlay/alerts.html?layout=vertical`（或 `horizontal` 圖在左） | 800×600（`horizontal`：1600×300），縮小到 50% |
-| 兌換特效 | `http://localhost:3000/overlay/reward-effects.html` | 1920×1080，蓋住整個場景 |
+| 通知 | `http://localhost:3000/overlay/animation.html?m=alerts&layout=vertical`（或 `horizontal` 圖在左） | 800×600（`horizontal`：1600×300），縮小到 50% |
+| 兌換特效 | `http://localhost:3000/overlay/animation.html?m=effects` | 1920×1080，蓋住整個場景 |
+| 自己做的動畫 | 「🔔 通知」分頁 → ⚙ | 1920×1080，蓋住整個場景 |
 | 休息中卡片 | `http://localhost:3000/overlay/break.html` | 960×260，縮小到 50% |
 | 準備中卡片 | `http://localhost:3000/overlay/break.html?card=opening` | 960×260，縮小到 50% |
 

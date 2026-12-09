@@ -21,6 +21,21 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   - 跳過點歌的話，「🎵 點歌佇列」上方會寫「**點歌還沒設定**」，按「**設定點歌 →**」就從點歌的部分繼續。
   - 最後一頁列出其他每個功能，各有「**打開分頁**」和「**使用說明**」。
   - 精靈的說明也更新了：Twitch 授權列出所有權限，點歌的步驟改叫「點歌 1～6」。
+- **🎞️ 動畫**：在「🔔 通知」分頁自己做動畫：在直播畫面上顯示圖片（PNG、GIF 或影片，可以加音效和文字），
+  觀眾兌換頻道點數、追隨、訂閱、贈訂、送小奇點、揪團，或經過幾秒後，就切換成另一個畫面。例如兌換「餵老虎」→ 吃東西
+  → 3 秒後吃飽了 → 兌換「摸摸頭」→ 回到待機。每個動畫有自己的 OBS 來源；編輯時會畫出狀態流程圖
+  （說明：[docs/tabs/alerts_zh_TW.md](docs/tabs/alerts_zh_TW.md)）。
+  - 每個動畫可以選**轉場**：彈出、淡入淡出、往上滑入，或「無」（直接切換，適合同一張圖的不同畫格）。
+    顯示方式可以是全畫面或通知卡片；卡片可以關掉外框和背景，只顯示圖片和文字。
+  - 目前的狀態沒有符合的切換條件時，兌換會退還點數；畫面還在播放時進來的會排隊等候。
+  - 「🔔 通知」和「🎟️ 兌換特效」現在是內建的兩個動畫（結構固定），設定會自動搬過去（`alerts.json` 和
+    `reward-effects.json` 不會被改）。OBS 裡的來源不用改：舊的網址仍然可以用。
+  - 「🔔 通知」分頁變短了：每個動畫一行，「✎ 編輯」在那一行下面展開；網址和素材資料夾移到「⚙ 設定」。
+
+#### 改變
+
+- **兌換特效拿掉了「同時兩個」的設定**：一次播一個，新的兌換排隊等候，輪到它時再播（原本設成「一起播放」或「跳過新的」的，
+  都改成依序播放）。
 
 ### English
 
@@ -34,6 +49,24 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   - The last page lists every other feature, each with **Open tab** and **How-to**.
   - The wizard's text is up to date too: the Twitch step lists every permission, and the song steps are now
     "Song requests 1–6".
+- **🎞️ Animations**: make your own moving pictures in the 🔔 Alerts tab: one picture at a time (PNG, GIF or video,
+  with a sound and words if you like) that changes when someone redeems a channel-point reward, follows / subs /
+  gifts / cheers / raids, or after a few seconds. E.g. redeem "Feed" → eating → full 3 seconds later → redeem "Pet" →
+  idle again. Each one has its own OBS source; the editor draws it as boxes and arrows
+  ([docs/tabs/alerts.md](docs/tabs/alerts.md)).
+  - Each one picks its **transition**: pop, fade, slide up, or none (an instant swap, for frames of one picture).
+    It shows over the whole scene or as an alert card; a card can turn off its outline and background, leaving just the
+    picture and words.
+  - A redemption with no way on from the state showing is refunded; one that comes while a state is still playing waits.
+  - 🔔 Alerts and 🎟️ Reward effects are animations now too, and your settings move over by themselves (`alerts.json`
+    and `reward-effects.json` are left as they were). OBS sources don't need changing: the old addresses still work.
+  - 🔔 Alerts and 🎟️ Reward effects are the two built-in ones and keep their shape (no states to add or remove).
+  - The 🔔 Alerts tab is shorter: one line per animation, **✎ Edit** opens it under its line; addresses and the folder are in ⚙.
+
+#### Changed
+
+- **Reward effects lost the "Two at once" setting**: one at a time, and a new redemption waits its turn (ones set to
+  "play together" or "skip the new one" now play one after the other).
 
 ---
 

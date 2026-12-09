@@ -157,8 +157,8 @@ vtuber-song-queue/
 │                          Each reward (VTS_OUTFIT_REWARDS [{ id, mode, hotkey }]): hotkey (its own, at once) / pick (the
 │                          pick card shared with outfits.js, the older one first) / wheel (giveaway.showWheel, pressed when
 │                          shown). Can't go → waits on the card. Pressed → done; time limit presses the ⭐ default
-│   ├── alerts.js          🔔 Alerts from chat-log records (follow / sub / gift / cheer / raid); alerts.json
-│   ├── reward-effects.js  🎟️ Reward effects: a reward plays sounds / a picture (queue, pause, done / refund); reward-effects.json.
+│   ├── animations.js      🎞️ Animations: state machines (states = picture / sound / words; rows = reward or event → state; timed moves);
+│   │                      🔔 alerts and 🎟️ reward effects are two built-in machines; queue, pause, done / refund; animations.json
 │                          An effect can press a VTS hotkey (vts, vtsName, vtsBack); hotkey only = no overlay message,
 │                          over after `seconds`, refunded while VTS isn't connected
 │   ├── reward-uses.js     🎟️ Rewards tab: each reward's main use (song / random + tabs / outfit, in .env); moved() for takeovers
@@ -178,8 +178,8 @@ vtuber-song-queue/
 ├── setup/                 Web setup wizard (index.html, setup.css, setup.js, i18n.js — EN + zh-TW); Twitch required, 點歌 optional
 ├── overlay/index.html     OBS Browser Source — song queue, in the overlay theme (Neon: cyberpunk dark/neon)
 ├── overlay/chat.html      OBS Browser Source — the chat on stream (?style=panel | bubble | list | row)
-├── overlay/alerts.html    OBS Browser Source — 🔔 alerts, one at a time (?layout=vertical 800×600 | horizontal 1600×300)
-├── overlay/reward-effects.html  OBS Browser Source — 🎟️ reward effects over the whole scene (1920×1080)
+├── overlay/animation.html OBS Browser Source — one 🎞️ animation (?m=<id>): scene look 1920×1080, or alert card
+│                          (?layout=vertical 800×600 | horizontal 1600×300); alerts.html / reward-effects.html open it
 ├── overlay/break.html     OBS Browser Source — "休息中 / ON BREAK" card; ?card=opening "準備中 / STARTING SOON" (?min=N / ?at=HH:MM count down)
 ├── dashboard/index.html   Streamer control panel — tabs (Song Queue: 2×2 panels, drag/drop, history, manual add; Leihu; Chat), ⚙ per tab
 ├── dashboard/links.html   YouTube link finder review page
@@ -207,7 +207,7 @@ vtuber-song-queue/
 
 **Never commit** (all gitignored): `.env`, `google-credentials.json`, `song-cache.json`,
 `setup-progress.json`, `queue-state.json`, `song-links.json`, `leihu-home.json`, `chat-logs/`, `link-search.json`, `package-lock.json`,
-`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `stream-modes.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`, `giveaways.json`,
+`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `stream-modes.json`, `animations.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`, `giveaways.json`,
 `reward-effects.json`, `alert-media/`, `logs/`, `.env` backups.
 `setup-progress.json`, `queue-state.json` and `package-lock.json` contain personal info.
 
@@ -255,16 +255,37 @@ vtuber-song-queue/
   and the app's own PATCH response
 - Each reward's main use is reward-uses.js (`useOf` = `roleOf`): one of TWITCH_REWARD_ID (always one: `change`
   refuses to take it away, choosing 🎤 elsewhere moves it), TWITCH_RANDOM_REWARDS, OUTFIT_REWARDS, VTS_OUTFIT_REWARDS. A 🎟️ effect
-  (reward-effects.json) can sit on any reward; with a main use, reward-effects.js only plays (`settleIfOurs`):
-  done / refund is the main use's
+  (a state of the 🎟️ Reward effects animation) or any animation row can use any reward; with a main use, animations.js
+  only plays (`report` → `hasMainUse`): done / refund is the main use's
 - Takeover of a reward made on Twitch (🎟️ Rewards tab): `startTakeover` creates a
   disabled copy (`copyOf`: cost, prompt, color, text input, skip-queue, limits, cooldown — the icon
   can't be set by apps) named `<title> (new)` (titles must be unique). The streamer deletes the
   original on Twitch; `channel.channel_points_custom_reward.remove` (or "I've deleted it", or
   `listRewards` noticing it's gone) runs `finishTakeover`: the copy gets the original's title and
-  enabled / paused state, and its use (`reward-uses.moved`) and effect (`reward-effects.moveReward`) switch to it.
+  enabled / paused state, and its use (`reward-uses.moved`) and animation rows (`animations.moveReward`) switch to it.
   reward-takeovers.json keeps finished ones so ending-credits.js still counts the old ID as song
   requests. `cancelTakeover` deletes the copy
+
+### 🎞️ Animations (animations.js, overlay/animation.html, the 🔔 Alerts tab)
+- A machine: states (picture / sounds / words / place / size / VTS hotkey / `after`) and rows (`reward` or `event` + `min` →
+  state), checked top-down, first match wins. `after: { seconds, to }` = moves on by itself (0 = when the overlay says its
+  sound / video ended, fallback 70 s); `after: null` = stays. Look: `scene` (1920×1080, place/size) or `card` (the old alert
+  card, ?layout=; any custom machine, alerts always card, effects always scene). `frame: false` = a card without its
+  outline / background (.alert.plain: picture + words only). `transition` per machine:
+  pop / fade / slide / none (none: swapTo puts the new state in hidden, waits for its picture (img.decode / video loadeddata, at most 4 s), then shows it and removes the old one in the same animation frame — never blank, never both; edits / reconnects (resume) swap the same way; the card look stacks cards in one grid cell so a hidden or leaving card never pushes the shown one aside). One state at a time per machine ("play together" was dropped, 2026.12-3).
+- Built-ins: `alerts` (idle → event rows → kind states → idle; big version = its own state with a higher `min` row above)
+  and `effects` (idle → reward rows → one state per reward). Made the first time from alerts.json / reward-effects.json
+  (read only, kept: master still works with them); names are stored empty and the dashboard words them in its language.
+  Their shape is fixed (`fixedShape`): same states, rows, targets and look; only each state's look / sounds / seconds and
+  each row's on / min change. States come and go only through the 🎟️ Rewards tab (attach / detach). The dashboard shows
+  them without diagram, ＋ state or rows: each state with the row that leads to it ("Shows on …", from).
+- The editor opens inside its machine's line (`.an-editor`); status pushes redraw only the line heads.
+- A redemption reaching a machine: a row from the current state → move; none and the state is timed → waits
+  its turn, none and it stays → refund. Held (paused, a mode's ⏸ when `modePause`, no overlay open) →
+  waits (20 max; events dropped after 2 min). Done when the state it led to ends (a resting one: at once). One redemption
+  in several machines: a claim counts them down — done if any played it, else refund; a main use settles it instead.
+- Overlays subscribe with `{type: 'anim-subscribe', machine}` and get what shows now (`resume`, no sound); they report
+  `anim-ended` for "when its sound ends" states. Restart = every machine at its start state.
 
 ### Queue state (queue.js)
 - `nowPlaying`, `queue[]`, `playedSongs[]`, `pending[]` (weak/unmatched requests for review)
@@ -688,16 +709,15 @@ register it in index.js.
 | POST | `/api/vts/outfits/drop` | `{ id, refund }` — refund a waiting redemption, or just close its card |
 | POST | `/api/vts/outfits/keep` | Stop the time limit |
 | POST | `/api/vts/outfits/settings` | `{ clothes?: [{ id, name }], default?: cloth id or '', minutes?, reward?: { id, mode?: hotkey/pick/wheel, hotkey? } }` (VTS_OUTFIT_* in .env) |
-| GET | `/api/alerts` | 🔔 Per-kind settings (sound '@default' = defaultSound), alert-media files and folder, the latest alerts (alerts.js) |
-| POST | `/api/alerts/settings` | `{ defaultSound?, kinds?: { follow?: { on?, min?, seconds?, image?, sound?, volume?, bigAt?, bigSeconds?, bigImage?, bigSound? } } }` |
-| POST | `/api/alerts/test` | `{ kind, big? }` — a made-up alert on stream only |
-| POST | `/api/alerts/replay` | `{ id }` — show a recent alert again |
-| POST | `/api/alerts/skip` | End the alert showing now |
-| GET | `/api/reward-effects` | 🎟️ `{ state, together, volume, effects, modePaused, overlays, playing, queue, sounds, pictures, folder }` (reward-effects.js) |
-| POST | `/api/reward-effects/settings` | `{ state?: on/paused/off, together?: queue/overlap/skip, volume?, effects?: [{ rewardId, title, on, sounds, image, place, size, seconds, volume, showName, vts, vtsName, vtsBack }] }` |
-| POST | `/api/reward-effects/test` | `{ rewardId }` — plays it on stream only |
-| POST | `/api/reward-effects/skip` | End the ones playing (done) |
-| POST | `/api/reward-effects/clear` | Refund the waiting ones |
+| GET | `/api/animations` | 🎞️ `{ defaultSound, folder, modePaused, sounds, pictures, machines: [{ …machine, live: { current, overlays, held, queue, recent } }] }` (animations.js) |
+| POST | `/api/animations/settings` | `{ defaultSound? }` ('' none, '@chime', a sound file) |
+| POST | `/api/animations/machine` | A machine, whole or in part: `{ id?, name?, look: scene/card (custom only), frame, transition: pop/fade/slide/none, state: on/paused/off, modePause, volume, start, states: [{ id, name, picture ('' / '@reward' / file), sounds ('@default' / '@chime' / files), words: none/name/alert/alertBig, place, size, volume, vts, vtsName, vtsBack, after: { seconds (0 = when its sound ends), to } | null, rows: [{ on, reward+title | event+min, to }] }] }`; no id = a new one |
+| POST | `/api/animations/delete` | `{ id }` (not the built-in two) |
+| POST | `/api/animations/test` | `{ id, state }` — shows that state now with a made-up viewer, on stream only |
+| POST | `/api/animations/replay` | `{ id, recent }` — a recent one again (as a test) |
+| POST | `/api/animations/skip` | `{ id }` — the timed state showing ends now (its redemption is done) |
+| POST | `/api/animations/clear` | `{ id }` — refund the waiting ones |
+| GET | `/api/animations/icon/:id` | A reward's icon on Twitch (the picture '@reward'), fetched once |
 | GET | `/api/logs` | `{ folder }` — this run's log folder (app-log.js) |
 | POST | `/api/logs/open` | Opens this run's log folder in File Explorer on the PC |
 | GET | `/api/chat/days` | Days with a chat log, newest first |
@@ -846,7 +866,7 @@ See `.env.example` for full descriptions.
 - Don't add tests that load `queue.js` or `sheets.js` unstubbed from the repo root: they write
   `queue-state.json` / `song-cache.json` there. Tests point `LEIHU_LINKS_FILE` at a temp file so
   `song-links.json` is never touched; likewise `QUEUE_STATE_FILE`, `CHAT_LOG_DIR`, `ENDING_CREDITS_FILE`,
-  `REWARD_TAKEOVERS_FILE`, `STREAM_SESSION_FILE`
+  `REWARD_TAKEOVERS_FILE`, `STREAM_SESSION_FILE`, `ANIMATIONS_FILE` (+ `ALERTS_FILE`, `REWARD_EFFECTS_FILE`, `ALERT_MEDIA_DIR`)
 
 ---
 

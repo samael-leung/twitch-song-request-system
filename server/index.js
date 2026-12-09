@@ -43,8 +43,7 @@ const singCheck = require('./sing-check');
 const outfits = require('./outfits');
 const vtubeStudio = require('./vtube-studio');
 const vtsOutfits = require('./vts-outfits');
-const alerts = require('./alerts');
-const rewardEffects = require('./reward-effects');
+const animations = require('./animations');
 const streamApp = require('./stream-app');
 const streamSession = require('./stream-session');
 const { generateIfMissing: generateSponsorVoice } = require('./sponsor-voice');
@@ -88,7 +87,7 @@ app.use('/overlay', express.static(path.join(__dirname, '..', 'overlay')));
 app.use('/dashboard', express.static(path.join(__dirname, '..', 'dashboard')));
 app.use('/setup', express.static(path.join(__dirname, '..', 'setup')));
 app.use('/clip-player', express.static(path.join(__dirname, '..', 'clip-player')));
-app.use('/alert-media', express.static(alerts.MEDIA_DIR));   // the alerts' pictures and sounds (alerts.js)
+app.use('/alert-media', express.static(animations.MEDIA_DIR));   // the animations' pictures and sounds (animations.js)
 app.use('/shared', express.static(path.join(__dirname, '..', 'shared')));   // language helper + strings
 app.use('/docs', express.static(path.join(__dirname, '..', 'docs')));       // starter guide, song list template
 
@@ -238,8 +237,7 @@ chatMod.setRaidListener(raidSuggest.onRaid);
 outfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 vtubeStudio.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 vtsOutfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
-alerts.init(msg => sendAlerts(msg));
-rewardEffects.init({ toOverlays: msg => sendEffects(msg), toDashboards: msg => sendChat(msg) });
+animations.init({ send: msg => sendAnimation(msg), toDashboards: msg => sendChat(msg) });
 // 🎁 Giveaways: tickets checked with giveaway-check.js, settled and paused through redemptions.js, lines posted as you
 giveaway.init({
   groupsOf: (userId, needed) => require('./giveaway-check').groupsOf(userId, needed),
@@ -255,7 +253,7 @@ giveaway.init({
   toOverlays: (msg) => sendGiveaway(msg),
   toPreview: (msg) => sendGiveawayPreview(msg),
   avatars: (ids) => require('./giveaway-check').avatarsOf(ids),
-  soundFiles: () => alerts.files().filter(f => /\.(mp3|wav|ogg|m4a)$/i.test(f)),
+  soundFiles: () => animations.files().filter(f => /\.(mp3|wav|ogg|m4a)$/i.test(f)),
 });
 
 // Returns the matching random-reward config object if the given rewardId is
@@ -1267,41 +1265,23 @@ app.post('/api/bot/preview', botRoute(async req => ({ text: await bot.preview({
   text: String(req.body?.text || ''), id: String(req.body?.id || ''), query: String(req.body?.query || ''),
 }) })));
 
-// 🔔 Alerts (server/alerts.js): settings, the alert-media files, the latest alerts; test, replay, skip
-app.get('/api/alerts', (req, res) => res.json(alerts.status()));
-app.post('/api/alerts/settings', (req, res) => {
+// 🎞️ Animations (server/animations.js): machines (alerts and reward effects are two of them), the alert-media files;
+// test a state, replay a recent one, skip, clear the waiting ones
+const animRoute = (fn) => (req, res) => {
   try {
-    res.json(alerts.update(req.body || {}));
+    res.json(fn(req.body || {}));
   } catch (err) {
     res.status(err.messageCode ? 400 : 500).json(errorBody(err));
   }
-});
-app.post('/api/alerts/test', (req, res) => {
-  try {
-    res.json({ ok: true, alert: alerts.test(String(req.body.kind || ''), !!req.body.big) });
-  } catch (err) {
-    res.status(err.messageCode ? 400 : 500).json(errorBody(err));
-  }
-});
-app.post('/api/alerts/replay', (req, res) => res.json({ ok: !!alerts.replay(String(req.body.id || '')) }));
-app.post('/api/alerts/skip', (req, res) => { alerts.skip(); res.json({ ok: true }); });
-
-// 🎟 Reward effects (server/reward-effects.js): settings, the queue; test, skip, clear
-app.get('/api/reward-effects', (req, res) => res.json(rewardEffects.status()));
-app.post('/api/reward-effects/settings', (req, res) => {
-  try {
-    res.json(rewardEffects.update(req.body || {}));
-  } catch (err) {
-    res.status(err.messageCode ? 400 : 500).json(errorBody(err));
-  }
-});
-app.post('/api/reward-effects/test', (req, res) => {
-  try {
-    res.json({ ok: true, effect: rewardEffects.test(String(req.body.rewardId || '')) });
-  } catch (err) {
-    res.status(err.messageCode ? 400 : 500).json(errorBody(err));
-  }
-});
+};
+app.get('/api/animations', (req, res) => res.json(animations.status()));
+app.post('/api/animations/settings', animRoute(b => animations.settings(b)));
+app.post('/api/animations/machine', animRoute(b => animations.saveMachine(b)));
+app.post('/api/animations/delete', animRoute(b => animations.deleteMachine(String(b.id || ''))));
+app.post('/api/animations/test', animRoute(b => ({ ok: true, shown: animations.test(String(b.id || ''), String(b.state || '')) })));
+app.post('/api/animations/replay', animRoute(b => ({ ok: !!animations.replay(String(b.id || ''), String(b.recent || '')) })));
+app.post('/api/animations/skip', animRoute(b => animations.skip(String(b.id || ''))));
+app.post('/api/animations/clear', animRoute(b => animations.clear(String(b.id || ''))));
 // '@reward': the reward's icon on Twitch, fetched once (Twitch's image server only) and kept
 const rewardIcons = new Map();   // icon URL → { type, body }
 let rewardIconUrls = new Map();  // reward ID → icon URL, from the latest rewards list
@@ -1312,7 +1292,7 @@ async function rewardIconUrl(id, fresh = false) {
   }
   return rewardIconUrls.get(id) || '';
 }
-app.get('/api/reward-effects/icon/:id', async (req, res) => {
+app.get('/api/animations/icon/:id', async (req, res) => {
   try {
     const url = await rewardIconUrl(req.params.id);
     if (!/^https:\/\/static-cdn\.jtvnw\.net\//.test(url)) return res.status(404).end();
@@ -1323,12 +1303,10 @@ app.get('/api/reward-effects/icon/:id', async (req, res) => {
     const icon = rewardIcons.get(url);
     res.set('Content-Type', icon.type).set('Cache-Control', 'no-cache').send(icon.body);
   } catch (err) {
-    console.error('[reward-effects] Could not get a reward icon:', err.message);
+    console.error('[animations] Could not get a reward icon:', err.message);
     res.status(404).end();
   }
 });
-app.post('/api/reward-effects/skip', (req, res) => { rewardEffects.skip(); res.json(rewardEffects.status()); });
-app.post('/api/reward-effects/clear', (req, res) => { rewardEffects.clear(); res.json(rewardEffects.status()); });
 
 // 🎟️ Rewards tab: every reward (with its main use and whether it has an effect), what each is for
 // (reward-uses.js), its effect, and taking over one made on Twitch ({ id, action: 'start' | 'finish' | 'cancel' })
@@ -1336,7 +1314,7 @@ app.get('/api/rewards', async (req, res) => {
   try {
     const list = await redemptions.listRewards();
     rewardIconUrls = new Map(list.rewards.map(r => [r.id, r.icon]));   // a changed icon on Twitch: the new one from now
-    res.json({ ...list, rewards: list.rewards.map(r => ({ ...r, effect: rewardEffects.hasEffect(r.id) })) });
+    res.json({ ...list, rewards: list.rewards.map(r => ({ ...r, effect: animations.hasEffect(r.id), machines: animations.machinesFor(r.id) })) });
   } catch (err) {
     res.status(500).json(errorBody(err));
   }
@@ -1357,7 +1335,7 @@ app.post('/api/rewards/use', (req, res) => {
 app.post('/api/rewards/effect', (req, res) => {
   try {
     const { id, title, on } = req.body || {};
-    res.json(on ? rewardEffects.attach(String(id || ''), title) : rewardEffects.detach(String(id || '')));
+    res.json(on ? animations.attach(String(id || ''), title) : animations.detach(String(id || '')));
   } catch (err) {
     res.status(err.messageCode ? 400 : 500).json(errorBody(err));
   }
@@ -1394,11 +1372,12 @@ function sendChat(msg) {
   }
 }
 
-// Alerts go to the alert overlays (overlay/alerts.html) and the dashboards (their list of the latest)
-// Reward effects go to the reward-effects overlays (overlay/reward-effects.html)
-function sendEffects(msg) {
+// An animation machine's states go to its overlays (overlay/animation.html?m=); dashboards get the machines' status
+function sendAnimation(msg) {
   const str = JSON.stringify(msg);
-  for (const client of wss.clients) if (client.wantsEffects && client.readyState === 1) client.send(str);
+  for (const client of wss.clients) {
+    if (client.animMachine === msg.machine && client.readyState === 1) client.send(str);
+  }
 }
 // 🎁 Giveaway draws go to the giveaway overlays (overlay/giveaway.html)
 function sendGiveaway(msg) {
@@ -1411,14 +1390,7 @@ function sendGiveawayPreview(msg) {
   for (const client of wss.clients) if (client.wantsGiveawayPreview && client.readyState === 1) client.send(str);
 }
 const countGiveawayPreviews = () => giveaway.previewWindows([...wss.clients].filter(c => c.wantsGiveawayPreview && c.readyState === 1).length);
-const countEffectOverlays = () => rewardEffects.setOverlays([...wss.clients].filter(c => c.wantsEffects && c.readyState === 1).length);
-
-function sendAlerts(msg) {
-  const str = JSON.stringify(msg);
-  for (const client of wss.clients) {
-    if ((client.wantsAlerts || client.wantsChat) && client.readyState === 1) client.send(str);
-  }
-}
+const countAnimOverlays = (id) => animations.setOverlays(id, [...wss.clients].filter(c => c.animMachine === id && c.readyState === 1).length);
 
 // ── WebSocket (overlay + clip-player + dashboard) ────────────────────────────
 wss.on('connection', (ws, req) => {
@@ -1429,17 +1401,20 @@ wss.on('connection', (ws, req) => {
       const msg = JSON.parse(data.toString());
       if (msg.type === 'media-ended') mediaQueue.onEnded(msg.mediaId);
       if (msg.type === 'chat-subscribe') ws.wantsChat = true;
-      if (msg.type === 'alerts-subscribe') ws.wantsAlerts = true;
-      if (msg.type === 'reward-effects-subscribe') { ws.wantsEffects = true; countEffectOverlays(); }
+      if (msg.type === 'anim-subscribe' && typeof msg.machine === 'string') {
+        ws.animMachine = msg.machine;
+        const now = countAnimOverlays(msg.machine);   // what it shows now
+        if (now) ws.send(JSON.stringify(now));
+      }
       if (msg.type === 'giveaway-subscribe' && msg.preview) {   // 🧪 the dry run's preview window: its own stage
         ws.wantsGiveawayPreview = true;
         countGiveawayPreviews();
         for (const m of giveaway.previewMessages()) ws.send(JSON.stringify(m));
       } else if (msg.type === 'giveaway-subscribe') { ws.wantsGiveaway = true; ws.send(JSON.stringify({ type: 'giveaway-stage', stage: giveaway.stageView() })); }
-      if (msg.type === 'reward-effect-ended') rewardEffects.ended(String(msg.id || ''));
+      if (msg.type === 'anim-ended') animations.ended(String(msg.machine || ''), String(msg.run || ''));
     } catch {}
   });
-  ws.on('close', () => { if (ws.wantsEffects) countEffectOverlays(); if (ws.wantsGiveawayPreview) countGiveawayPreviews(); });
+  ws.on('close', () => { if (ws.animMachine) countAnimOverlays(ws.animMachine); if (ws.wantsGiveawayPreview) countGiveawayPreviews(); });
 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
@@ -1469,16 +1444,15 @@ async function start() {
   }
 
   generateSponsorVoice();
-  // Every new chat-log record may be an alert (a follow, sub, gift, cheer, raid, chosen redemption)
+  // Every new chat-log record may move an animation (a follow, sub, gift, cheer, raid, a reward it uses)
   const sendChatAndAlert = (msg) => {
     sendChat(msg);
     if (msg.type !== 'chat') return;
-    try { alerts.fromRecord(msg.record); } catch (err) { console.error('[alerts] Could not make an alert:', err.message); }
-    try { rewardEffects.fromRecord(msg.record); } catch (err) { console.error('[reward-effects] Could not start an effect:', err.message); }
+    try { animations.fromRecord(msg.record); } catch (err) { console.error('[animations] Could not move a machine:', err.message); }
   };
   await chatLog.init(sendChatAndAlert).catch(err => console.error('[chat-log] Could not read the chat log:', err.message));
   await raidSuggest.seed(chatLog).catch(err => console.error('[raid-suggest] Could not read raids from the chat logs:', err.message));
-  fs.mkdirSync(alerts.MEDIA_DIR, { recursive: true });
+  fs.mkdirSync(animations.MEDIA_DIR, { recursive: true });
   leihu.start();
 
   server.listen(PORT, () => {

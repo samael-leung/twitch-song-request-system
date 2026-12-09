@@ -10,8 +10,9 @@ the dashboard: **🎨 Look & overlays** (top, beside EN / 中文), with **Copy**
 | Song list | `/overlay/index.html` | 960 × 1470, scaled to 50% | below |
 | Clip player | `/clip-player/index.html` | 1920 × 1080, full screen, on top | below |
 | Chat on stream | `/overlay/chat.html?style=…` | e.g. 960 × 1080, scaled to 50% | below |
-| Alerts | `/overlay/alerts.html?layout=…` | 800 × 600 or 1600 × 300, scaled to 50% | [🔔 Alerts](../tabs/alerts.md) |
-| Reward effects | `/overlay/reward-effects.html` | 1920 × 1080, full screen, on top | [🔔 Alerts](../tabs/alerts.md#reward-effects) |
+| Alerts | `/overlay/animation.html?m=alerts&layout=…` | 800 × 600 or 1600 × 300, scaled to 50% | [🔔 Alerts](../tabs/alerts.md) |
+| Reward effects | `/overlay/animation.html?m=effects` | 1920 × 1080, full screen, on top | [🔔 Alerts](../tabs/alerts.md#reward-effects) |
+| Your own animations | `/overlay/animation.html?m=…` (🔔 Alerts → ⚙) | 1920 × 1080, full screen, on top | [🔔 Alerts](../tabs/alerts.md#set-up-once) |
 | 🎁 Giveaway | `/overlay/giveaway.html` | 1600 × 900, scaled to 50% | [🎁 Giveaway](../tabs/giveaway.md#set-up-once) |
 | On break / Starting soon | `/overlay/break.html` (`?card=opening`) | 960 × 260, scaled to 50% | below |
 | Prompter (tablet, not OBS) | `/prompter` | | [🎤 Leihu Singsing](../tabs/leihu.md#-prompter-lyrics-and-chat-on-a-tablet) |

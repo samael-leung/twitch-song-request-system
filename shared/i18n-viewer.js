@@ -47,11 +47,12 @@
         charity_donation: '{name} donated {amount} to {charity}!',
       },
     },
-    // 🔔 Alerts on stream (overlay/alerts.html); subs, gifts and raids use chatOverlay.notice
+    // 🔔 Alert cards on stream (overlay/animation.html); subs, gifts and raids use chatOverlay.notice
     alerts: {
       follow: '{name} followed!',
       cheer: ({ name, bits }) => `${name} cheered ${bits} bit${bits === 1 ? '' : 's'}!`,
       giftOne: '{name} gifted a sub!',
+      redeem: '{name} redeemed {reward}!',
     },
     // 🤖 Chat bot's variables (server/bot.js): $(uptime), $(followage)
     bot: {
@@ -188,6 +189,7 @@
       follow: '{name} 追隨了頻道！',
       cheer: ({ name, bits }) => `${name} 送出了 ${bits} 小奇點！`,
       giftOne: '{name} 送出了一份訂閱！',
+      redeem: '{name} 兌換了「{reward}」！',
     },
     bot: {
       offline: '現在沒有在直播',

@@ -109,8 +109,9 @@ sizes: [Overlays](docs/features/overlays.md).
 | Song list | `/overlay/index.html` | 960 × 1470, scaled to 50% |
 | Clip player (`!so`, `!watch`, `!tk`, `!endingtk`) | `/clip-player/index.html` | 1920 × 1080, on top |
 | Chat on stream (optional) | `/overlay/chat.html?style=panel` (`bubble`, `list`, `row`) | e.g. 960 × 1080, scaled to 50% |
-| Alerts (optional) | `/overlay/alerts.html?layout=vertical` (or `horizontal`) | 800 × 600 (1600 × 300), scaled to 50% |
-| Reward effects (optional) | `/overlay/reward-effects.html` | 1920 × 1080, on top |
+| Alerts (optional) | `/overlay/animation.html?m=alerts&layout=vertical` (or `horizontal`) | 800 × 600 (1600 × 300), scaled to 50% |
+| Reward effects (optional) | `/overlay/animation.html?m=effects` | 1920 × 1080, on top |
+| Your own animations (optional) | 🔔 Alerts tab → ⚙ | 1920 × 1080, on top |
 | 🎁 Giveaway (optional) | `/overlay/giveaway.html` | 1600 × 900, scaled to 50% |
 | On break / Starting soon (optional) | `/overlay/break.html` (`?card=opening`) | 960 × 260, scaled to 50% |
 
@@ -178,9 +179,10 @@ vtuber-song-queue/
 ├── reward-takeovers.json     ← rewards handed over to the app (🎟️ Rewards tab)
 ├── stream-session.json       ← when the stream last went live (Chat tab, what to announce)
 ├── stream-modes.json         ← 🎛 modes
-├── alerts.json               ← 🔔 alert settings
-├── reward-effects.json       ← 🎟️ reward effects
-├── alert-media/              ← your alert and reward-effect pictures and sounds
+├── animations.json           ← 🎞️ animations: 🔔 alerts, 🎟️ reward effects and your own
+├── alerts.json               ← 🔔 alert settings before 2026.12-3 (read once, kept)
+├── reward-effects.json       ← 🎟️ reward effects before 2026.12-3 (read once, kept)
+├── alert-media/              ← your animations' pictures and sounds
 ├── bot.json                  ← 🤖 bot commands and timers
 ├── mood-tags.json            ← 🎭 songs' mood tags and the running cost
 ├── mood-picks.jsonl          ← 🎭 the pick log (viewers' words: don't share it)

@@ -41,6 +41,7 @@ theme and language.
   `alert-media` folder (or a built-in chime); one default sound for all, unless a kind picks its own. Every sound file is evened out to the same loudness.
 - A **big version** from an amount up (e.g. raids from 50 viewers); a gift of several subs is one alert.
 - **▶ Test** shows on stream only — nothing goes to Twitch.
+- Alerts and 🎟️ reward effects are 🎞️ **animations**: one picture at a time (PNG, GIF, video) that changes when someone redeems, follows, subs… or after a few seconds. Make your own too, e.g. redeem "Feed" → eating → full 3 seconds later.
 
 <img src="docs/images/alerts-en.png" width="640" alt="Alerts on stream: picture above and picture on the left">
 
@@ -126,8 +127,9 @@ and adjustable text sizes that keep the layout. The dashboard works on a phone t
 | Song list | `http://localhost:3000/overlay/index.html` | 960×1470, scaled to 50% in your scene (480×735) |
 | Clip player | `http://localhost:3000/clip-player/index.html` | 1920×1080 |
 | Chat | `http://localhost:3000/overlay/chat.html?style=panel` (or `bubble`, `list`, `row` for one line) | e.g. 960×1080 (`row`: 3840×200), scaled to 50% |
-| Alerts | `http://localhost:3000/overlay/alerts.html?layout=vertical` (or `horizontal`, picture on the left) | 800×600 (`horizontal`: 1600×300), scaled to 50% |
-| Reward effects | `http://localhost:3000/overlay/reward-effects.html` | 1920×1080, over the whole scene |
+| Alerts | `http://localhost:3000/overlay/animation.html?m=alerts&layout=vertical` (or `horizontal`, picture on the left) | 800×600 (`horizontal`: 1600×300), scaled to 50% |
+| Reward effects | `http://localhost:3000/overlay/animation.html?m=effects` | 1920×1080, over the whole scene |
+| Your own animations | 🔔 Alerts tab → ⚙ | 1920×1080, over the whole scene |
 | On break card | `http://localhost:3000/overlay/break.html` | 960×260, scaled to 50% |
 | Starting soon card | `http://localhost:3000/overlay/break.html?card=opening` | 960×260, scaled to 50% |
 

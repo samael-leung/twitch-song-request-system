@@ -106,8 +106,9 @@ OBS 顯示層透過 WebSocket 即時更新
 | 歌單顯示層 | `/overlay/index.html` | 960 × 1470，縮小到 50% |
 | Clip Player（`!so`、`!watch`、`!tk`、`!endingtk`） | `/clip-player/index.html` | 1920 × 1080，最上層 |
 | 直播畫面上的聊天室（選用） | `/overlay/chat.html?style=panel`（`bubble`、`list`、`row`） | 例如 960 × 1080，縮小到 50% |
-| 通知（選用） | `/overlay/alerts.html?layout=vertical`（或 `horizontal`） | 800 × 600（1600 × 300），縮小到 50% |
-| 兌換特效（選用） | `/overlay/reward-effects.html` | 1920 × 1080，最上層 |
+| 通知（選用） | `/overlay/animation.html?m=alerts&layout=vertical`（或 `horizontal`） | 800 × 600（1600 × 300），縮小到 50% |
+| 兌換特效（選用） | `/overlay/animation.html?m=effects` | 1920 × 1080，最上層 |
+| 自己做的動畫（選用） | 「🔔 通知」分頁 → ⚙ | 1920 × 1080，最上層 |
 | 🎁 抽獎（選用） | `/overlay/giveaway.html` | 1600 × 900，縮小到 50% |
 | 休息中／準備中卡片（選用） | `/overlay/break.html`（`?card=opening`） | 960 × 260，縮小到 50% |
 
@@ -176,9 +177,10 @@ vtuber-song-queue/
 ├── reward-takeovers.json       ← 交給點歌系統管理的兌換項目（🎟️ 兌換分頁）
 ├── stream-session.json         ← 上次開台的時間（聊天室分頁的要宣讀標示）
 ├── stream-modes.json           ← 🎛 模式
-├── alerts.json                 ← 🔔 通知設定
-├── reward-effects.json         ← 🎟️ 兌換特效
-├── alert-media/                ← 你的通知和兌換特效的圖片、音效
+├── animations.json             ← 🎞️ 動畫：🔔 通知、🎟️ 兌換特效和自己做的
+├── alerts.json                 ← 2026.12-3 以前的 🔔 通知設定（讀一次，保留著）
+├── reward-effects.json         ← 2026.12-3 以前的 🎟️ 兌換特效（讀一次，保留著）
+├── alert-media/                ← 動畫的圖片、音效
 ├── bot.json                    ← 🤖 機器人的指令和定時訊息
 ├── mood-tags.json              ← 🎭 歌曲的心情標記和累計花費
 ├── mood-picks.jsonl            ← 🎭 選歌紀錄（有觀眾寫的話：不要分享）

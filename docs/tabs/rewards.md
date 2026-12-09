@@ -20,8 +20,9 @@ the app can mark its redemptions done or refund them.
     [🎵 Song Queue › ⚙ Settings](queue.md#-settings).
   - **🎁 Giveaway ticket**: set by its giveaway, not here; **⚙** opens it ([🎁 Giveaway](giveaway.md)).
   - or none.
-- **🎟️ Effect**: a sound or picture, on its own or on top of the main use (e.g. an outfit change with a sound).
-  **→ Effect settings** opens it in [🔔 Alerts](alerts.md#reward-effects).
+- **🎟️ Effect**: a sound or picture, on its own or on top of the main use (e.g. an outfit change with a sound): a state in
+  the 🎟️ Reward effects animation. **⚙** opens it in [🔔 Alerts](alerts.md#reward-effects). A reward your own animations
+  use says so under it (🎞️ Also moves …).
 - **Done / refund**: the main use decides (a song when it's sung or removed, an outfit when you pick one, a mood
   request when you refuse its pick); a reward with only an effect leaves it to the effect.
 
