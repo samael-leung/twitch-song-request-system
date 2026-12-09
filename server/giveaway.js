@@ -3,8 +3,8 @@
 //   - keyword: within one stream; a viewer types the keyword in chat, once each;
 //   - tickets: one stream or many (e.g. two weeks); viewers redeem ticket rewards (channel points),
 //     each ticket type with its own accepted groups and a limit per viewer over the whole event.
-// Viewer groups: follower, t1, t2, t3 (sub tiers), vip — taken literally (a Tier 3 sub isn't in t1),
-// checked once, when entering. A ticket from a viewer outside its groups, over its limit, or after the
+// Viewer groups: follower, t1, t2, t3 (sub tiers), vip, mod — taken literally (a Tier 3 sub isn't in t1),
+// checked once, when entering. While open, a ticket can gain groups, and lose one nobody in it has bought yet. A ticket from a viewer outside its groups, over its limit, or after the
 // giveaway closed is refunded, and chat says why.
 //
 // Prizes each draw from a pool: ticket types (or, for a keyword giveaway, groups), with a number of
@@ -41,7 +41,7 @@ const Cup = require('./giveaway-cup');
 const strings = require('../shared/i18n-viewer');
 
 const FILE = process.env.GIVEAWAYS_FILE || path.join(__dirname, '..', 'giveaways.json');   // tests use a temp file
-const GROUPS = ['follower', 't1', 't2', 't3', 'vip'];
+const GROUPS = ['follower', 't1', 't2', 't3', 'vip', 'mod'];
 const METHODS = ['keyword', 'tickets'];
 const GAMES = ['reel', 'wheel', 'tournament'];
 const LENGTHS = ['short', 'normal', 'long'];
@@ -247,18 +247,27 @@ function applyTicket(ticket, t) {
   }
 }
 
-// While open, only the limit (and the name, before its reward exists) can change
+// While open, only the limit and the groups can change: a group can be added any time, and taken out only while
+// nobody in it has bought this ticket (nor is one of this ticket's still waiting to be checked)
 function updateTicket(id, tid, t = {}) {
   const g = find(id);
   const ticket = g.tickets.find(x => x.id === tid);
   if (!ticket) throw bad('No such ticket.', {}, 'giveawayNotFound');
   if (!editable(g)) {
-    if (!collecting(g) || Object.keys(t).some(k => k !== 'limit')) throw locked();
+    if (!collecting(g) || Object.keys(t).some(k => k !== 'limit' && k !== 'groups')) throw locked();
+    if (t.groups !== undefined) {
+      const gone = ticket.groups.filter(x => !groupsList(t.groups).includes(x));
+      if (gone.some(x => usedGroups(g, ticket).includes(x))) throw bad('Someone in that group already has this ticket.', {}, 'giveawayGroupUsed');
+      if (gone.length && g.unchecked.some(u => u.ticket === ticket.id)) throw bad('Some of these tickets are still waiting to be checked.', {}, 'giveawayGroupWaiting');
+    }
   }
   applyTicket(ticket, t);
   changed();
   return ticket;
 }
+
+// The groups the people who bought this ticket were in (when they bought it)
+const usedGroups = (g, t) => GROUPS.filter(x => g.entries.some(e => e.ticket === t.id && (e.groups || []).includes(x)));
 
 function removeTicket(id, tid) {
   const g = find(id);
@@ -568,6 +577,7 @@ async function chatGroups(event, needed) {
   const groups = new Set();
   for (const b of badges) {
     if (b.set_id === 'vip') groups.add('vip');
+    if (b.set_id === 'moderator') groups.add('mod');
     if (b.set_id === 'subscriber') {
       const v = Number(b.id) || 0;
       groups.add(v >= 3000 ? 't3' : v >= 2000 ? 't2' : 't1');
@@ -1377,6 +1387,7 @@ function view(g) {
   const tickets = g.tickets.map(t => ({
     ...t, entries: g.entries.filter(e => e.ticket === t.id).length,
     people: new Set(g.entries.filter(e => e.ticket === t.id).map(e => e.userId)).size,
+    usedGroups: usedGroups(g, t),   // can't be taken out while open
   }));
   const prizes = g.prizes.map(p => {
     const pool = poolOf(g, p);
@@ -1412,7 +1423,8 @@ async function avatarsOf(ids) {
 function panelOf(g) {
   return {
     name: g.name, method: g.method, state: g.state, keyword: g.keyword ? g.keyword.text : '',
-    tickets: g.tickets.map(t => ({ name: t.name, cost: t.cost })),
+    groups: g.keyword ? g.keyword.groups : [],   // a keyword giveaway: who may enter
+    tickets: g.tickets.map(t => ({ name: t.name, groups: t.groups, limit: t.limit })),
     prizes: g.prizes.map(p => ({ name: p.name, winners: p.winners })),
     entries: g.entries.length, people: countPeople(g), closeAt: g.closeAt,
   };

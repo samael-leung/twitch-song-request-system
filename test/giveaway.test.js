@@ -350,3 +350,41 @@ test('👕 a VTube Studio cloth wheel plays on the overlay only while it shows n
   assert.strictEqual(fake.stages.at(-1).show, 'panel', 'null leaves a giveaway alone');
 });
 
+
+test('mods: a group of their own; while open a ticket can gain groups, and lose one nobody in it has bought', async () => {
+  setup({ groups: { mia: ['mod'], ben: ['t3'], amy: ['follower'] } });
+  const { g, all, top } = await ticketGiveaway();
+  gv.onRedemption(redeem(top.rewardId, 1, 'mia'));   // T3／VIP: not for mods yet
+  await settle(g);
+  assert.deepStrictEqual(fake.settled.at(-1), ['red1', 'refund']);
+  assert.deepStrictEqual(gv.updateTicket(g.id, top.id, { groups: ['t3', 'vip', 'mod'] }).groups, ['t3', 'vip', 'mod'], 'added while open');
+  gv.onRedemption(redeem(top.rewardId, 2, 'mia'));
+  gv.onRedemption(redeem(top.rewardId, 3, 'ben'));
+  await settle(g);
+  assert.deepStrictEqual(get(g.id).entries.map(e => [e.name, e.groups]), [['MIA', ['mod']], ['BEN', ['t3']]]);
+  assert.deepStrictEqual(get(g.id).tickets[1].usedGroups, ['t3', 'mod']);
+  assert.throws(() => gv.updateTicket(g.id, top.id, { groups: ['vip', 'mod'] }), { messageCode: 'giveawayGroupUsed' }, 'a T3 sub has one');
+  assert.throws(() => gv.updateTicket(g.id, top.id, { groups: ['t3', 'vip'] }), { messageCode: 'giveawayGroupUsed' }, 'a mod has one');
+  assert.deepStrictEqual(gv.updateTicket(g.id, top.id, { groups: ['t3', 'mod'] }).groups, ['t3', 'mod'], 'no VIP bought it: VIP can go');
+  assert.throws(() => gv.updateTicket(g.id, top.id, { cost: 1 }), { messageCode: 'giveawayLocked' }, 'the rest stays locked');
+  // One still waiting to be checked (Twitch was out of reach): groups can only be added
+  fake.failCheck = true;
+  gv.onRedemption(redeem(all.rewardId, 4, 'amy'));
+  await settle(g);
+  assert.throws(() => gv.updateTicket(g.id, all.id, { groups: ['follower', 't1', 't2', 't3'] }), { messageCode: 'giveawayGroupWaiting' });
+  assert.ok(gv.updateTicket(g.id, all.id, { groups: ['follower', 't1', 't2', 't3', 'vip', 'mod'] }).groups.includes('mod'));
+  await gv.close(g.id);
+  assert.throws(() => gv.updateTicket(g.id, all.id, { groups: ['follower'] }), { messageCode: 'giveawayLocked' }, 'closed: locked');
+});
+
+test('a mod\'s badge puts them in the mod group (keyword)', async () => {
+  setup();
+  const g = gv.create({ name: '快抽', method: 'keyword' });
+  gv.update(g.id, { keyword: { text: '+1', groups: ['mod'] } });
+  gv.addPrize(g.id, { name: '貼圖', pool: ['mod'] });
+  await gv.open(g.id);
+  gv.onChat(chat('mia', '+1', [{ set_id: 'moderator', id: '1' }]));
+  gv.onChat(chat('vip', '+1', [{ set_id: 'vip', id: '1' }]));
+  await settle(g);
+  assert.deepStrictEqual(get(g.id).entries.map(e => [e.name, e.groups]), [['MIA', ['mod']]]);
+});

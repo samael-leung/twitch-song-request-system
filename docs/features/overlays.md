@@ -72,6 +72,8 @@ One place for what isn't a single tab's:
   the break card's. Overlays change at once and keep their size in OBS (bigger text, fewer songs in the same space).
   The chat's text size is under 💬 Chat → ⚙.
 - **Overlays**: panel opacity, brightness and **Overlay language** (English or 繁體中文).
+- **Chat language** (繁體中文 or English): the app's own lines in Twitch chat, e.g. 🎁 giveaway replies (tickets,
+  `!我的抽獎券`, winners) and the 🤖 bot's `$(uptime)` / `$(followage)`. 繁體中文 until you change it.
 - Each overlay's address and size, the version, and **📂 This run's logs**.
 
 **EN / 中文** switches the dashboard, the links page and the setup wizard together; the overlays follow **Overlay language**.

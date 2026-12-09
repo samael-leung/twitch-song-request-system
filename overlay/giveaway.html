@@ -33,16 +33,21 @@
 
   /* the open panel */
   #panel .panel { display: flex; flex-direction: column; gap: 18px; min-width: 900px; }
+  /* top to bottom: the name and its closing time, the prizes, how to enter (tickets: who, how many), the count */
   .p-title { font-family: var(--font-display); font-size: 64px; color: var(--title); line-height: 1.15; }
-  .p-how { font-size: 40px; color: var(--text); }
-  .p-how b { color: var(--accent); }
-  .p-tickets { display: flex; flex-wrap: wrap; gap: 12px; }
-  .chip { font-size: 32px; border: 2px solid var(--border); border-radius: 999px; padding: 6px 22px; background: rgba(var(--card-rgb), .6); }
-  .p-row { display: flex; align-items: baseline; gap: 28px; flex-wrap: wrap; }
-  .p-count { font-family: var(--font-display); font-size: 84px; color: var(--hot); line-height: 1; }
-  .p-close { font-size: 32px; color: var(--text-dim); }
-  .p-prizes { font-size: 34px; color: var(--text-strong); }
+  .p-close { font-size: 44px; font-weight: 700; color: var(--warn); margin-top: -8px; }
+  .p-close.over { color: var(--text-dim); font-weight: 400; }
+  .p-prizes { font-size: 40px; color: var(--text-strong); }
   .p-prizes span + span::before { content: ' · '; color: var(--text-dim); }
+  .p-how { font-size: 34px; color: var(--text); }
+  .p-how b { color: var(--accent); }
+  .p-tickets { display: flex; flex-direction: column; gap: 10px; }
+  .p-ticket { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 18px; font-size: 32px; border: 2px solid var(--border);
+    border-radius: 14px; padding: 8px 22px; background: rgba(var(--card-rgb), .6); }
+  .p-ticket b { color: var(--title); font-weight: 700; }
+  .p-ticket .who { color: var(--text-dim); }
+  .p-ticket .max { color: var(--accent); margin-left: auto; }
+  .p-count { font-family: var(--font-display); font-size: 84px; color: var(--hot); line-height: 1; white-space: pre; }   /* 🎟️ tickets   👥 people */
 
   /* a draw */
   .r-title { font-family: var(--font-display); font-size: 56px; color: var(--title); text-shadow: 0 0 8px rgba(var(--glow-rgb), calc(.35 * var(--glow-k))), 0 2px 4px rgba(0,0,0,.7); }
@@ -223,11 +228,19 @@ function showPanel(p) {
     ? esc(t('giveawayOverlay.enterKeyword', { keyword: '\u0000' })).replace('\u0000', `<b>${esc(p.keyword)}</b>`)
     : esc(t('giveawayOverlay.enterTickets'));
   const fresh = $('panel').hidden;
-  $('panel').innerHTML = `<div class="panel${fresh ? ' enter-in' : ''}"><div class="p-title">🎁 ${esc(p.name)}</div><div class="p-how">${how}</div>`
-    + (p.method === 'tickets' ? `<div class="p-tickets">${p.tickets.map(x => `<span class="chip">🎟️ ${esc(t('giveawayOverlay.ticket', { name: x.name, cost: x.cost }))}</span>`).join('')}</div>` : '')
-    + `<div class="p-row"><span class="p-count">${esc(t('giveawayOverlay.count', { entries: p.entries, people: p.people }))}</span>`
-    + `<span class="p-close">${p.state === 'open' ? (p.closeAt ? esc(t('giveawayOverlay.closes', { time: clock(p.closeAt) })) : '') : esc(t('giveawayOverlay.closed'))}</span></div>`
-    + `<div class="p-prizes">🏆 ${p.prizes.map(x => `<span>${esc(t('giveawayOverlay.prize', x))}</span>`).join('')}</div></div>`;
+  // Short names: 追隨・層一・層二・層三・VIP・劍鎚 (Follower·T1·T2·T3·VIP·Mod)
+  const groups = (list) => ['follower', 't1', 't2', 't3', 'vip', 'mod'].filter(g => (list || []).includes(g))
+    .map(g => t('giveawayOverlay.group.' + g)).join(t('giveawayOverlay.groupSep'));
+  const close = p.state !== 'open' ? `<div class="p-close over">${esc(t('giveawayOverlay.closed'))}</div>`
+    : p.closeAt ? `<div class="p-close">⏰ ${esc(t('giveawayOverlay.closes', { time: clock(p.closeAt) }))}</div>` : '';
+  const tickets = p.method === 'tickets'
+    ? `<div class="p-tickets">${p.tickets.map(x => `<div class="p-ticket"><b>🎟️ ${esc(x.name)}</b>`
+      + `<span class="who">👥 ${esc(groups(x.groups))}</span><span class="max">${esc(t('giveawayOverlay.limit', { n: x.limit }))}</span></div>`).join('')}</div>`
+    : (p.groups && p.groups.length ? `<div class="p-ticket"><span class="who">👥 ${esc(groups(p.groups))}</span></div>` : '');
+  $('panel').innerHTML = `<div class="panel${fresh ? ' enter-in' : ''}"><div class="p-title">🎁 ${esc(p.name)}</div>${close}`
+    + `<div class="p-prizes">🏆 ${p.prizes.map(x => `<span>${esc(t('giveawayOverlay.prize', x))}</span>`).join('')}</div>`
+    + `<div class="p-how">${how}</div>${tickets}`
+    + `<div class="p-count">${esc(t('giveawayOverlay.count', { entries: p.entries, people: p.people }))}</div></div>`;
   only('panel');
 }
 

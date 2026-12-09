@@ -128,7 +128,7 @@ router.post('/validate-client-id', async (req, res) => {
 // A setup from before one was added lacks it: the dashboard says so (GET /api/twitch/permissions)
 const SCOPES = ['channel:read:redemptions', 'channel:manage:redemptions', 'user:read:chat', 'user:write:chat', 'moderator:read:followers',
   'moderator:manage:banned_users', 'moderator:manage:shoutouts', 'channel:manage:raids', 'moderator:manage:chat_messages', 'bits:read',
-  'channel:read:subscriptions', 'channel:read:vips',   // these two: 🎁 giveaway tickets for subs / VIPs (giveaway-check.js)
+  'channel:read:subscriptions', 'channel:read:vips', 'moderation:read',   // these three: 🎁 giveaway tickets for subs / VIPs / mods (giveaway-check.js)
   'user:read:follows'];   // 🚀 raid suggestions: the channels you follow that are live (raid-suggest.js)
 
 // POST /setup/api/start-device-auth

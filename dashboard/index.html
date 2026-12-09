@@ -1044,6 +1044,8 @@
   .gv-entries { max-height: 16em; overflow: auto; font-size: calc(12px * var(--ts)); }
   .gv-entries div { display: flex; gap: 8px; align-items: center; }
   .gv-entries .chat-act { margin-left: auto; }
+  .gv-entries input[type=checkbox] { margin: 0; flex: none; }
+  .gv-pickbar { margin: 4px 0; }
   .gv-entries .gv-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gv-round .gv-text { font-weight: 700; }
   #gv-history-box[hidden] { display: none; }
@@ -1196,6 +1198,14 @@
       </select>
     </label>
     <p class="setting-hint" data-i18n="dash.set.overlayLangHint">Language viewers see on the overlays in OBS.</p>
+    <label class="setting">
+      <span class="setting-name" data-i18n="dash.set.chatLang">Chat language</span>
+      <select class="lang-select" id="chat-lang" onchange="saveChatLanguage()">
+        <option value="zh-TW">繁體中文</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+    <p class="setting-hint" data-i18n="dash.set.chatLangHint">Language of the app's own lines in chat.</p>
   </section>
   <!-- Every overlay's address for a Browser Source, with its size (the chat's styles: 💬 Chat → ⚙) -->
   <section>
@@ -2314,6 +2324,7 @@ async function loadSettings() {
     document.getElementById('leihu-auto').checked = settings.leihuAutoPrepare;
   document.getElementById('leihu-autostart').checked = settings.leihuAutoStart;
     document.getElementById('overlay-lang').value = settings.overlayLanguage || 'en';
+    document.getElementById('chat-lang').value = settings.chatLanguage || 'zh-TW';
     applyLook(settings);
   } catch(_) {}
 }
@@ -2447,6 +2458,21 @@ async function saveOverlayLanguage() {
     showToast(t('dash.toast.overlayLangSet', { name: sel.options[sel.selectedIndex].text }));
   } catch(_) {
     showToast(t('dash.toast.overlayLangFailed'), true);
+  }
+}
+
+// The app's own lines in chat (🎁 giveaway replies, the 🤖 bot's $(uptime) / $(followage) words)
+async function saveChatLanguage() {
+  const sel = document.getElementById('chat-lang');
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chatLanguage: sel.value }),
+    });
+    if (!res.ok) throw new Error('save failed');
+    showToast(t('dash.toast.chatLangSet', { name: sel.options[sel.selectedIndex].text }));
+  } catch(_) {
+    showToast(t('dash.toast.chatLangFailed'), true);
   }
 }
 
@@ -3785,7 +3811,10 @@ document.getElementById('reward-rows').addEventListener('click', async (e) => {
 // ── Chat on stream (overlay/chat.html) ── its three styles' addresses, and what it shows
 const CHAT_OVERLAY_STYLES = ['panel', 'bubble', 'list', 'row'];
 
-function paintChatOverlay(s) {
+let chatOverlayLast = null;   // drawn again in another UI language
+function paintChatOverlay(s = chatOverlayLast) {
+  if (!s) return;
+  chatOverlayLast = s;
   document.getElementById('co-urls').innerHTML = CHAT_OVERLAY_STYLES.map((style) => {
     const url = `${location.origin}/overlay/chat.html?style=${style}`;
     return `<div class="co-url"><b>${esc(t('dash.chat.overlayStyle.' + style))}</b><code title="${esc(url)}">${esc(url.slice(location.origin.length))}</code>`
@@ -4533,27 +4562,30 @@ function esc(s) {
 
 I18N.init();
 document.title = pageTitle();
+// Everything drawn by script (not data-i18n) is drawn again in the new language. Each on its own: one that fails
+// (its data not loaded yet) mustn't stop the rest — the tab you're on would stay in the old language.
 I18N.onChange(() => {
-  document.title = pageTitle();
-  paintRaidSuggest();
-  render();
-  paintBadges();
-  paintBulk();
-  paintLeihuView();
-  paintChatDays();
-  placeChat();   // draws the chat, and the panel button's words
-  paintChatMore();
-  paintRewards();
-  if (filteredSongs.length) renderSuggest();
-  if (!document.getElementById('node-warn').hidden) paintNodeWarning();
-  paintModeBar();
-  if (currentTab === 'modes') paintModes();
-  if (currentTab === 'alerts') { paintAlerts(); paintEffects(); }
-  paintLook();
-  paintSheetTabs();
-  paintWaiting();   // the held list's times
-  if (currentTab === 'bot') paintBot();
-  if (moodView.status) paintMood();
+  const redraw = [
+    () => { document.title = pageTitle(); },
+    paintRaidSuggest,
+    render, paintBadges, paintBulk, paintLeihuView, paintChatDays,
+    placeChat,   // draws the chat, and the panel button's words
+    paintChatMore, paintRewards,
+    () => { if (filteredSongs.length) renderSuggest(); },
+    () => { if (!document.getElementById('node-warn').hidden) paintNodeWarning(); },
+    paintModeBar,
+    () => { if (currentTab === 'modes') paintModes(); },
+    () => { if (currentTab === 'alerts') { paintAlerts(); paintEffects(); } },
+    paintLook, paintSheetTabs,
+    paintWaiting,   // the held list's times
+    () => { if (currentTab === 'bot') paintBot(); },
+    () => { if (moodView.status) paintMood(); },
+    () => paintChatOverlay(), paintChatBanners, paintPermWarn, paintSingWarn,
+    paintOutfitPick,   // the 👕 card can show outside its tab
+    () => { if (currentTab === 'outfits') { paintOutfits(); paintVts(); paintVtsRewards(); paintVtsOutfits(); } },
+    () => { if (currentTab === 'giveaway') paintGiveaways(); },
+  ];
+  for (const fn of redraw) { try { fn(); } catch (err) { console.error('[lang] redraw failed:', err); } }
 });
 
 // ── 🔔 Alerts (server/alerts.js, overlay/alerts.html) ──────────────────────────
@@ -5085,7 +5117,7 @@ function onEffectsMessage(status) {
 // ── 🎁 Giveaway tab (server/giveaway.js) ── Each change saves at once (on leaving a field). While a field
 // has focus, updates from the server (a new entry…) wait, so typing isn't lost. Removing, canceling and
 // refunding ask once more in the button itself.
-const gvView = { status: null, later: false, open: new Set(), at: 0, testPeople: 16 };   // open: ids of giveaways with their entry list shown; at: when the status came (🏆 countdown)
+const gvView = { status: null, later: false, open: new Set(), at: 0, testPeople: 16, saving: 0, picked: new Set(), sort: (() => { try { return localStorage.getItem('gv_sort') === 'name' ? 'name' : 'time'; } catch (_) { return 'time'; } })() };   // open: ids of giveaways with their entry list shown; at: when the status came (🏆 countdown); saving: changes on their way to the server; picked: entries ticked for ↩
 
 async function loadGiveaways() {
   const st = await botRequest('GET', '/api/giveaways');
@@ -5099,8 +5131,10 @@ function onGiveaways(st) {
 }
 
 const gvTab = () => document.getElementById('tab-giveaway');
-const gvBusy = () => gvTab().contains(document.activeElement) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
-gvTab().addEventListener('focusout', () => setTimeout(() => { if (gvView.later && !gvBusy()) paintGiveaways(); }, 0));
+// Busy: a field has focus, or a change is still being saved. Drawing the tab again then would throw away what was just
+// picked: a date picker's choice can arrive after its field lost focus, on a field that was already replaced.
+const gvBusy = () => gvView.saving > 0 || (gvTab().contains(document.activeElement) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
+gvTab().addEventListener('focusout', () => setTimeout(() => { if (gvView.later && !gvBusy()) paintGiveaways(); }, 300));
 
 // datetime-local ⇄ ms, in this PC's time
 const gvLocal = (ms) => ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
@@ -5108,6 +5142,24 @@ const gvLocal = (ms) => ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60
 function gvChecks(field, all, chosen, label, disabled) {
   return `<span class="gv-groups" data-f="${field}">` + all.map(x =>
     `<label><input type="checkbox" value="${esc(x)}"${chosen.includes(x) ? ' checked' : ''}${disabled ? ' disabled' : ''}> ${esc(label(x))}</label>`).join('') + '</span>';
+}
+
+// A ticket's groups: while open, one can be added, and taken out only while nobody in it has bought this ticket
+function gvTicketGroups(g, tk) {
+  if (g.state !== 'open') return gvChecks('groups', gvView.status.groups, tk.groups, x => t('dash.gv.group.' + x), g.state !== 'draft');
+  const used = tk.usedGroups || [];
+  return `<span class="gv-groups" data-f="groups">` + gvView.status.groups.map(x => {
+    const keep = tk.groups.includes(x) && used.includes(x);
+    return `<label${keep ? ` title="${esc(t('dash.gv.groupUsed'))}"` : ''}><input type="checkbox" value="${esc(x)}"${tk.groups.includes(x) ? ' checked' : ''}${keep ? ' disabled' : ''}> ${esc(t('dash.gv.group.' + x))}</label>`;
+  }).join('') + '</span>';
+}
+
+// The entries list: newest first, or by name (A–Z / 筆畫, then ticket kind, then time)
+const gvNames = new Intl.Collator(['zh-Hant', 'en'], { sensitivity: 'base', numeric: true });
+function gvSorted(g) {
+  if (gvView.sort !== 'name') return g.entries.slice().reverse();
+  const kind = (e) => { const i = g.tickets.findIndex(x => x.id === e.ticket); return i < 0 ? 99 : i; };
+  return g.entries.slice().sort((a, b) => gvNames.compare(a.name || '', b.name || '') || kind(a) - kind(b) || a.at - b.at);
 }
 
 function gvTicket(g, tk) {
@@ -5118,7 +5170,7 @@ function gvTicket(g, tk) {
     + `<label>${esc(t('dash.gv.limit'))} <input type="number" class="cooldown-input" data-f="limit" min="1" max="1000" value="${tk.limit}"${['draft', 'open'].includes(g.state) ? '' : ' disabled'}></label>`
     + (g.state === 'draft' ? '' : `<span class="bot-meta">${esc(t('dash.gv.ticketCount', { entries: tk.entries, people: tk.people }))}</span>`)
     + (draft ? `<button class="btn danger" type="button" data-gv="remove-ticket" title="${esc(t('dash.gv.remove'))}">✕</button>` : '') + '</div>'
-    + gvChecks('groups', gvView.status.groups, tk.groups, x => t('dash.gv.group.' + x), !draft)
+    + gvTicketGroups(g, tk)
     + `<div class="al-row"><label title="${esc(t('dash.gv.askTextTip'))}"><input type="checkbox" data-f="askText"${tk.askText ? ' checked' : ''}${draft ? '' : ' disabled'}> ${esc(t('dash.gv.askText'))}</label>`
     + `<input class="modes-input gv-wide" data-f="prompt" maxlength="200" value="${esc(tk.prompt || '')}" placeholder="${esc(t('dash.gv.promptHint'))}" aria-label="${esc(t('dash.gv.prompt'))}" title="${esc(t('dash.gv.prompt'))}"${draft ? '' : ' disabled'}></div></div>`;
 }
@@ -5253,12 +5305,19 @@ function gvCard(g) {
   if (g.settleFailed) body += `<div class="reward-warn">${esc(t('dash.gv.settleFailed', { n: g.settleFailed }))}</div>`;
   if (g.state !== 'draft') {
     const tname = (id) => id === 'keyword' ? g.keyword.text : (g.tickets.find(x => x.id === id) || {}).name || '';
-    const rows = g.entries.slice().reverse().map(e => `<div data-entry="${esc(e.id)}"><span>${esc(e.name)}</span>`
+    const rows = gvSorted(g).map(e => `<div data-entry="${esc(e.id)}">`
+      + (over ? '' : `<input type="checkbox" data-gv-pick${gvView.picked.has(e.id) ? ' checked' : ''} aria-label="${esc(t('dash.gv.pickTip'))}">`) + `<span>${esc(e.name)}</span>`
       + (e.text ? `<span class="gv-text" title="${esc(e.text)}">${esc(t('dash.gv.entryText', { text: e.text }))}</span>` : '')
       + `<span class="bot-meta">${esc(tname(e.ticket))} · ${esc(clockTime(e.at))}</span>`
-      + (over ? '' : `<button class="chat-act" type="button" data-gv="refund" data-sure="${esc(t('dash.gv.refundSure'))}" title="${esc(t('dash.gv.refundTip'))}">${esc(t('dash.gv.refund'))}</button>`) + '</div>').join('');
+      + '</div>').join('');
+    // One ↩ for the ticked ones (not one per entry)
+    const picked = g.entries.filter(e => gvView.picked.has(e.id)).length;
+    const sortPick = `<label>${esc(t('dash.gv.sortBy'))} <select class="modes-input" data-gv-sort>${['time', 'name'].map(k => `<option value="${k}"${gvView.sort === k ? ' selected' : ''}>${esc(t('dash.gv.sort.' + k))}</option>`).join('')}</select></label>`;
+    const removeBar = `<div class="al-row gv-pickbar">${sortPick}` + (over ? '' : `<span class="bot-meta">${esc(t('dash.gv.pickHint'))}</span>`)
+      + (!over && picked ? `<button class="btn danger" type="button" data-gv="refund-picked" data-sure="${esc(t('dash.gv.refundPickedSure', { n: picked }))}" title="${esc(t('dash.gv.refundTip'))}">${esc(t('dash.gv.refundPicked', { n: picked }))}</button>`
+        + `<button class="btn" type="button" data-gv="unpick">${esc(t('dash.gv.unpick'))}</button>` : '') + '</div>';
     const refused = g.refused.slice().reverse().map(r => `<div><span>${esc(r.name)}</span><span class="bot-meta">${esc(tname(r.ticket))} · ${esc(t('dash.gv.refusedWhy.' + r.why))} · ${esc(clockTime(r.at))}</span></div>`).join('');
-    body += `<details data-gv-entries${gvView.open.has(g.id) ? ' open' : ''}><summary>${esc(t('dash.gv.entries', { n: g.entries.length }))}</summary><div class="gv-entries">${rows}</div>`
+    body += `<details data-gv-entries${gvView.open.has(g.id) ? ' open' : ''}><summary>${esc(t('dash.gv.entries', { n: g.entries.length }))}</summary>${removeBar}<div class="gv-entries">${rows}</div>`
       + (g.refusedCount ? `<details><summary>${esc(t('dash.gv.refused', { n: g.refusedCount }))}</summary><div class="gv-entries">${refused}</div></details>` : '') + '</details>';
   }
   return `<div class="bot-item gv-item${over ? ' off' : ''}" data-gid="${esc(g.id)}">`
@@ -5331,6 +5390,26 @@ gvTab().addEventListener('toggle', (e) => {
 
 gvTab().addEventListener('change', async (e) => {
   const el = e.target;
+  if (el.matches('[data-gv-sort]')) {   // how the entries are listed: this dashboard only (remembered here)
+    gvView.sort = el.value;
+    try { localStorage.setItem('gv_sort', el.value); } catch (_) {}
+    el.blur();
+    paintGiveaways();
+    return;
+  }
+  if (el.matches('[data-gv-pick]')) {   // ticking entries for ↩: just here, until the button
+    const id = el.closest('[data-entry]').dataset.entry;
+    if (el.checked) gvView.picked.add(id); else gvView.picked.delete(id);
+    el.blur();
+    gvView.later = true;
+    paintGiveaways();
+    return;
+  }
+  gvView.saving++;
+  try { await gvChange(el); } finally { gvView.saving--; }
+});
+
+async function gvChange(el) {
   if (el.dataset.gvOv) {
     const k = el.dataset.gvOv;
     await gvDo('POST', '/api/giveaways/settings', { overlay: k === 'volume' ? { volume: Number(el.value) } : { sounds: { [k]: el.value } } });
@@ -5363,10 +5442,16 @@ gvTab().addEventListener('change', async (e) => {
   if (ticket) await gvDo('POST', gvUrl(card, '/tickets/' + encodeURIComponent(ticket.dataset.ticket)), { [f]: value });
   else if (prize) await gvDo('POST', gvUrl(card, '/prizes/' + encodeURIComponent(prize.dataset.prize)), { [f]: value });
   else if (keyword) await gvDo('POST', gvUrl(card), { keyword: { [f]: value } });
-  else if (f === 'closeAt') await gvDo('POST', gvUrl(card), { closeAt: el.value ? Date.parse(el.value) : null });
+  else if (f === 'closeAt') {
+    if (!el.value && el.validity.badInput) return;   // half typed (a date without its time): wait for the rest
+    const at = el.value ? Date.parse(el.value) : null;
+    const g = gvView.status.giveaways.find(x => x.id === card.dataset.gid);
+    if (g) g.closeAt = at;   // drawn as picked, even before the server answers
+    await gvDo('POST', gvUrl(card), { closeAt: at });
+  }
   else if (f === 'winnerText') await gvDo('POST', gvUrl(card), { texts: { winner: value } });
   else await gvDo('POST', gvUrl(card), { [f]: value });
-});
+}
 
 gvTab().addEventListener('click', async (e) => {
   const copy = e.target.closest('[data-url]');
@@ -5427,7 +5512,18 @@ gvTab().addEventListener('click', async (e) => {
     else if (act === 'stage-panel') await gvDo('POST', '/api/giveaways/stage', { id: card.dataset.gid, show: 'panel' });
     else if (act === 'stage-summary') await gvDo('POST', '/api/giveaways/stage', { id: card.dataset.gid, show: 'summary' });
     else if (act === 'stage-next' || act === 'stage-hide') await gvDo('POST', '/api/giveaways/stage', { show: 'none' });
-    else if (act === 'refund') await gvDo('DELETE', gvUrl(card, '/entries/' + encodeURIComponent(b.closest('[data-entry]').dataset.entry)));
+    else if (act === 'unpick') { gvView.picked.clear(); paintGiveaways(); }
+    else if (act === 'refund-picked') {   // one at a time; each is refunded on Twitch
+      const g = gvView.status.giveaways.find(x => x.id === card.dataset.gid);
+      const ids = g.entries.filter(x => gvView.picked.has(x.id)).map(x => x.id);
+      let done = 0;
+      for (const id of ids) {
+        if (await botRequest('DELETE', gvUrl(card, '/entries/' + encodeURIComponent(id)))) done++;
+        gvView.picked.delete(id);
+      }
+      showToast(t('dash.gv.refundedN', { n: done }), done < ids.length);
+      loadGiveaways();
+    }
   } finally { if (b.isConnected) b.disabled = false; }
 });
 
@@ -5886,7 +5982,7 @@ const PERM_FEATURES = {
   'user:write:chat': 'chat', 'moderator:read:followers': 'followers', 'bits:read': 'bits',
   'moderator:manage:banned_users': 'mod', 'moderator:manage:shoutouts': 'mod', 'channel:manage:raids': 'mod', 'moderator:manage:chat_messages': 'mod',
   'channel:read:redemptions': 'rewards', 'channel:manage:redemptions': 'rewards', 'user:read:chat': 'chatRead',
-  'channel:read:subscriptions': 'giveaway', 'channel:read:vips': 'giveaway', 'user:read:follows': 'raidSuggest',
+  'channel:read:subscriptions': 'giveaway', 'channel:read:vips': 'giveaway', 'moderation:read': 'giveaway', 'user:read:follows': 'raidSuggest',
 };
 const permWarn = { missing: [], hidden: false };
 async function loadPermissions() {

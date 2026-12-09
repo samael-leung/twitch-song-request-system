@@ -17,6 +17,7 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 - **重新啟動**程式（關掉後再執行 `start.bat`／`start_zh.bat`），並重新整理控制台。
 - 想讓「🚀 揪團」的建議列出你追隨的頻道：控制台上方會出現權限提示，按「**重新授權 →**」，讓 Twitch 多給一項權限（讀取你追隨的頻道）。
+- 想給 🛡 管理員抽獎券：同樣按「**重新授權 →**」（讀取誰是管理員）。授權前管理員買的抽獎券會先等著，不會退還；授權後按「**↻ 再確認一次**」。
 
 #### 新功能
 
@@ -41,6 +42,20 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 - **🎭 情境點歌的設定搬到「🎵 點歌佇列 → ⚙ 設定」**（Anthropic API 金鑰、幫歌曲標記心情、花費）：它們都跟歌單有關。
   「🎟️ 兌換」分頁裡 🎭 項目的「**⚙**」會打開它。
+- **🎁 抽獎多了「管理員」群組**：管理員不能當 VIP，現在可以給他們專屬的抽獎券，或在現有的抽獎券勾「管理員」。
+  抽獎開放期間也能改抽獎券的群組：隨時可以新增；要取消，只能在那個群組還沒有人買這張抽獎券的時候。
+- **🎁 直播畫面上的抽獎面板重新排列**（由上到下）：名稱和醒目的 ⏰ 截止時間、獎品、每種抽獎券（名稱、👥 誰可以買、每人最多幾張；不再顯示點數），
+  最後是目前的張數和人數（🎟️ 張數　👥 人數）。群組用短名稱：追隨・層一・層二・層三・VIP・劍鎚。
+
+#### 修正
+
+- **🎁 抽獎在聊天室的回覆變回中文**（買抽獎券、不能買的原因、`!我的抽獎券`、得獎、淘汰賽）：之前跟著疊加層語言，疊加層是英文時就變成英文。
+  現在有自己的「**聊天室語言**」（🎨 外觀與疊加層，預設繁體中文），🤖 機器人的 `$(uptime)`／`$(followage)` 也跟著它。
+- **🎁 抽獎的截止時間第一次選常常被清掉**：選好的時間還沒存，畫面就重畫了。現在會等它存好。
+- **🎁 參加名單不再每一筆都有「↩」**：勾選要移除的，再按一次「**↩ 移除 n 筆**」（抽獎券一樣會退還）。
+  也可以「**排序**」：兌換時間（新到舊）或名稱。
+- **切換控制台語言（EN／中文）時，「🎁 抽獎」和「🐯 虛擬形象」分頁要切到別的分頁再回來才會變**：現在立刻改變。
+  聊天室疊加層的設定、聊天室上方的提示、權限和唱歌模式的提醒也一樣。
 
 
 ### English
@@ -50,6 +65,8 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 - **Restart** the app (close it, run `start.bat` / `start_zh.bat` again) and refresh the dashboard.
 - For 🚀 Raid's suggestions to list the channels you follow: press **Authorize again →** in the permission notice at the top
   of the dashboard, so Twitch gives one more permission (reading who you follow).
+- For 🛡 mod tickets in giveaways: **Authorize again →** too (reading who your mods are). Until then a mod's ticket waits
+  (it isn't refunded); press **↻ Check again** afterwards.
 
 #### What's new
 
@@ -82,6 +99,25 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 - **🎭 Mood request settings moved to 🎵 Song Queue → ⚙ Settings** (the Anthropic API key, tagging songs by mood, the
   cost): they're about your song list. The 🎭 reward's **⚙** in 🎟️ Rewards opens them.
+- **🎁 Giveaways have a Mods group**: mods can't be VIPs, so now they can have their own tickets, or tick Mods on an existing
+  one. A ticket's groups can change while the giveaway is open too: a group can be added any time, and taken out only
+  while nobody in it has bought that ticket.
+- **🎁 The giveaway panel on stream is rearranged** (top to bottom): the name with a clear ⏰ closing time, the prizes, each
+  ticket (its name, 👥 who can buy it, how many per person; no longer the points), then the running total (🎟️ tickets 👥 people). Groups have short names there:
+  Follower·T1·T2·T3·VIP·Mod.
+
+#### Fixed
+
+- **🎁 Giveaway replies in chat are in Chinese again** (buying tickets, why one can't, `!我的抽獎券`, winners, the
+  tournament): they followed the overlay language, so an English overlay made them English. They now have their own
+  **Chat language** (🎨 Look & overlays, 繁體中文 by default), which the 🤖 bot's `$(uptime)` / `$(followage)` follow too.
+- **🎁 A giveaway's closing time no longer clears the first time you pick it**: the tab was drawn again before the time
+  was saved. It now waits for the save.
+- **🎁 No more ↩ on every entry**: tick the ones to remove, then one **↩ Remove n** (their tickets are still refunded).
+  Entries can also be **sorted**: newest first, or by name.
+- **Switching the dashboard language (EN / 中文) left 🎁 Giveaway and 🐯 Avatars in the old one** until you went to another
+  tab and back: they change at once now, as do the chat overlay settings, the banners above the chat, and the permission
+  and singing-mode notices.
 
 ---
 

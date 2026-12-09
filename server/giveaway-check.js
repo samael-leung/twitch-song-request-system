@@ -1,7 +1,7 @@
 // server/giveaway-check.js
 // 🎁 Which giveaway groups a viewer is in, from Twitch (giveaway.js asks only for the groups a ticket
 // accepts): follower (moderator:read:followers), Sub Tier 1 / 2 / 3 (channel:read:subscriptions), VIP
-// (channel:read:vips). Taken literally: a Tier 3 sub is in t3 only. Kept for 5 minutes per viewer, so
+// (channel:read:vips), mod (moderation:read). Taken literally: a Tier 3 sub is in t3 only. Kept for 5 minutes per viewer, so
 // someone buying several tickets is asked about once. A missing permission or Twitch out of reach
 // throws: the ticket then waits and is checked again later (never refunded for that).
 
@@ -26,7 +26,7 @@ async function helix(path, params) {
   } catch (err) {
     const status = err.response?.status;
     if (status === 401 || status === 403) {
-      throw new UserError('giveawayNoPermission', {}, 'The app can\'t check subs / VIPs yet — authorize again.');
+      throw new UserError('giveawayNoPermission', {}, 'The app can\'t check subs / VIPs / mods yet — authorize again.');
     }
     throw new UserError('giveawayCheckFailed', { message: err.response?.data?.message || err.message }, `Twitch could not check this viewer: ${err.response?.data?.message || err.message}`);
   }
@@ -60,6 +60,11 @@ async function groupsOf(userId, needed) {
     const vip = await cached(userId, 'vip', async () =>
       ((await helix('/channels/vips', { broadcaster_id: me(), user_id: userId })).data || []).length > 0);
     if (vip) out.add('vip');
+  }
+  if (needed.has('mod')) {
+    const mod = await cached(userId, 'mod', async () =>
+      ((await helix('/moderation/moderators', { broadcaster_id: me(), user_id: userId })).data || []).length > 0);
+    if (mod) out.add('mod');
   }
   return out;
 }

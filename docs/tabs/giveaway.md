@@ -13,13 +13,13 @@ Giveaways with two ways to enter, prizes that each draw from their own pool, and
 | Limit | 1 per viewer | per viewer, per ticket type, over the whole event |
 | Points | — | each ticket waits on Twitch: **done** when the giveaway is finished, **refunded** if it's canceled |
 
-**Groups:** Followers · Tier 1 · Tier 2 · Tier 3 · VIP, in any mix. They're taken literally: a Tier 3 sub is in
+**Groups:** Followers · Tier 1 · Tier 2 · Tier 3 · VIP · Mods, in any mix (mods can't be VIPs, so give them their own ticket or tick Mods on one). They're taken literally: a Tier 3 sub is in
 "Tier 3" only, so a ticket for every sub ticks Tier 1, 2 and 3. A viewer's groups are checked once, when they enter.
 
 ## Set up once
 
-1. **Sub and VIP tickets:** after updating, press **Authorize again →** in the notice at the top of the dashboard,
-   so Twitch lets the app read subscribers and VIPs. Followers and keyword giveaways work without it.
+1. **Sub, VIP and mod tickets:** after updating, press **Authorize again →** in the notice at the top of the dashboard,
+   so Twitch lets the app read subscribers, VIPs and mods. Followers and keyword giveaways work without it.
 2. **On stream:** add a **Browser** source `http://localhost:3000/overlay/giveaway.html`, Width `1600`, Height `900`,
    scaled to 50% where you like (it's transparent when there's nothing). Tick **Control audio via OBS** for its sound.
    **▶ Test 🎰 reel** / **▶ Test 🎡 wheel** / **▶ Test 🍀 LUCKY** / **▶ Test 🏆 tournament** in the 📺 box play a made-up
@@ -43,11 +43,14 @@ Press **＋ 💬 Keyword giveaway** or **＋ 🎟️ Ticket giveaway**, then:
 
 1. **▶ Open.** For a ticket giveaway the app makes the ticket rewards on Twitch. They can be bought **only while you're
    live**: they're paused when the stream ends and turned on again when you go live, so a two-week event just stays
-   open. The panel goes on stream with the running total.
+   open. The panel goes on stream, top to bottom: the name and **closing time**, the prizes, each ticket (who can
+   buy it, how many per person), and the running total.
 2. **While it's open:** the entries list shows who entered with what, and the 💬 text of a ticket that asks for it
-   (**↩** removes one and refunds a ticket: use it for wrong or unsuitable text).
+   (newest first, or **Sort → By name**; tick the ones to remove, then **↩ Remove n**: their tickets are refunded; use it for wrong or unsuitable text).
    A ticket from someone outside its groups, over the limit, or after the close is refunded, and chat says why.
    Viewers can check their tickets with `!我的抽獎券` (the name can be changed at the top of the tab).
+   A ticket's **limit** and **groups** can still change: a group can be added any time, and taken out only while nobody in
+   it has bought that ticket (its box is greyed out once someone has).
 3. **⏹ Close entries** (or the closing time). The pools are fixed now.
 4. **🎲 Draw** on a prize. For 🎰 / 🎡, its first draw puts **everyone who's in** on stream (by name, with their tickets;
    it scrolls when they don't fit), so viewers see they're in. Press **▶ Spin** when you're ready: the overlay plays its
@@ -125,7 +128,7 @@ made-up swaps; its strip shows under the test buttons.
 
 ## When something goes wrong
 
-- **"The app can't check subs and VIPs yet":** press **Authorize again →** (above). Tickets that couldn't be checked
+- **"The app can't check subs, VIPs and mods yet":** press **Authorize again →** (above). Tickets that couldn't be checked
   wait on Twitch; **↻ Check again** once it's done.
 - **Nobody can buy tickets:** you're not live (the tab says so), or the giveaway isn't open.
 - **The wheel warns about the pool's size:** it shows up to 40 people; use the 🎰 reel for bigger pools.

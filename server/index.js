@@ -169,7 +169,7 @@ songNotes.init(broadcastRaw);   // "last sung" notes for songs named in chat go 
 bot.init({
   send: text => chatSend.send(text),
   session: () => streamSession.get(),
-  language: () => overlayLanguage(),   // $(uptime) / $(followage) words: what viewers see
+  language: () => chatLanguage(),   // $(uptime) / $(followage) words: the chat language
   reserved: () => [...commandPrefixes(), ...giveaway.reserved()],   // and 🎁 !我的抽獎券, keywords
   token: () => require('./twitch').ensureFreshToken(),
 });
@@ -248,7 +248,7 @@ giveaway.init({
   unfulfilled: (rewardId) => redemptions.unfulfilledOf(rewardId),
   say: (text) => chatSend.send(text),
   live: () => streamSession.get().live,
-  language: () => overlayLanguage(),
+  language: () => chatLanguage(),   // ticket replies, !我的抽獎券, winners: the chat language
   toDashboards: (msg) => sendChat(msg),
   toOverlays: (msg) => sendGiveaway(msg),
   avatars: (ids) => require('./giveaway-check').avatarsOf(ids),
@@ -862,7 +862,7 @@ const PANEL_BG_ALPHA_DEFAULT = 0.92;
 const TEXT_BRIGHTNESS_DEFAULT = 1;
 const TEXT_BRIGHTNESS_MIN = 0.5;
 const TEXT_BRIGHTNESS_MAX = 2;
-const OVERLAY_LANGUAGES = ['en', 'zh-TW'];   // what viewers see on the overlay and clip player
+const OVERLAY_LANGUAGES = ['en', 'zh-TW'];   // what viewers see on the overlay and clip player (and in chat)
 
 // The on-stream chat (overlay/chat.html): how many messages it shows, text size (%), and what it
 // shows besides chat. Each is a .env value; a missing or broken one is its default.
@@ -891,6 +891,10 @@ function chatOverlaySettings() {
 function overlayLanguage() {
   return OVERLAY_LANGUAGES.includes(process.env.OVERLAY_LANGUAGE) ? process.env.OVERLAY_LANGUAGE : 'en';
 }
+// The app's own lines in chat (🎁 giveaway replies, the 🤖 bot's $(uptime) / $(followage) words): 中文 unless set
+function chatLanguage() {
+  return OVERLAY_LANGUAGES.includes(process.env.CHAT_LANGUAGE) ? process.env.CHAT_LANGUAGE : 'zh-TW';
+}
 
 app.get('/api/settings', (req, res) => {
   const rawDays = process.env.RANDOM_COOLDOWN_DAYS;
@@ -910,6 +914,7 @@ app.get('/api/settings', (req, res) => {
     leihuAutoStart: process.env.LEIHU_AUTOSTART === '1',
     songNotes: songNotes.enabled(),
     overlayLanguage: overlayLanguage(),
+    chatLanguage: chatLanguage(),
     chatOverlay: chatOverlaySettings(),
     randomPickMode: songTabs.pickMode(),
     shoutoutClips: require('./newest-clips').clipPool(),
@@ -979,6 +984,14 @@ app.post('/api/settings', async (req, res) => {
     updates.overlayLanguage = req.body.overlayLanguage;
     setupRouter.writeEnvValues({ OVERLAY_LANGUAGE: updates.overlayLanguage });
     broadcastSettings({ overlayLanguage: updates.overlayLanguage });
+  }
+
+  if (req.body.chatLanguage !== undefined) {
+    if (!OVERLAY_LANGUAGES.includes(req.body.chatLanguage)) {
+      return res.status(400).json({ error: `chatLanguage must be one of ${OVERLAY_LANGUAGES.join(', ')}` });
+    }
+    updates.chatLanguage = req.body.chatLanguage;
+    setupRouter.writeEnvValues({ CHAT_LANGUAGE: updates.chatLanguage });
   }
 
   if (req.body.chatOverlay && typeof req.body.chatOverlay === 'object') {
