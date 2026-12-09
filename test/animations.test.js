@@ -360,3 +360,89 @@ test('a transition and a look per animation go to the overlay; a card can drop i
   anim.saveMachine({ id: 'effects', look: 'card' });
   assert.strictEqual(machine('effects').look, 'scene');
 });
+
+// ── Rewards no machine can use now are paused on Twitch ──
+
+// A fake Twitch: the rewards the app made, with their paused state; every pause / unpause the engine asks for
+function fakeTwitch(ids) {
+  const tw = { rewards: new Map(ids.map(id => [id, { paused: false }])), calls: [] };
+  anim.init({
+    setPaused: async (id, paused) => { tw.calls.push([id, paused]); tw.rewards.get(id).paused = paused; },
+    appRewards: async () => new Map([...tw.rewards].map(([id, r]) => [id, { ...r }])),
+  });
+  return tw;
+}
+const synced = () => wait(450);   // changes go to Twitch together, 300 ms after the last
+
+test('a reward no machine can use from where it is now is paused on Twitch, and turned on when one can', async () => {
+  const tw = fakeTwitch(['feed', 'pet']);
+  const id = tiger();
+  await synced();
+  assert.deepStrictEqual(tw.calls, [['pet', true]], 'idle: only Feed works');
+  assert.deepStrictEqual(anim.status().pausedRewards, ['pet']);
+  tw.calls.length = 0;
+  anim.fromRecord(redeem(1, 'feed'));   // → eating (timed) → full
+  await synced();
+  assert.strictEqual(machine(id).live.current, 'full');
+  assert.deepStrictEqual(tw.calls.sort(), [['feed', true], ['pet', false]], 'full: only Pet works');
+  tw.calls.length = 0;
+  anim.fromRecord(redeem(2, 'pet'));    // → idle
+  await synced();
+  assert.deepStrictEqual(tw.calls.sort(), [['feed', false], ['pet', true]]);
+  assert.deepStrictEqual(settled, [['red1', 'done'], ['red2', 'done']], 'nothing refunded');
+});
+
+test('a timed state counts where it settles: its rewards don\'t blink off and on', async () => {
+  const tw = fakeTwitch(['feed', 'pet']);
+  tiger({ states: [
+    { id: 'idle', name: 'Idle', picture: 'idle.png', rows: [{ reward: 'feed', title: 'Feed', to: 'eat' }, { reward: 'pet', title: 'Pet', to: 'idle' }] },
+    { id: 'eat', name: 'Eating', picture: 'eat.gif', after: { seconds: 0.6, to: 'idle' }, rows: [] },
+  ] });
+  await synced();
+  anim.fromRecord(redeem(1, 'feed'));   // eating for 0.6 s, back to idle: Feed and Pet stay on all along
+  await synced();
+  assert.deepStrictEqual(tw.calls, []);
+});
+
+test('only the app\'s own rewards it paused itself: one paused by hand stays paused, another feature\'s is left alone', async () => {
+  const tw = fakeTwitch(['feed', 'pet', 'song']);
+  tw.rewards.get('feed').paused = true;   // paused by hand on Twitch
+  main.add('song');                        // 🎤 song requests' reward, with an effect too
+  const id = tiger({ states: [
+    { id: 'idle', name: 'Idle', picture: 'idle.png', rows: [{ reward: 'pet', title: 'Pet', to: 'idle' }] },
+    { id: 'sleep', name: 'Sleep', picture: 'cat.gif', rows: [{ reward: 'feed', title: 'Feed', to: 'idle' }, { reward: 'song', title: 'Song', to: 'idle' }, { reward: 'made-elsewhere', title: 'X', to: 'idle' }] },
+  ] });
+  await synced();
+  assert.deepStrictEqual(tw.calls, [], 'Feed was paused by hand; Song is the song request\'s; the third isn\'t the app\'s');
+  assert.deepStrictEqual(anim.status().pausedRewards, []);
+  assert.ok(!anim.status().canPause.includes('made-elsewhere'), 'the dashboard can warn about it');
+  anim.saveMachine({ id, start: 'sleep' }); anim.test(id, 'sleep');   // asleep: Feed works now…
+  await synced();
+  assert.deepStrictEqual(tw.calls, [['pet', true]], '…but it was paused by hand: not turned on');
+});
+
+test('turned off, every reward of the machine is paused; deleted, the ones it paused come back', async () => {
+  const tw = fakeTwitch(['feed', 'pet']);
+  const id = tiger();
+  await synced();
+  anim.saveMachine({ id, state: 'off' });
+  await synced();
+  assert.deepStrictEqual(anim.status().pausedRewards.sort(), ['feed', 'pet']);
+  anim.deleteMachine(id);
+  await synced();
+  assert.deepStrictEqual(anim.status().pausedRewards, []);
+  assert.deepStrictEqual([...tw.rewards.values()].map(r => r.paused), [false, false]);
+});
+
+test('Twitch out of reach: nothing is changed, and it tries again on the next change', async () => {
+  const tw = fakeTwitch(['feed', 'pet']);
+  let down = true;
+  anim.init({ appRewards: async () => { if (down) throw new Error('Twitch is down'); return new Map([...tw.rewards].map(([id, r]) => [id, { ...r }])); } });
+  const id = tiger();
+  await synced();
+  assert.deepStrictEqual(tw.calls, []);
+  down = false;
+  anim.test(id, 'idle');
+  await synced();
+  assert.deepStrictEqual(tw.calls, [['pet', true]]);
+});

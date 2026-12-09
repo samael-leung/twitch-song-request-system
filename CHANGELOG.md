@@ -28,6 +28,8 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   - 每個動畫可以選**轉場**：彈出、淡入淡出、往上滑入，或「無」（直接切換，適合同一張圖的不同畫格）。
     顯示方式可以是全畫面或通知卡片；卡片可以關掉外框和背景，只顯示圖片和文字。
   - 目前的狀態沒有符合的切換條件時，兌換會退還點數；畫面還在播放時進來的會排隊等候。
+  - **目前沒有動畫用得到的兌換項目會在 Twitch 上暫停**，觀眾不會白花點數；用得到時自動開啟（只限點歌系統建立、只有動畫在用的項目，
+    你自己暫停的項目不會被打開）。
   - 「🔔 通知」和「🎟️ 兌換特效」現在是內建的兩個動畫（結構固定），設定會自動搬過去（`alerts.json` 和
     `reward-effects.json` 不會被改）。OBS 裡的來源不用改：舊的網址仍然可以用。
   - 「🔔 通知」分頁變短了：每個動畫一行，「✎ 編輯」在那一行下面展開；網址和素材資料夾移到「⚙ 設定」。
@@ -58,6 +60,8 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
     It shows over the whole scene or as an alert card; a card can turn off its outline and background, leaving just the
     picture and words.
   - A redemption with no way on from the state showing is refunded; one that comes while a state is still playing waits.
+  - **A reward no animation can use right now is paused on Twitch**, so viewers don't spend points for nothing; it comes
+    back on when one can (rewards the app made and only animations use; one you paused yourself stays paused).
   - 🔔 Alerts and 🎟️ Reward effects are animations now too, and your settings move over by themselves (`alerts.json`
     and `reward-effects.json` are left as they were). OBS sources don't need changing: the old addresses still work.
   - 🔔 Alerts and 🎟️ Reward effects are the two built-in ones and keep their shape (no states to add or remove).

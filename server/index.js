@@ -237,7 +237,9 @@ chatMod.setRaidListener(raidSuggest.onRaid);
 outfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 vtubeStudio.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 vtsOutfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
-animations.init({ send: msg => sendAnimation(msg), toDashboards: msg => sendChat(msg) });
+// 🎞️ Animations: a reward no animation can use from where it is now is paused on Twitch (app-made rewards only)
+animations.init({ send: msg => sendAnimation(msg), toDashboards: msg => sendChat(msg),
+  setPaused: (rewardId, paused) => redemptions.setRewardPaused(rewardId, paused), appRewards: () => redemptions.manageableRewards() });
 // 🎁 Giveaways: tickets checked with giveaway-check.js, settled and paused through redemptions.js, lines posted as you
 giveaway.init({
   groupsOf: (userId, needed) => require('./giveaway-check').groupsOf(userId, needed),

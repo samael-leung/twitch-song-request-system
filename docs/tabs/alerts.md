@@ -88,6 +88,11 @@ off in TriggerFyre, or it plays twice.
   **refunded**: no row for it from a state that stays, 🔇 Off, more than 20 waiting, or
   **🗑 Clear the queue**.
 - A redemption that comes while a state is still playing (one that moves on by itself) **waits its turn**.
+- **A reward no animation can use right now is paused on Twitch**, so viewers can't redeem it (and lose nothing); it's
+  turned on again as soon as an animation can use it. A timed state counts where it settles, so rewards don't blink off
+  and on. The animation's line and the reward's row say **⏸ paused on Twitch**. Only rewards the app made and only
+  animations use; a reward you paused by hand on Twitch stays paused. A redemption that slips in just as it changes
+  waits or is refunded as above.
 - A reward used by several animations is done if any of them played it, refunded only if none did.
 - A reward that's also a song request, random song, outfit or mood request is left to that: animations only play it.
   Only rewards the app manages can be marked done or refunded; others still play ([🎟️ Rewards](rewards.md)).
@@ -101,4 +106,6 @@ off in TriggerFyre, or it plays twice.
 
 - **No sound on stream:** **Control audio via OBS** isn't ticked, or a mode mutes the source.
 - **Nothing plays:** its OBS source isn't open (the line says so), it's paused, or the row is off.
-- **A redemption was refunded:** the state showing then has no row for that reward (and doesn't move on by itself).
+- **A redemption was refunded:** the state showing then has no row for that reward (and doesn't move on by itself). With
+  rewards the app made, that only happens in the moment before Twitch pauses it.
+- **A reward stays paused on Twitch:** no animation can use it from where it is (see its row), or you paused it by hand.

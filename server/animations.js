@@ -15,7 +15,11 @@
 // - paused (here or by a mode), or no overlay of the machine open: it waits; an event that waited 2 minutes is
 //   dropped. Turned off: refunded.
 // A reward in several machines is done if any of them played it, refunded only if none did. A reward with a main
-// use too (🎤 / 🎲 / 👕 / 🎭, reward-uses.js) is left to it: the machines only play. Only rewards the app
+// use too (🎤 / 🎲 / 👕 / 🎭, reward-uses.js) is left to it: the machines only play.
+// A reward no machine can use from where it is now (counting where a timed state settles) is paused on Twitch, and
+// turned on again when one can — only rewards the app created and used by animations alone, and only ones it paused
+// itself (data.pausedRewards): one paused by hand stays paused. A redemption that slips in while Twitch catches up
+// waits or is refunded as above. Only rewards the app
 // manages can be marked done or refunded (redemptions.js). After a restart every machine starts at its start state;
 // waiting redemptions stay in Twitch's own queue.
 // A state can press a VTube Studio hotkey (vtube-studio.js) and put it back after vtsBack seconds. One with only a
@@ -114,7 +118,8 @@ const STATE = { id: '', name: '', picture: '', sounds: [], words: 'none', place:
 function load() {
   const saved = readJson(FILE);
   if (saved && Array.isArray(saved.machines)) {
-    const out = { defaultSound: typeof saved.defaultSound === 'string' ? saved.defaultSound : CHIME, machines: [] };
+    const out = { defaultSound: typeof saved.defaultSound === 'string' ? saved.defaultSound : CHIME, machines: [],
+      pausedRewards: Array.isArray(saved.pausedRewards) ? saved.pausedRewards.filter(x => REWARD_ID.test(String(x))) : [] };
     for (const m of saved.machines) {
       try { out.machines.push(checkMachine(m, null, { loading: true })); } catch (err) { console.error(`[animations] Left out "${m && m.name}":`, err.message); }
     }
@@ -127,6 +132,7 @@ function load() {
   const data = {
     defaultSound: alerts && typeof alerts.defaultSound === 'string' ? alerts.defaultSound : CHIME,
     machines: [alertsMachine(alerts), effectsMachine(effects)],
+    pausedRewards: [],
   };
   return { data, moved: !!(alerts || effects) };
 }
@@ -265,11 +271,14 @@ function init(opts) {
   if (opts.settle) settle = opts.settle;
   if (opts.hasMainUse) hasMainUse = opts.hasMainUse;
   if (opts.vts) vts = opts.vts;
+  if (opts.setPaused) setPaused = opts.setPaused;
+  if (opts.appRewards) appRewards = opts.appRewards;
   if (moved) {
     moved = false;
     save();
     console.log('[animations] Alerts and reward effects are machines now (animations.json); alerts.json and reward-effects.json are left as they were');
   }
+  rewardsLater();   // every machine starts at its start state: which rewards it can use now
 }
 
 const heldBy = (m) => (m.state === 'paused' ? 'paused' : m.modePause && modePaused ? 'mode' : liveOf(m).overlays === 0 ? 'overlay' : '');
@@ -341,6 +350,7 @@ function enter(m, stateId, item) {
   const p = payload(m, l, state, item);
   l.last = p;
   if (!hotkeyOnly(state)) send(p);
+  rewardsLater();
   if (!state.after) finishClaims(m, l.run);                  // a state that stays: done now
   else {
     const run = l.run;
@@ -483,10 +493,81 @@ function status() {
     defaultSound: data.defaultSound, folder: MEDIA_DIR, modePaused,
     sounds: have.filter(f => SOUND.test(f)), pictures: have.filter(f => !SOUND.test(f)),
     machines: data.machines.map(m => ({ ...m, live: liveView(m) })),
+    pausedRewards: data.pausedRewards,   // paused on Twitch by the app: no animation can use them now
+    canPause: setPaused ? [...canPause] : null,   // app-made rewards (null: not known)
   };
 }
 
 function changed() {
+  toDashboards({ type: 'animations', status: status() });
+  rewardsLater();
+}
+
+// ── Rewards no machine can use now: paused on Twitch ─────────────────────────
+
+let setPaused = null;                  // (rewardId, paused) → Promise; null: not wired (tests, test pages): Twitch untouched
+let appRewards = async () => new Map(); // the rewards the app made, fresh: id → { paused }
+let rewardTimer = null;
+let rewardQueue = Promise.resolve();
+let canPause = new Set();               // app-made rewards (from the last look): the dashboard warns about the rest
+const REWARD_SYNC_MS = 300;             // changes close together go to Twitch once
+
+// Where a machine settles: the state showing, or where a timed one's ⏱ leads (a few steps at most)
+function settlesIn(m) {
+  let s = stateOf(m, liveOf(m).current);
+  for (let i = 0; s && s.after && i < 10; i++) s = stateOf(m, s.after.to);
+  return s;
+}
+
+// Every reward in a machine → whether a machine (not off) can use it now or once its timed state is over
+function rewardsWanted() {
+  const out = new Map();
+  for (const m of data.machines) for (const s of m.states) for (const r of s.rows) if (r.reward && !out.has(r.reward)) out.set(r.reward, false);
+  for (const m of data.machines) {
+    if (m.state === 'off') continue;
+    for (const s of [stateOf(m, liveOf(m).current), settlesIn(m)]) {
+      if (s) for (const r of s.rows) if (r.on && r.reward) out.set(r.reward, true);
+    }
+  }
+  return out;
+}
+
+function rewardsLater() {
+  if (!setPaused) return;
+  clearTimeout(rewardTimer);
+  rewardTimer = setTimeout(() => { rewardQueue = rewardQueue.then(syncRewards); }, REWARD_SYNC_MS);
+  if (rewardTimer.unref) rewardTimer.unref();
+}
+
+async function syncRewards() {
+  const want = rewardsWanted();
+  const mine = new Set(data.pausedRewards);
+  const ours = (id) => !hasMainUse(id);   // a 🎤 / 🎲 / 👕 / 🎭 / 🎁 reward is its own feature's
+  const toPause = [...want].filter(([id, ok]) => !ok && ours(id) && !mine.has(id)).map(([id]) => id);
+  // back on: usable again, or no longer in any machine, or another feature's now
+  const toResume = [...mine].filter(id => want.get(id) || !want.has(id) || !ours(id));
+  if (!toPause.length && !toResume.length) return;
+  let twitch;
+  try { twitch = await appRewards(); } catch (err) { console.warn('[animations] Could not check the rewards on Twitch:', err.message); return; }
+  canPause = new Set(twitch.keys());
+  let edited = false;
+  for (const id of toPause) {
+    const r = twitch.get(id);
+    if (!r || r.paused) continue;   // not the app's to change, or paused by hand: left as it is
+    try { await setPaused(id, true); mine.add(id); edited = true; console.log(`[animations] Paused ${id} on Twitch: no animation can use it now`); }
+    catch (err) { console.warn(`[animations] Could not pause ${id}:`, err.message); }
+  }
+  for (const id of toResume) {
+    const r = twitch.get(id);
+    if (r && r.paused) {
+      try { await setPaused(id, false); console.log(`[animations] Turned ${id} on again on Twitch`); }
+      catch (err) { console.warn(`[animations] Could not turn ${id} on again:`, err.message); continue; }
+    }
+    mine.delete(id); edited = true;
+  }
+  if (!edited) return;
+  data.pausedRewards = [...mine];
+  save();
   toDashboards({ type: 'animations', status: status() });
 }
 
@@ -700,6 +781,7 @@ const hasEffect = (rewardId) => stateOf(effects(), effects().start).rows.some(r 
 function moveReward(oldId, newId_) {
   let n = 0;
   for (const m of data.machines) for (const s of m.states) for (const r of s.rows) if (r.reward === oldId) { r.reward = newId_; n++; }
+  data.pausedRewards = data.pausedRewards.filter(x => x !== oldId);   // the old one is gone (taken over by a copy)
   if (n) { save(); changed(); }
 }
 
@@ -709,10 +791,14 @@ function _reset() {
   ({ data, moved } = load());
   modePaused = false;
   followed = new Set();
+  clearTimeout(rewardTimer);
+  setPaused = null;
+  appRewards = async () => new Map();
+  canPause = new Set();
 }
 
 module.exports = {
-  init, status, settings, saveMachine, deleteMachine, fromRecord, eventFor, test, replay, skip, ended, clear,
+  init, status, settings, saveMachine, deleteMachine, fromRecord, eventFor, test, replay, skip, ended, clear, syncRewards,
   setModePause, setOverlays, attach, detach, hasEffect, machinesFor, moveReward, files,
   MEDIA_DIR, KINDS, PLACES, ALERTS_ID, EFFECTS_ID, _reset,
 };

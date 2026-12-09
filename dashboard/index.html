@@ -4930,6 +4930,7 @@ async function loadAnimRewards() {
     const body = await res.json();
     if (res.ok) an.rewards = body.rewards;
   } catch (_) {}
+  paintAnimList();   // the lines name rewards too (⏸ paused on Twitch)
   paintAnimEditor();
 }
 
@@ -5024,6 +5025,10 @@ function paintAnimList() {
     if (m.state === 'off') notes.push(`<span class="warn">${esc(t('dash.anim.offNote'))}</span>`);
     else if (l.held) notes.push(`<span class="${l.held === 'overlay' ? 'warn' : ''}">${esc(t('dash.anim.held.' + l.held))}</span>`);
     if (l.queue.length) notes.push(esc(t('dash.anim.waiting', { n: l.queue.length })));
+    // its rewards that no animation can use now: paused on Twitch (the app's own)
+    const paused = new Map();   // id → name (the saved title until the reward list has loaded)
+    for (const s of m.states) for (const r of s.rows) if (r.reward && (st.pausedRewards || []).includes(r.reward) && !paused.get(r.reward)) paused.set(r.reward, (anReward(r.reward) || r).title || '');
+    if (paused.size) notes.push(`<span title="${esc(t('dash.anim.pausedTip'))}">${esc(t('dash.anim.pausedNow', { list: [...paused].map(([id, name]) => name || id).join(t('dash.anim.listSep')) }))}</span>`);
     const recent = m.builtIn === 'alerts' ? `<div class="an-recent">${l.recent.length ? l.recent.slice(0, 6).map(r =>
       `<span class="an-chip" title="${esc(clockTime(r.at))}">${AN_ICONS[r.kind] || '🎟️'} ${esc(r.name || t('dash.anim.anonymous'))}${r.amount ? ' · ' + r.amount : ''}`
       + `${r.test ? ` <i>${esc(t('dash.anim.testTag'))}</i>` : ''}<button type="button" data-an-replay="${esc(r.id)}" title="${esc(t('dash.anim.replayTip'))}">↻</button></span>`).join('')
@@ -5145,7 +5150,8 @@ function anRowHtml(m, r, i, others) {
   const trig = `<select class="modes-input" data-an-r-f="trigger"><optgroup label="${esc(t('dash.anim.eventsGroup'))}">${anOptions(AN_KINDS.map(k => ['e:' + k, `${AN_ICONS[k]} ${t('dash.anim.events.' + k)}`]), value)}</optgroup>`
     + `<optgroup label="${esc(t('dash.anim.rewardsGroup'))}">${anOptions(rewards, value)}</optgroup></select>`;
   const rw = r.reward && anReward(r.reward);
-  const note = rw && !rw.manageable && !rw.skipsQueue ? `<span class="fx-note warn" title="${esc(t('dash.chat.redeemQueueTip'))}">${esc(t('dash.anim.notManaged'))}</span>` : '';
+  const note = (rw && !rw.manageable && !rw.skipsQueue ? `<span class="fx-note warn" title="${esc(t('dash.chat.redeemQueueTip'))}">${esc(t('dash.anim.notManaged'))}</span>` : '')
+    + (r.reward && (an.status.pausedRewards || []).includes(r.reward) ? `<span class="fx-note" title="${esc(t('dash.anim.pausedTip'))}">${esc(t('dash.anim.pausedRow'))}</span>` : '');
   return `<div class="al-row an-row${r.on ? '' : ' off'}" data-an-r="${i}"><label title="${esc(t('dash.anim.rowOn'))}"><input type="checkbox" data-an-r-f="on"${r.on ? ' checked' : ''}></label>${trig}`
     + (r.event && AN_AMOUNT[r.event] ? `<label>${esc(t('dash.anim.from'))} <input type="number" class="cooldown-input" min="0" max="1000000" step="1" data-an-r-f="min" value="${r.min || 0}"> ${esc(t('dash.anim.unit.' + r.event))}</label>` : '')
     + `<label>→ <select class="modes-input" data-an-r-f="to">${anOptions(others, r.to)}</select></label>${note}`
