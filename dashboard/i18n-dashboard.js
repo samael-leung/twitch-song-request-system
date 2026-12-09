@@ -175,6 +175,10 @@ gv: {
         soundNone: '(no sound)',
         test: { reel: '▶ Test 🎰 reel', wheel: '▶ Test 🎡 wheel', lucky: '▶ Test 🍀 LUCKY', tournament: '▶ Test 🏆 tournament', spin: '▶ Spin (test)' },
         testTip: 'A made-up draw on stream only: nothing is saved or posted',
+        bgm: '🎵 BGM',
+        bgmHint: 'YouTube link (empty: no music)',
+        bgmTip: 'Plays under the whole tournament on stream, over and over, until the giveaway overlay is hidden. Some videos can’t be played outside YouTube; copyrighted music can get your stream or VOD muted.',
+        bgmVolume: '🔊',
         dry: {
           button: '🧪 Dry run',
           tip: 'Draws this prize with the entries as they are now, in a separate window only: not on stream, nothing posted, and the giveaway stays as it is',
@@ -1194,6 +1198,10 @@ gv: {
         soundNone: '（沒有音效）',
         test: { reel: '▶ 測試 🎰 拉霸', wheel: '▶ 測試 🎡 輪盤', lucky: '▶ 測試 🍀 LUCKY', tournament: '▶ 測試 🏆 淘汰賽', spin: '▶ 開轉（測試）' },
         testTip: '只在直播畫面上播一次假的抽獎：不會存下，也不會發到聊天室',
+        bgm: '🎵 背景音樂',
+        bgmHint: 'YouTube 連結（空白：不放音樂）',
+        bgmTip: '整場淘汰賽在直播上重複播放，直到抽獎畫面隱藏。有些影片不能在 YouTube 以外播放；有版權的音樂可能讓直播或 VOD 被靜音。',
+        bgmVolume: '🔊',
         dry: {
           button: '🧪 試跑',
           tip: '用目前的報名試抽這個獎項，只在另一個視窗顯示：不上直播、不發聊天，活動也不會改變',

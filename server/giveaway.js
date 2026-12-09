@@ -67,6 +67,7 @@ const EXTEND_MAX_MS = 30 * 1000; // …up to this much in all
 const GO_MIN = 30;              // Go for it! at least this long: viewers see the stream seconds late
 const BYES_MS = 1500;           // a round's byes move on before its first fight
 const TIE_LEAD_MS = 2000;       // 🏆 a tie breaker's map shows this long before its first round
+const BGM_VOLUME = 30;          // 🏆 a tournament's YouTube music: its volume until changed (0–100)
 const INTRO = { prelim: [800, 25000, 25000], plain: [400, 6000, 12000] };   // 🏆 the players' intro: per card, at least, at most (ms)
 // 🏆 The preliminary on stream: a moment first, then 8 fights at a time (a batch each), a pause between its rounds, a moment after
 const PRE = { lead: 1500, batch: 8, batchMs: 3000, gap: 2000, tail: 1500 };
@@ -283,7 +284,8 @@ function removeTicket(id, tid) {
   return view(g);
 }
 
-// Prizes: { name, pool: ticket ids (tickets) or groups (keyword), winners, game, length }
+// Prizes: { name, pool: ticket ids (tickets) or groups (keyword), winners, game, length, bgm, bgmVolume }
+// 🏆 bgm: a YouTube link played under the whole tournament on the overlay (looped, at bgmVolume) until it's hidden
 function addPrize(id, p = {}) {
   const g = find(id);
   if (!editable(g)) throw locked();
@@ -307,7 +309,31 @@ function applyPrize(g, prize, p) {
     prize.game = p.game;
   }
   if (p.length !== undefined) { if (!LENGTHS.includes(p.length)) throw bad(`length must be one of ${LENGTHS.join(', ')}`); prize.length = p.length; }
+  if (p.bgm !== undefined) {
+    const link = clean(p.bgm, 300);
+    if (link && !youtubeId(link)) throw bad('That isn\'t a YouTube video link.', {}, 'giveawayBgmBad');
+    prize.bgm = link;
+  }
+  if (p.bgmVolume !== undefined) prize.bgmVolume = int(p.bgmVolume, 0, 100, 'bgmVolume');
 }
+
+// An 11-character YouTube video id from a youtu.be / youtube.com (watch, shorts, live, embed) link, or null
+// (as leihu.js videoId)
+function youtubeId(url) {
+  let u;
+  try { u = new URL(url.includes('://') ? url : 'https://' + url); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  let id = null;
+  if (host === 'youtu.be') id = u.pathname.split('/')[1];
+  else if (host === 'youtube.com') {
+    const m = u.pathname.match(/^\/(shorts|live|embed)\/([^/]+)/);
+    id = m ? m[2] : u.searchParams.get('v');
+  }
+  return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? id : null;
+}
+
+// 🏆 What the overlay plays under a tournament: { id, volume }, or null
+const bgmOf = (prize) => (prize.bgm && youtubeId(prize.bgm) ? { id: youtubeId(prize.bgm), volume: prize.bgmVolume ?? BGM_VOLUME } : null);
 
 // The pool is fixed once open; the name, winners, game and length can change until it's drawn
 function updatePrize(id, pid, p = {}) {
@@ -318,6 +344,11 @@ function updatePrize(id, pid, p = {}) {
   if (!editable(g) && p.pool !== undefined) throw locked();
   applyPrize(g, prize, p);
   changed();
+  // its tournament on stream: the music changes now
+  if ((p.bgm !== undefined || p.bgmVolume !== undefined) && stage.id === g.id && (stage.cup === pid || stage.round?.bgm)) {
+    if (stage.round?.bgm) stage.round.bgm = bgmOf(prize);
+    sendStage();
+  }
   return prize;
 }
 
@@ -1235,7 +1266,7 @@ async function cupDraw(g, prize, run = { g, prize, cup: g.cups?.[prize.id] || nu
     show: 'round', id: g.id,
     round: {
       id: r.id, giveaway: g.name, prize: prize.name, game: 'tournament', next: true, place: r.place, ms: 0, entries: [],
-      winner: r.userId, name: r.name, avatar: r.avatar, lucky: r.lucky, had: had ? had.name : '', text: r.text || '', seed: 0, startedAt: now(),
+      winner: r.userId, name: r.name, avatar: r.avatar, lucky: r.lucky, had: had ? had.name : '', text: r.text || '', seed: 0, startedAt: now(), bgm: bgmOf(prize),
     },
   });
   if (run.dry) return { round: r };
@@ -1284,7 +1315,7 @@ function cupView(run, full) {
     out: out.has(p.userId) ? out.get(p.userId) : null,
   }));
   const v = {
-    id: c.id, giveaway: g.name, prize: prize.name, winners: prize.winners, length: prize.length, phase: c.phase,
+    id: c.id, giveaway: g.name, prize: prize.name, winners: prize.winners, length: prize.length, phase: c.phase, bgm: bgmOf(prize),
     size: c.size, slots: c.slots, people, prelimOn,
     prelim: c.prelim ? { from: c.prelim.from, to: c.prelim.to } : c.size > Cup.MAX ? { from: c.people.length, to: Cup.MAX } : null, now: now(), goEndsAt: c.goEndsAt, goLimitAt: c.goLimitAt,
     swaps: c.swaps.length, lastSwap: c.swaps[c.swaps.length - 1] || null,

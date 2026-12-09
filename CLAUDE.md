@@ -111,6 +111,10 @@ vtuber-song-queue/
 │                          ends 15 s after the last preview window closes (previewWindows). Window:
 │                          dashboard/giveaway-dry-run.html (overlay/giveaway.html?preview in an iframe, color-scheme
 │                          normal on both sides or Chrome paints it white)
+│                          🎵 A 🏆 prize's bgm (YouTube link, youtubeId as leihu.js videoId) + bgmVolume (default 30):
+│                          bgmOf(prize) rides on cupView and its cupDraw card; the overlay's Bgm plays it in a hidden
+│                          youtube-nocookie iframe (mute=1 + loop; unMuted and faded up once the player answers
+│                          "listening"), while the stage is that cup or a tournament card; anything else fades it out
 │   ├── giveaway-cup.js    🏆 Tournament rules (pure): every fight a chance by tickets, chanceOf = √a / (√a + √b) (no hidden
 │                          numbers since 2026-12-04; the overlay shows each fighter's chance, 「爆冷！」 when fewer tickets win;
 │                          the champion ends up about as likely as their ticket share), build (the whole field;

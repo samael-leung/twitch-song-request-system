@@ -5177,6 +5177,7 @@ function gvTicket(g, tk) {
 
 function gvPrize(g, p) {
   const draft = g.state === 'draft';
+  const over = ['done', 'canceled'].includes(g.state);
   const drawable = ['closed', 'drawing'].includes(g.state) && p.won < p.winners;
   const last = [...g.rounds].reverse().find(r => r.prize === p.id);
   const cup = p.game === 'tournament' ? (g.cups || {})[p.id] || null : null;
@@ -5198,6 +5199,9 @@ function gvPrize(g, p) {
     + (draft ? `<button class="btn danger" type="button" data-gv="remove-prize" title="${esc(t('dash.gv.remove'))}">✕</button>` : '') + '</div>'
     + `<div class="al-row"><span>${esc(t('dash.gv.pool'))}</span>${pool}</div>`
     + (p.game === 'wheel' && p.poolPeople > 40 ? `<div class="reward-warn">${esc(t('dash.gv.wheelBig'))}</div>` : '')
+    + (p.game === 'tournament' ? `<div class="al-row" title="${esc(t('dash.gv.bgmTip'))}"><span>${esc(t('dash.gv.bgm'))}</span>`
+      + `<input class="modes-input gv-wide" data-f="bgm" maxlength="300" value="${esc(p.bgm || '')}" placeholder="${esc(t('dash.gv.bgmHint'))}" aria-label="${esc(t('dash.gv.bgm'))}"${over ? ' disabled' : ''}>`
+      + `<label>${esc(t('dash.gv.bgmVolume'))} <input type="range" data-f="bgmVolume" min="0" max="100" value="${p.bgmVolume ?? 30}"${over ? ' disabled' : ''}></label></div>` : '')
     + (p.game === 'tournament' && !cup && p.poolPeople > 32 ? `<div class="setting-hint">${esc(t('dash.gv.cupBig'))}</div>` : '')
     + (cup ? gvCup(g.id, p.id, cup) : '') + '</div>';
 }

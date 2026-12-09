@@ -557,3 +557,20 @@ test('🧪 🏆 a dry run of a tournament plays in the preview only: no cup, no 
   assert.strictEqual(fake.said.length, said, 'nothing posted');
   gv.dryStop();
 });
+
+test('🏆 🎵 a tournament prize’s YouTube BGM goes with its stage: the map, the fights, its winner’s card; a dry run too', async () => {
+  setup();
+  const { g, p } = await keywordCup(4, 1);
+  assert.throws(() => gv.updatePrize(g.id, p.id, { bgm: 'https://example.com/song.mp3' }), { messageCode: 'giveawayBgmBad' });
+  assert.throws(() => gv.updatePrize(g.id, p.id, { bgmVolume: 101 }));
+  gv.updatePrize(g.id, p.id, { bgm: 'https://youtu.be/dQw4w9WgXcQ?si=abc' });
+  await gv.cupStart(g.id, p.id);
+  assert.deepStrictEqual(fake.stages.at(-1).cup.bgm, { id: 'dQw4w9WgXcQ', volume: 30 });
+  gv.updatePrize(g.id, p.id, { bgm: 'www.youtube.com/watch?v=abcdefghijk&t=10', bgmVolume: 55 });   // on stream: sent at once
+  assert.deepStrictEqual(fake.stages.at(-1).cup.bgm, { id: 'abcdefghijk', volume: 55 });
+  await gv.dryStart(g.id, p.id);
+  assert.deepStrictEqual(fake.preview.filter(m => m.type === 'giveaway-stage').at(-1).stage.cup.bgm, { id: 'abcdefghijk', volume: 55 });
+  gv.dryStop();
+  gv.updatePrize(g.id, p.id, { bgm: '' });
+  assert.strictEqual(fake.stages.at(-1).cup.bgm, null, 'no link: no music');
+});

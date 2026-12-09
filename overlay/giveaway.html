@@ -54,6 +54,8 @@
   .r-title { font-family: var(--font-display); font-size: 56px; color: var(--title); text-shadow: 0 0 8px rgba(var(--glow-rgb), calc(.35 * var(--glow-k))), 0 2px 4px rgba(0,0,0,.7); }
   .r-title small { display: block; font-size: 30px; color: var(--text-dim); text-align: center; }
   #game { position: relative; display: flex; align-items: center; justify-content: center; }
+  /* 🏆 the tournament's YouTube music: heard, not seen */
+  .bgm { position: absolute; left: 0; bottom: 0; width: 192px; height: 108px; border: 0; opacity: 0; pointer-events: none; }
 
   /* the winner / LUCKY card, over the game */
   #round.dim #game { opacity: .2; transition: opacity .4s; }
@@ -185,6 +187,71 @@ function seeded(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6D2B79F5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 }
+
+// ── 🏆 A tournament's music (its prize's YouTube link): looped under it until the overlay shows something else ──
+// It starts muted (autoplay is always allowed then) and comes up to its volume once the player is ready.
+const Bgm = (() => {
+  let frame = null, id = '', vol = 0, now = 0, ready = false, fade = null, hello = null;
+  const send = (f, func, args = []) => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*'); } catch (_) {} };
+  const level = () => (window.previewMuted ? 0 : vol);
+  function fadeTo(target, ms, done) {
+    clearInterval(fade);
+    const f = frame, from = now, t0 = performance.now();
+    fade = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      now = Math.round(from + (target - from) * k);
+      send(f, 'setVolume', [now]);
+      if (k >= 1) { clearInterval(fade); fade = null; if (done) done(); }
+    }, 100);
+  }
+  function drop() {
+    clearInterval(fade); clearInterval(hello);
+    if (frame) frame.remove();
+    frame = null; id = ''; now = 0; ready = false;
+  }
+  window.addEventListener('message', (e) => {
+    if (!frame || e.source !== frame.contentWindow) return;
+    let d;
+    try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (_) { return; }
+    if (ready || !d || !['onReady', 'initialDelivery', 'infoDelivery'].includes(d.event)) return;
+    ready = true;
+    clearInterval(hello);
+    now = 0;
+    send(frame, 'setVolume', [0]);
+    send(frame, 'unMute');
+    send(frame, 'playVideo');
+    fadeTo(level(), 1500);
+  });
+  function set(b) {
+    if (!b) {
+      if (!frame) return;
+      const f = frame;
+      fadeTo(0, 1200, () => { if (frame === f) drop(); });
+      return;
+    }
+    if (frame && b.id === id) {   // the same music: only its volume
+      vol = b.volume;
+      if (ready) fadeTo(level(), 400);
+      return;
+    }
+    drop();
+    id = b.id; vol = b.volume;
+    frame = document.createElement('iframe');
+    frame.className = 'bgm';
+    frame.allow = 'autoplay; encrypted-media';
+    frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&loop=1&playlist=${encodeURIComponent(id)}&controls=0&playsinline=1&enablejsapi=1`;
+    const f = frame;
+    f.onload = () => {   // the player answers once it hears "listening"
+      let n = 0;
+      clearInterval(hello);
+      hello = setInterval(() => { if (frame !== f || ready || ++n > 80) return clearInterval(hello); f.contentWindow.postMessage('{"event":"listening"}', '*'); }, 250);
+    };
+    document.body.appendChild(f);
+  }
+  return { set, mute: () => { if (frame && ready) fadeTo(level(), 300); } };
+})();
+// 🧪 the dry run's window turns its sound on and off
+window.setPreviewMuted = (m) => { window.previewMuted = !!m; Bgm.mute(); };
 
 // ── Confetti ──
 const fx = $('fx');
@@ -327,6 +394,8 @@ function showSummary(s) {
 
 function onStage(st) {
   if (st.settings) settings = st.settings;
+  // 🏆 its music: on the map, the fights and its winner's card; anything else (or nothing) fades it out
+  Bgm.set(st.show === 'cup' && st.cup ? st.cup.bgm : st.show === 'round' && st.round && st.round.game === 'tournament' ? st.round.bgm : null);
   if (st.show === 'round' && st.round) {
     if (st.round.id + ':' + st.round.startedAt === shownRound && !$('card').hidden) return;   // the same card, sent again
     playRound(st.round);

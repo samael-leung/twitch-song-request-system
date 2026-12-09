@@ -123,6 +123,11 @@ takes it off stream; the places are drawn again at the next start.
 **▶ Test 🏆 tournament** plays a made-up tournament on stream only, with the number of people next to it (2–128) and
 made-up swaps; its strip shows under the test buttons.
 
+**🎵 BGM:** paste a YouTube link on a 🏆 prize to play music under its whole tournament: from the map, through Go for it!
+and the fights, to the results and the winner's card, over and over, until the giveaway overlay shows something else or
+is hidden (it fades out). 🔊 sets its volume, and changes are heard at once. It plays in the 🧪 dry run too.
+Some videos can't be played outside YouTube, and copyrighted music can get your stream or VOD muted.
+
 ## ⚙ Settings
 
 - **Viewers can check their tickets with** `!我的抽獎券`: on / off and the command.

@@ -37,6 +37,7 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   - 接著是「**🎴 選手介紹**」，然後每按一次「**▶ 下一輪**」就打一輪：每場對戰單獨放大，有連擊、會心一擊、閃過，偶爾是一刀定勝負的武士對決；
     輸的人會被打飛、碎成玻璃、飛成星星、化成灰或被踩扁。
   - 設定：Go for it! 的秒數、換位上限、已中獎的人要不要參賽。「**▶ 測試 🏆 淘汰賽**」可以選人數（2–128）。
+  - **🎵 背景音樂**：每個淘汰賽獎品可以貼一個 YouTube 連結，整場淘汰賽重複播放，直到抽獎畫面隱藏；🔊 調音量。
 
 - **🧪 抽獎試跑**：獎品上的「**🧪 試跑**」會用目前的報名試抽這個獎項，只在另一個視窗顯示（開放期間也可以）
   （說明：[docs/tabs/giveaway_zh_TW.md#-試跑](docs/tabs/giveaway_zh_TW.md#-試跑)）。
@@ -98,6 +99,8 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
     or stomped flat.
   - Settings: Go for it!'s seconds, the swap cap, and whether earlier winners play. **▶ Test 🏆 tournament** takes a number
     of people (2–128).
+  - **🎵 BGM**: a YouTube link on a tournament prize plays under the whole tournament, over and over, until the giveaway
+    overlay is hidden; 🔊 sets its volume.
 - **🧪 Giveaway dry run**: **🧪 Dry run** on a prize draws it with the entries as they are now, in a separate window only
   (also while it's open; [docs/tabs/giveaway.md#-dry-run](docs/tabs/giveaway.md#-dry-run)). Viewers don't see it,
   nothing is posted, and the giveaway stays as it is. Works for 🎰 / 🎡 / 🏆, with its buttons at the bottom of the window.
