@@ -50,7 +50,8 @@ const METHODS = ['keyword', 'tickets'];
 const GAMES = ['reel', 'wheel', 'tournament'];
 const LENGTHS = ['short', 'normal', 'long'];
 const LENGTH_MS = { short: 4000, normal: 7000, long: 12000 };   // how long a game takes, by its prize's length
-const SOUNDS = ['tick', 'win', 'lucky'];
+const CUP_SOUNDS = ['hit', 'crit', 'clash', 'ko', 'whoosh', 'slash', 'crack', 'shatter', 'ding', 'dust', 'thud'];   // 🏆 the fights
+const SOUNDS = ['tick', 'win', 'lucky', ...CUP_SOUNDS];   // each: built in, none ('') or a file in alert-media; one set for every giveaway
 const BUILT_IN = '@built-in';
 const WHEEL_AVATARS = 20;       // pictures on the wheel's slices up to this many people
 const BOARD_AVATARS = 40;       // pictures on the board (everyone who's in) up to this many people
@@ -101,7 +102,7 @@ const askedMine = new Map();    // viewer id → when they last asked for their 
 function blank() {
   return {
     nextId: 1, giveaways: [],
-    settings: { myTickets: { on: true, name: '!我的抽獎券' }, tournament: { goSeconds: 60, swapCap: 3, previous: 'join' }, overlay: { volume: 80, sounds: { tick: BUILT_IN, win: BUILT_IN, lucky: BUILT_IN } } },
+    settings: { myTickets: { on: true, name: '!我的抽獎券' }, tournament: { goSeconds: 60, swapCap: 3, previous: 'join' }, overlay: { volume: 80, sounds: Object.fromEntries(SOUNDS.map(k => [k, BUILT_IN])) } },
   };
 }
 
@@ -1442,7 +1443,7 @@ function view(g) {
 
 function status() {
   return {
-    groups: GROUPS, games: GAMES, lengths: LENGTHS, live: deps.live(),
+    groups: GROUPS, games: GAMES, lengths: LENGTHS, cupSounds: CUP_SOUNDS, live: deps.live(),
     settings: data.settings, soundFiles: deps.soundFiles(),
     stage: { show: stage.show, id: stage.id, cup: stage.cup || null, prize: stage.prize || null },
     test: testRun?.cup ? cupView(testRun, false) : null,

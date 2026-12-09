@@ -571,7 +571,7 @@
       spark(arena, W / 2 + dir * 10, 570, big || crit);
       const k = big ? 18 : crit ? 14 : 8;
       arena.animate([{ translate: '0 0' }, { translate: `${dir * k}px ${k / 2}px` }, { translate: `${-dir * k / 2}px ${-k / 4}px` }, { translate: '0 0' }], { duration: big || crit ? 320 : 180 });
-      ctx.sound('hit');
+      ctx.sound(big ? 'ko' : crit ? 'crit' : 'hit');
       if (crit) say(arena, got, t('cupCrit'), true);
       if (onHit) onHit();
     }, ms * .55);
@@ -590,7 +590,7 @@
       spark(arena, W / 2, 570, true);
       arena.animate([{ scale: 1 }, { scale: 1.03 }, { scale: 1 }], { duration: 260 });
       for (const f of [a, b]) { f.hd.classList.remove('hurt'); void f.hd.offsetWidth; f.hd.classList.add('hurt'); }
-      ctx.sound('hit');
+      ctx.sound('clash');
       onHit();
     }, ms * 1.3 * .55);
   }
@@ -653,7 +653,7 @@
     await sleep(Math.min(750, Math.max(380, ms * .08)));
     if (!alive()) return false;
     onCut();
-    ctx.sound('hit');
+    ctx.sound('ko');
     pieces(arena, lose, S.cut, r);
     lose.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
     return true;

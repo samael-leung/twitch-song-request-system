@@ -36,8 +36,10 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   - 超過 32 人（最多 128 人）：Go for it! 是一格一組的畫面，接著在直播上打「**預賽**」，一次 8 場，剩下 32 人進對戰表。
   - 接著是「**🎴 選手介紹**」，然後每按一次「**▶ 下一輪**」就打一輪：每場對戰單獨放大，有連擊、會心一擊、閃過，偶爾是一刀定勝負的武士對決；
     輸的人會被打飛、碎成玻璃、飛成星星、化成灰或被踩扁。
-  - 設定：Go for it! 的秒數、換位上限、已中獎的人要不要參賽。「**▶ 測試 🏆 淘汰賽**」可以選人數（2–128）。
+  - 設定（分頁的「⚙ 設定」）：Go for it! 的秒數、換位上限、已中獎的人要不要參賽。「**▶ 測試 🏆 淘汰賽**」可以選人數（2–128）。
   - **🎵 背景音樂**：每個淘汰賽獎品可以貼一個 YouTube 連結，整場淘汰賽重複播放，直到抽獎畫面隱藏；🔊 調音量。
+  - **新的對戰音效**：一般攻擊、會心一擊、正面對撞、決勝一擊、揮空各有自己的聲音，每次都有一點不同，不會聽起來像重播。
+    每一種對戰音效都可以在「**🏆 對戰音效**」換成 `alert-media` 裡的檔案或關掉（「⚙ 設定 → 🏆 淘汰賽」，每場淘汰賽都用這一組），按「▶」試聽。
 
 - **🧪 抽獎試跑**：獎品上的「**🧪 試跑**」會用目前的報名試抽這個獎項，只在另一個視窗顯示（開放期間也可以）
   （說明：[docs/tabs/giveaway_zh_TW.md#-試跑](docs/tabs/giveaway_zh_TW.md#-試跑)）。
@@ -47,6 +49,7 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 - **🎭 情境點歌的設定搬到「🎵 點歌佇列 → ⚙ 設定」**（Anthropic API 金鑰、幫歌曲標記心情、花費）：它們都跟歌單有關。
   「🎟️ 兌換」分頁裡 🎭 項目的「**⚙**」會打開它。
+- **🎁 抽獎的設定搬到分頁右上角的「⚙ 設定」**：`!我的抽獎券`、音量和音效、淘汰賽的設定和對戰音效。分頁上只留下抽獎本身和測試按鈕。
 - **🎁 抽獎多了「管理員」群組**：管理員不能當 VIP，現在可以給他們專屬的抽獎券，或在現有的抽獎券勾「管理員」。
   抽獎開放期間也能改抽獎券的群組：隨時可以新增；要取消，只能在那個群組還沒有人買這張抽獎券的時候。
 - **🎁 直播畫面上的抽獎面板重新排列**（由上到下）：名稱和醒目的 ⏰ 截止時間、獎品、每種抽獎券（名稱、👥 誰可以買、每人最多幾張；不再顯示點數），
@@ -97,10 +100,13 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   - Then **🎴 the players' intro**, and **▶ Next round** plays a round at a time: every fight zoomed in, with combos, crits and
     dodges, now and then a one-slash samurai duel; the loser is knocked away, shattered, sent up to a star, crumbled to dust
     or stomped flat.
-  - Settings: Go for it!'s seconds, the swap cap, and whether earlier winners play. **▶ Test 🏆 tournament** takes a number
+  - Settings (the tab's ⚙ Settings): Go for it!'s seconds, the swap cap, and whether earlier winners play. **▶ Test 🏆 tournament** takes a number
     of people (2–128).
   - **🎵 BGM**: a YouTube link on a tournament prize plays under the whole tournament, over and over, until the giveaway
     overlay is hidden; 🔊 sets its volume.
+  - **New fight sounds**: a hit, a crit, a head-on clash, the final blow and a miss each have their own sound, a little
+    different every time so they don't sound like a loop. Every fight sound can be swapped for a file in `alert-media`
+    or turned off in **⚙ Settings → 🏆 Tournament** (one set for every tournament), with ▶ to listen.
 - **🧪 Giveaway dry run**: **🧪 Dry run** on a prize draws it with the entries as they are now, in a separate window only
   (also while it's open; [docs/tabs/giveaway.md#-dry-run](docs/tabs/giveaway.md#-dry-run)). Viewers don't see it,
   nothing is posted, and the giveaway stays as it is. Works for 🎰 / 🎡 / 🏆, with its buttons at the bottom of the window.
@@ -109,6 +115,8 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 - **🎭 Mood request settings moved to 🎵 Song Queue → ⚙ Settings** (the Anthropic API key, tagging songs by mood, the
   cost): they're about your song list. The 🎭 reward's **⚙** in 🎟️ Rewards opens them.
+- **🎁 Giveaway settings moved to the tab's ⚙ Settings** (top right): `!我的抽獎券`, the volume and sounds, the tournament's
+  settings and its fight sounds. The tab itself keeps the giveaways and the test buttons.
 - **🎁 Giveaways have a Mods group**: mods can't be VIPs, so now they can have their own tickets, or tick Mods on an existing
   one. A ticket's groups can change while the giveaway is open too: a group can be added any time, and taken out only
   while nobody in it has bought that ticket.

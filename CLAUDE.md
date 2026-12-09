@@ -115,6 +115,12 @@ vtuber-song-queue/
 │                          bgmOf(prize) rides on cupView and its cupDraw card; the overlay's Bgm plays it in a hidden
 │                          youtube-nocookie iframe (mute=1 + loop; unMuted and faded up once the player answers
 │                          "listening"), while the stage is that cup or a tournament card; anything else fades it out
+│                          Sounds: shared/giveaway-sounds.js (GiveawaySounds.play(kind, { sounds, volume }), used by
+│                          the overlay and the 🎁 tab's ▶ listen buttons). Fight sounds (picked by ear 2026-12-10): hit /
+│                          crit / clash / ko / whoosh are layered fosc/fnz through fxBus (a room + limiter) at a
+│                          per-sound trim, pitch varied each time (P); tournament.js plays ko for the final blow and the
+│                          one-shot cut. SOUNDS = tick/win/lucky + CUP_SOUNDS, each '@built-in' | '' | an alert-media
+│                          file, in settings.overlay.sounds (one set for every giveaway; 🏆 Fight sounds row)
 │   ├── giveaway-cup.js    🏆 Tournament rules (pure): every fight a chance by tickets, chanceOf = √a / (√a + √b) (no hidden
 │                          numbers since 2026-12-04; the overlay shows each fighter's chance, 「爆冷！」 when fewer tickets win;
 │                          the champion ends up about as likely as their ticket share), build (the whole field;
@@ -176,6 +182,7 @@ vtuber-song-queue/
 ├── overlay/break.html     OBS Browser Source — "休息中 / ON BREAK" card; ?card=opening "準備中 / STARTING SOON" (?min=N / ?at=HH:MM count down)
 ├── dashboard/index.html   Streamer control panel — tabs (Song Queue: 2×2 panels, drag/drop, history, manual add; Leihu; Chat), ⚙ per tab
 ├── dashboard/links.html   YouTube link finder review page
+├── shared/giveaway-sounds.js   🎁 Giveaway sounds (built in or alert-media files) for the overlay and the 🎁 tab's ▶
 ├── dashboard/giveaway-dry-run.html   🧪 A giveaway prize's dry run window (opened from the 🎁 tab)
 ├── dashboard/prompter.html   📱 Lyrics + progress + chat for a tablet behind the mic shield (/prompter)
 ├── clip-player/

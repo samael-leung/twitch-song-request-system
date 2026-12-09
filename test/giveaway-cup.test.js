@@ -574,3 +574,14 @@ test('🏆 🎵 a tournament prize’s YouTube BGM goes with its stage: the map,
   gv.updatePrize(g.id, p.id, { bgm: '' });
   assert.strictEqual(fake.stages.at(-1).cup.bgm, null, 'no link: no music');
 });
+
+test('🏆 🔊 every fight sound can be built in, none or a file in alert-media — one set for every giveaway', async () => {
+  setup();
+  gv.init({ soundFiles: () => ['punch.mp3'] });
+  const s = gv.status();
+  assert.deepStrictEqual(s.cupSounds, ['hit', 'crit', 'clash', 'ko', 'whoosh', 'slash', 'crack', 'shatter', 'ding', 'dust', 'thud']);
+  assert.ok(s.cupSounds.every(k => s.settings.overlay.sounds[k] === '@built-in'), 'built in until changed');
+  gv.updateSettings({ overlay: { sounds: { clash: 'punch.mp3', whoosh: '' } } });
+  assert.deepStrictEqual([gv.stageView().settings.sounds.clash, gv.stageView().settings.sounds.whoosh], ['punch.mp3', '']);
+  assert.throws(() => gv.updateSettings({ overlay: { sounds: { ko: 'nope.mp3' } } }));
+});

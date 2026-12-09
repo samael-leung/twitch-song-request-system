@@ -130,12 +130,17 @@ Some videos can't be played outside YouTube, and copyrighted music can get your 
 
 ## ⚙ Settings
 
-- **Viewers can check their tickets with** `!我的抽獎券`: on / off and the command.
-- **📺 On stream:** the overlay's address, volume, and the sounds (spinning, winner, 🍀 LUCKY): built in, none, or a
-  file from `alert-media`.
+**⚙ Settings** at the top right of the tab. Set once, for every giveaway:
+
+- **💬 Chat:** **Viewers can check their tickets with** `!我的抽獎券`: on / off and the command.
+- **🔊 Sounds on stream:** the volume, and the sounds (spinning, winner, 🍀 LUCKY): built in, none, or a file from
+  `alert-media`. **▶** next to a sound plays it here (not on stream).
 - **🏆 Tournament:**
   - **Go for it!** how many seconds (30–600) and **Swaps: one per ticket, at most** N.
   - **Earlier winners of this giveaway:** *play too* (🍀, skipped if they place) or *stay out*.
+  - **Fight sounds:** hit, crit, head-on clash, final blow, miss · knocked away, the samurai slash, and the finishers
+    (cracks, shatter, star, dust, stomp). Each is built in, none, or a file from `alert-media`, with **▶** to listen;
+    one set for every tournament. The countdown and the cheer use *Spinning* and *Winner* above.
 
 ## Good to know
 

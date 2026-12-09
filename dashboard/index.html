@@ -9,6 +9,8 @@
 <script src="/dashboard/i18n-dashboard.js"></script>
 <script src="/shared/chat-bots.js"></script>
 <script src="/shared/song-key.js"></script>
+<script src="/shared/loudness.js"></script>
+<script src="/shared/giveaway-sounds.js"></script>
 <link rel="stylesheet" href="/shared/themes.css">
 <script src="/shared/theme.js"></script>
 <style>
@@ -1052,6 +1054,12 @@
   .gv-item .gv-line { flex: 1; display: flex; gap: 6px; align-items: center; }
   .gv-item .gv-line .modes-input { flex: 1; max-width: none; }
   .gv-cup { border-style: solid; border-color: var(--accent); }
+  /* ⚙ the sounds: name · choice · ▶ */
+  .gv-sounds { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; }
+  .gv-sounds .modes-input { width: 100%; max-width: none; }
+  .gv-sounds .btn { padding: 2px 10px; }
+  .gv-sounds .gv-sounds-head { grid-column: 1 / -1; margin-top: 6px; }
+  .gv-cup-set { display: flex; flex-direction: column; gap: 8px; }
   .gv-cup-state { font-weight: 700; }
   .gv-cup-state.warn { color: var(--warn); }
 
@@ -1583,10 +1591,9 @@
         <h3 data-i18n="dash.gv.title">🎁 Giveaways</h3>
         <button class="btn add" type="button" data-gv="new" data-method="keyword" data-i18n="dash.gv.newKeyword">＋ 💬 Keyword giveaway</button>
         <button class="btn add" type="button" data-gv="new" data-method="tickets" data-i18n="dash.gv.newTickets">＋ 🎟️ Ticket giveaway</button>
+        <button class="btn tab-config-btn" onclick="toggleTabConfig('giveaway')" aria-expanded="false" aria-controls="config-giveaway" data-i18n="dash.settings">⚙ Settings</button>
       </div>
       <p class="setting-hint" data-i18n="dash.gv.intro"></p>
-      <div class="al-row" id="gv-settings"></div>
-      <div class="al-row" id="gv-cup-settings"></div>
     </section>
     <section class="modes-box">
       <h3 data-i18n="dash.gv.overlayTitle">📺 On stream</h3>
@@ -1598,6 +1605,14 @@
     <section class="modes-box" id="gv-history-box" hidden>
       <details id="gv-history-details"><summary id="gv-history-title"></summary><div class="bot-list" id="gv-history"></div></details>
     </section>
+  </div>
+  <!-- ⚙: set once, for every giveaway — !我的抽獎券, the overlay's sounds, the 🏆 tournament and its fight sounds -->
+  <div class="tab-config" id="config-giveaway" hidden>
+    <button class="btn tab-config-close" onclick="toggleTabConfig('giveaway', false)" data-i18n-aria-label="dash.closeSettings">✕</button>
+    <section><h3 data-i18n="dash.gv.setChat">💬 Chat</h3><div class="al-row" id="gv-settings"></div></section>
+    <section><h3 data-i18n="dash.gv.setSounds">🔊 Sounds on stream</h3><div class="gv-sounds" id="gv-sounds"></div></section>
+    <section><h3 data-i18n="dash.gv.setCup">🏆 Tournament</h3><div class="gv-cup-set" id="gv-cup-settings"></div>
+      <div class="gv-sounds" id="gv-cup-sounds"></div></section>
   </div>
 </div>
 
@@ -5346,19 +5361,23 @@ function paintGiveaways() {
     + `<input class="modes-input" data-gv-set="name" maxlength="25" value="${esc(m.name)}"> <span class="bot-meta">${esc(t('dash.gv.myTicketsHint'))}</span>`;
   const cs = st.settings.tournament;
   const opts = (k, list, label) => list.map(x => `<option value="${x}"${cs[k] === x ? ' selected' : ''}>${esc(label(x))}</option>`).join('');
-  document.getElementById('gv-cup-settings').innerHTML = `<strong>${esc(t('dash.gv.cupSettings'))}</strong>`
-    + `<label title="${esc(t('dash.gv.cupGoTip'))}">${esc(t('dash.gv.cupGo'))} <input type="number" class="cooldown-input" data-gv-cup="goSeconds" min="30" max="600" value="${cs.goSeconds}"> ${esc(t('dash.gv.cupGoAfter'))}</label>`
+  document.getElementById('gv-cup-settings').innerHTML = `<label title="${esc(t('dash.gv.cupGoTip'))}">${esc(t('dash.gv.cupGo'))} <input type="number" class="cooldown-input" data-gv-cup="goSeconds" min="30" max="600" value="${cs.goSeconds}"> ${esc(t('dash.gv.cupGoAfter'))}</label>`
     + `<label>${esc(t('dash.gv.cupSwapCap'))} <input type="number" class="cooldown-input" data-gv-cup="swapCap" min="0" max="20" value="${cs.swapCap}"> ${esc(t('dash.gv.cupSwapCapAfter'))}</label>`
     + `<label>${esc(t('dash.gv.cupPrevious'))} <select class="modes-input" data-gv-cup="previous">${opts('previous', ['join', 'out'], x => t('dash.gv.cupPrev.' + x))}</select></label>`;
   document.getElementById('gv-test-cup').innerHTML = st.test ? `<div data-gid="test">${gvCup('test', 'test', st.test)}</div>` : '';
   const ov = st.settings.overlay;
   const url = `${location.origin}/overlay/giveaway.html`;
-  const soundPick = (k) => `<label>${esc(t('dash.gv.sound.' + k))} <select class="modes-input" data-gv-ov="${k}">`
+  // ⚙ each sound: its name, built in / none / a file in alert-media, and ▶ to hear it here (as the overlay would)
+  const soundRow = (k) => `<span>${esc(t('dash.gv.sound.' + k))}</span><select class="modes-input" data-gv-ov="${k}" aria-label="${esc(t('dash.gv.sound.' + k))}">`
     + [['@built-in', t('dash.gv.soundBuiltIn')], ['', t('dash.gv.soundNone')], ...st.soundFiles.map(f => [f, f])]
-      .map(([v, label]) => `<option value="${esc(v)}"${ov.sounds[k] === v ? ' selected' : ''}>${esc(label)}</option>`).join('') + '</select></label>';
+      .map(([v, label]) => `<option value="${esc(v)}"${ov.sounds[k] === v ? ' selected' : ''}>${esc(label)}</option>`).join('') + '</select>'
+    + `<button class="btn" type="button" data-gv-hear="${k}" title="${esc(t('dash.gv.hear'))}" aria-label="${esc(t('dash.gv.hear'))}"${ov.sounds[k] === '' ? ' disabled' : ''}>▶</button>`;
+  document.getElementById('gv-sounds').innerHTML = `<span>${esc(t('dash.gv.volume'))}</span>`
+    + `<input type="range" class="opacity-slider" min="0" max="100" step="5" data-gv-ov="volume" value="${ov.volume}" aria-label="${esc(t('dash.gv.volume'))}"><span></span>`
+    + ['tick', 'win', 'lucky'].map(soundRow).join('');
+  document.getElementById('gv-cup-sounds').innerHTML = `<strong class="gv-sounds-head" title="${esc(t('dash.gv.cupSoundsTip'))}">${esc(t('dash.gv.cupSounds'))}</strong>`
+    + st.cupSounds.map(soundRow).join('');
   document.getElementById('gv-overlay').innerHTML = `<code title="${esc(url)}">${esc(url)}</code> <button class="btn" type="button" data-url="${esc(url)}">${esc(t('dash.chat.overlayCopy'))}</button>`
-    + `<label title="${esc(t('dash.gv.volume'))}">🔊 <input type="range" class="opacity-slider" min="0" max="100" step="5" data-gv-ov="volume" value="${ov.volume}"></label>`
-    + ['tick', 'win', 'lucky'].map(soundPick).join('')
     + ['reel', 'wheel', 'lucky', 'tournament'].map(k => `<button class="btn" type="button" data-gv-test="${k}" title="${esc(t('dash.gv.testTip'))}">${esc(t('dash.gv.test.' + k))}</button>`).join('')
     + `<label><input type="number" class="cooldown-input" data-gv-test-people min="2" max="128" value="${gvView.testPeople}"> ${esc(t('dash.gv.testPeople'))}</label>`
     + (st.stage.show === 'board' && !st.stage.id ? `<button class="btn add" type="button" data-gv-test="spin">${esc(t('dash.gv.test.spin'))}</button>` : '')
@@ -5459,6 +5478,8 @@ async function gvChange(el) {
 }
 
 gvTab().addEventListener('click', async (e) => {
+  const hear = e.target.closest('[data-gv-hear]');
+  if (hear) { GiveawaySounds.play(hear.dataset.gvHear, gvView.status.settings.overlay); return; }
   const copy = e.target.closest('[data-url]');
   if (copy) {
     try { await navigator.clipboard.writeText(copy.dataset.url); showToast(t('dash.chat.overlayCopied')); } catch(_) { showToast(copy.dataset.url, true); }
