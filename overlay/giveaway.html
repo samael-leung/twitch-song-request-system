@@ -11,6 +11,7 @@
      until the streamer presses ▶ Spin. A winner's ticket text (a ticket that asks for text) goes on their card.
      A 🏆 tournament is its own stage ('cup', giveaway-games/tournament.js): the map, Go for it!, the fights.
      The game only acts out the winner the server picked; it always lands on it.
+     ?preview: 🧪 a dry run's preview (giveaway-dry-run.html): it shows only the dry run, never the stream's stage.
      Browser Source: width 1600, height 900, scaled to 50% where you like. Overlay theme and language
      (🎨 Look & overlays, or ?theme=). Sounds: built in, or files from alert-media (🎁 tab), evened out. -->
 <link rel="stylesheet" href="/shared/themes.css">
@@ -169,6 +170,7 @@ function noise(start, dur, freq, gain, to) {
 }
 let lastTick = 0;
 function sound(kind) {
+  if (window.previewMuted) return;   // 🧪 the dry run's window, sound off
   const pick = kind in settings.sounds ? settings.sounds[kind] : '@built-in';   // 🏆 hit / whoosh: always built in
   if (!pick) return;
   if (kind === 'tick') { const now = performance.now(); if (now - lastTick < 45) return; lastTick = now; }
@@ -350,10 +352,12 @@ function applySettings({ panelBgAlpha, textBrightness, overlayLanguage, overlayT
   if (textBrightness != null) document.documentElement.style.setProperty('--text-brightness', textBrightness);
 }
 
+const PREVIEW = new URLSearchParams(location.search).has('preview');   // 🧪 a dry run's preview window
+if (PREVIEW) document.documentElement.style.colorScheme = 'normal';   // as its window's frame: see-through there too
 let ws, reconnectTimer;
 function connect() {
   ws = new WebSocket(`ws://${location.host}`);
-  ws.onopen = () => { clearTimeout(reconnectTimer); ws.send(JSON.stringify({ type: 'giveaway-subscribe' })); };
+  ws.onopen = () => { clearTimeout(reconnectTimer); ws.send(JSON.stringify({ type: 'giveaway-subscribe', preview: PREVIEW })); };
   ws.onclose = () => { reconnectTimer = setTimeout(connect, 3000); };
   ws.onmessage = (m) => {
     try {

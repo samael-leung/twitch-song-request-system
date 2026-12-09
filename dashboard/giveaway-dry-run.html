@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dry run</title>
+<!-- 🧪 A giveaway's dry run (server/giveaway.js dryStart / dryStep): one prize drawn with the entries as they are now,
+     on a copy of the giveaway. Opened from a prize's 🧪 Dry run in the 🎁 tab (?g=giveaway&p=prize). The giveaway
+     overlay runs inside in preview mode (only the dry run, never the stream's stage); its buttons are here.
+     Nothing is saved or posted. Closing this window ends the dry run (after a short while: a reload keeps it). -->
+<script src="/shared/i18n.js"></script>
+<script src="/shared/i18n-server.js"></script>
+<script src="/dashboard/i18n-dashboard.js"></script>
+<link rel="stylesheet" href="/shared/themes.css">
+<script src="/shared/theme.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --ts: 1; }
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: var(--font-body);
+    font-size: calc(15px * var(--ts)); }
+  .bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; background: var(--bg-panel);
+    border-bottom: 1px solid var(--border); }
+  .bar.bottom { border-bottom: 0; border-top: 1px solid var(--border); }
+  h1 { font-family: var(--font-display); font-size: calc(19px * var(--ts)); color: var(--title); font-weight: 700; }
+  .meta { color: var(--text-dim); }
+  .banner { color: var(--warn); font-weight: 600; margin-left: auto; }
+  .state { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+  .state small { display: block; color: var(--text-dim); }
+  .btn { font: inherit; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-card, var(--bg));
+    color: var(--text); cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: var(--accent); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.add { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+  label.sound { display: flex; align-items: center; gap: 6px; color: var(--text-dim); cursor: pointer; }
+  /* the overlay at its own size (1600 × 900), scaled to fit, on a checkerboard: its see-through parts show */
+  .stage { position: relative; flex: 1; min-height: 0; overflow: hidden;
+    background: repeating-conic-gradient(#2a2a32 0 25%, #1f1f26 0 50%) 0 0 / 32px 32px; }
+  /* color-scheme: the same on both sides, or Chrome paints the iframe's see-through parts white */
+  .stage iframe { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; border: 0; transform-origin: 0 0; color-scheme: normal; }
+  .over { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center;
+    background: rgba(0, 0, 0, .55); color: #fff; font-size: calc(18px * var(--ts)); }
+  .over[hidden] { display: none; }
+  @media (max-width: 600px) { .banner { margin-left: 0; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1 id="title"></h1>
+  <span class="meta" id="meta"></span>
+  <span class="banner" id="banner"></span>
+</div>
+<div class="stage" id="stage">
+  <iframe id="ov" src="/overlay/giveaway.html?preview" title="preview"></iframe>
+  <div class="over" id="over" hidden></div>
+</div>
+<div class="bar bottom">
+  <div class="state" id="state"></div>
+  <span id="buttons"></span>
+  <label class="sound" id="sound-label"><input type="checkbox" id="sound"> <span id="sound-text"></span></label>
+  <button class="btn" type="button" id="stop"></button>
+</div>
+<script>
+const t = I18N.t;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const q = new URLSearchParams(location.search);
+let dry = { on: false }, at = Date.now(), busy = false;
+
+fetch('/api/settings').then(r => r.json()).then(s => { Theme.apply(s.dashboardTheme); Theme.scale(s.dashboardTextScale); }).catch(() => {});
+
+// The overlay keeps its own size, scaled into the window
+function fit() {
+  const box = $('stage');
+  const k = Math.min(box.clientWidth / 1600, box.clientHeight / 900);
+  $('ov').style.transform = `scale(${k}) translate(-50%, -50%)`;
+}
+window.addEventListener('resize', fit);
+
+// Sound on or off (it reaches the stream if OBS picks up this computer's sound)
+let soundOn = true;
+try { soundOn = localStorage.getItem('gvDrySound') !== 'off'; } catch (_) {}
+function applySound() {
+  $('sound').checked = soundOn;
+  try { $('ov').contentWindow.previewMuted = !soundOn; } catch (_) {}
+}
+$('sound').addEventListener('change', () => {
+  soundOn = $('sound').checked;
+  try { localStorage.setItem('gvDrySound', soundOn ? 'on' : 'off'); } catch (_) {}
+  applySound();
+});
+$('ov').addEventListener('load', applySound);
+
+async function post(url, body) {
+  if (busy) return null;
+  busy = true;
+  paint();
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(I18N.server(out, 'dash.toast.requestFailed'));
+    return out;
+  } catch (err) {
+    $('state').innerHTML = `<span style="color:var(--warn)">${esc(err.message)}</span>`;
+    return null;
+  } finally { busy = false; paint(); }
+}
+
+const btn = (act, label, tip = '', cls = '') => `<button class="btn ${cls}" type="button" data-act="${act}"${tip ? ` title="${esc(tip)}"` : ''}${busy ? ' disabled' : ''}>${esc(label)}</button>`;
+const C = (k, p) => t('dash.gv.cup.' + k, p);
+
+// 🏆 where the tournament is, and its next button (as in the 🎁 tab)
+function cupState(c) {
+  if (c.phase === 'map') return [C('map', { n: c.people.length }) + (c.prelim ? ' · ' + C('prelim', c.prelim) : ''),
+    btn('go', C('go_'), C('goTip', { s: dry.goSeconds }), 'add') + btn('next', C('skip'), C('skipTip'))];
+  if (c.phase === 'go') {
+    const left = Math.max(0, Math.ceil((c.goEndsAt - c.now - (Date.now() - at)) / 1000));
+    return [C('go', { s: left, swaps: c.swaps }), btn('next', C('endGo'), C('endGoTip')), t('dash.gv.dry.swaps')];
+  }
+  if (c.phase === 'done' && c.tie) {
+    const x = c.tie;
+    return [x.playing || x.shown ? C('tieOn', x) : C('tieNeeded', { ...x, n: x.people.length, names: x.people.map(p => p.name).join(C('sep')) }),
+      x.playing ? `<button class="btn" type="button" disabled>${esc(C('busy'))}</button>` : btn('tie', x.shown ? C('tieNext', { k: x.shown + 1, n: x.rounds }) : C('tie'), C('tieTip'), 'add')];
+  }
+  if (c.phase === 'done') return [C('done'), ''];
+  if (c.playing) return [C('playing', { k: c.playing.round + 1, n: c.total }), `<button class="btn" type="button" disabled>${esc(C('busy'))}</button>`];
+  if (c.prelimOn) return [C('prelimOn', c.prelim), btn('next', C('skipPrelim'), C('skipPrelimTip'))];
+  if (c.introducing) return [C('intro'), btn('next', C('skipIntro'))];
+  return [C('played', { k: c.shown, n: c.total }), btn('next', c.shown === c.total - 1 ? C('final') : C('next', { k: c.shown + 1, n: c.total }), '', 'add')];
+}
+
+function paint() {
+  document.title = t('dash.gv.dry.pageTitle');
+  $('banner').textContent = t('dash.gv.dry.banner');
+  $('sound-text').textContent = t('dash.gv.dry.sound');
+  $('sound-label').title = t('dash.gv.dry.soundTip');
+  $('stop').textContent = t('dash.gv.dry.stop');
+  $('stop').hidden = !dry.on;
+  $('over').hidden = dry.on;
+  $('over').textContent = dry.on ? '' : t('dash.gv.dry.over');
+  const again = q.get('g') && q.get('p') ? btn('again', t('dash.gv.dry.again')) : '';
+  if (!dry.on) {
+    $('title').textContent = t('dash.gv.dry.pageTitle');
+    $('meta').textContent = '';
+    $('state').textContent = '';
+    $('buttons').innerHTML = again;
+    return;
+  }
+  $('title').textContent = `${t('dash.gv.dry.pageTitle')} · ${dry.giveaway} · ${dry.prize}`;
+  $('meta').textContent = t('dash.gv.dry.pool', { people: dry.people, tickets: dry.tickets });
+  const names = dry.drawn.map(r => (r.place ? r.place + '. ' : '') + r.name + (r.lucky ? ' 🍀' : ''));
+  const drawn = names.length ? `<small>${esc(t('dash.gv.dry.drawn', { list: names.join(C('sep')) }))}</small>` : '';
+  let what, next, note = '';
+  if (dry.cup) [what, next, note = ''] = cupState(dry.cup);
+  else if (dry.won >= dry.winners) [what, next] = [t('dash.gv.dry.allDrawn', { n: dry.winners }), ''];
+  else [what, next] = ['', btn('step', dry.board ? t('dash.gv.spin') : t('dash.gv.dry.next'), '', 'add')];
+  $('state').innerHTML = esc(what) + (note ? `<small>${esc(note)}</small>` : '') + drawn;
+  $('buttons').innerHTML = next + (dry.cup && dry.cup.phase !== 'done' ? '' : again);
+}
+
+$('buttons').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'again') await post(`/api/giveaways/${encodeURIComponent(q.get('g'))}/prizes/${encodeURIComponent(q.get('p'))}/dry`);
+  else await post('/api/giveaways/dry/step', { act: act === 'step' ? 'next' : act });
+});
+$('stop').addEventListener('click', async () => {
+  await post('/api/giveaways/dry/stop');
+  window.close();
+});
+
+// The dry run as it goes (Go for it!'s seconds count down between messages)
+setInterval(() => { if (dry.on && dry.cup && dry.cup.phase === 'go') paint(); }, 1000);
+
+let reconnectTimer;
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}`);
+  ws.onopen = () => { clearTimeout(reconnectTimer); ws.send(JSON.stringify({ type: 'giveaway-subscribe', preview: true })); };
+  ws.onclose = () => { reconnectTimer = setTimeout(connect, 3000); };
+  ws.onmessage = (m) => {
+    try {
+      const msg = JSON.parse(m.data);
+      if (msg.type === 'giveaway-dry') { dry = msg.dry; at = Date.now(); paint(); }
+    } catch (_) {}
+  };
+}
+
+I18N.init();
+I18N.onChange(paint);
+fit();
+paint();
+connect();
+</script>
+</body>
+</html>

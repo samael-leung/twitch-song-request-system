@@ -5194,6 +5194,7 @@ function gvPrize(g, p) {
     + `<select class="modes-input" data-f="length">${gvView.status.lengths.map(x => `<option value="${x}"${x === p.length ? ' selected' : ''}>${esc(t('dash.gv.length.' + x))}</option>`).join('')}</select>`
     + (g.state === 'draft' ? '' : `<span class="bot-meta">${esc(t('dash.gv.poolInfo', { people: p.poolPeople, tickets: p.poolTickets }))} · ${esc(t('dash.gv.won', { won: p.won, winners: p.winners }))}</span>`)
     + (drawable && (!cup || (cup.phase === 'done' && !cup.tie)) ? `<button class="btn add" type="button" data-gv="draw"${drawTip ? ` title="${esc(t(drawTip))}"` : ''}>${esc(t(drawLabel))}</button>` : '')
+    + (!draft && p.poolPeople ? `<button class="btn" type="button" data-gv="dry" title="${esc(t('dash.gv.dry.tip'))}">${esc(t('dash.gv.dry.button'))}</button>` : '')
     + (draft ? `<button class="btn danger" type="button" data-gv="remove-prize" title="${esc(t('dash.gv.remove'))}">✕</button>` : '') + '</div>'
     + `<div class="al-row"><span>${esc(t('dash.gv.pool'))}</span>${pool}</div>`
     + (p.game === 'wheel' && p.poolPeople > 40 ? `<div class="reward-warn">${esc(t('dash.gv.wheelBig'))}</div>` : '')
@@ -5497,6 +5498,12 @@ gvTab().addEventListener('click', async (e) => {
       const out = await gvDo('POST', gvUrl(card, '/prizes/' + encodeURIComponent(b.closest('[data-prize]').dataset.prize) + '/draw'));
       if (out && out.round && !out.round.lucky) showToast(t('dash.gv.drawn', { name: out.round.name }));   // 🏆 the start: no round yet
       else if (out && !out.round && out.giveaway?.cups?.[b.closest('[data-prize]').dataset.prize]?.tie) showToast(t('dash.gv.cup.tieToast'));
+    } else if (act === 'dry') {   // 🧪 its own window (opened first: a pop-up must come straight from the click)
+      const pid = b.closest('[data-prize]').dataset.prize;
+      const q = new URLSearchParams({ g: card.dataset.gid, p: pid });
+      const win = window.open('/dashboard/giveaway-dry-run.html?' + q, 'giveaway-dry-run', 'popup,width=1120,height=780');
+      if (!win) showToast(t('dash.gv.dry.blocked'));
+      else if (await gvDo('POST', gvUrl(card, '/prizes/' + encodeURIComponent(pid) + '/dry'))) win.focus();
     } else if (act.startsWith('cup-')) {
       const pid = b.closest('[data-cup]').dataset.cup;
       const url = gvUrl(card, '/prizes/' + encodeURIComponent(pid) + '/cup');

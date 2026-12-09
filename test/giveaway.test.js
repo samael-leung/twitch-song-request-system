@@ -13,7 +13,7 @@ let fake;
 function setup({ live = true, groups = {} } = {}) {
   gv._reset();
   fake = {
-    stages: [], live, groups, rewards: [], paused: {}, settled: [], said: [], waiting: {}, failCheck: false, nextReward: 1,
+    stages: [], preview: [], live, groups, rewards: [], paused: {}, settled: [], said: [], waiting: {}, failCheck: false, nextReward: 1,
   };
   gv.init({
     groupsOf: async (userId, needed) => {
@@ -31,6 +31,7 @@ function setup({ live = true, groups = {} } = {}) {
     broadcasterId: () => 'me',
     toDashboards: () => {},
     toOverlays: (m) => fake.stages.push(m.stage),
+    toPreview: (m) => fake.preview.push(m),
     revealDelay: () => 0,   // the winner's line: at once here (on stream, after the game)
   });
 }
@@ -387,4 +388,52 @@ test('a mod\'s badge puts them in the mod group (keyword)', async () => {
   gv.onChat(chat('vip', '+1', [{ set_id: 'vip', id: '1' }]));
   await settle(g);
   assert.deepStrictEqual(get(g.id).entries.map(e => [e.name, e.groups]), [['MIA', ['mod']]]);
+});
+
+test('🧪 dry run: one prize with the entries as they are, in the preview only; the giveaway, the stream and chat stay as they are', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['t3'], cat: ['follower'] } });
+  const { g, all, top, a, b } = await ticketGiveaway();
+  for (let i = 1; i <= 3; i++) gv.onRedemption(redeem(all.rewardId, i, 'amy'));
+  gv.onRedemption(redeem(top.rewardId, 4, 'ben'));
+  gv.onRedemption(redeem(all.rewardId, 5, 'cat'));
+  await settle(g);
+  const before = JSON.stringify(get(g.id));
+  const file = fs.readFileSync(process.env.GIVEAWAYS_FILE, 'utf8');
+  const stages = fake.stages.length;
+  const said = fake.said.length;
+  const at = (n) => () => n;
+  const previewStage = () => fake.preview.filter(m => m.type === 'giveaway-stage').at(-1).stage;
+  const dry = () => fake.preview.filter(m => m.type === 'giveaway-dry').at(-1).dry;
+
+  // while it's still open: everyone who's in first, then each press draws one
+  const s = await gv.dryStart(g.id, a.id);
+  assert.deepStrictEqual([s.on, s.people, s.tickets, s.board, s.winners], [true, 3, 5, true, 2]);
+  assert.strictEqual(previewStage().show, 'board');
+  assert.deepStrictEqual(previewStage().board.people.map(p => p.name), ['AMY', 'BEN', 'CAT']);
+  await gv.dryStep({}, at(0));
+  assert.deepStrictEqual([previewStage().show, previewStage().round.name], ['round', 'AMY']);
+  await gv.dryStep({}, at(1));   // amy again: 🍀, as in the real draw
+  assert.deepStrictEqual(dry().drawn.map(r => [r.name, r.lucky]), [['AMY', false], ['AMY', true]]);
+  await gv.dryStep({}, at(3));
+  assert.deepStrictEqual([dry().won, dry().board], [2, false]);
+  await assert.rejects(gv.dryStep({}, at(0)), { messageCode: 'giveawayPrizeFull' });
+
+  assert.strictEqual(JSON.stringify(get(g.id)), before, 'the giveaway is as it was');
+  assert.strictEqual(fs.readFileSync(process.env.GIVEAWAYS_FILE, 'utf8'), file, 'nothing saved');
+  assert.strictEqual(fake.stages.length, stages, 'nothing on the stream’s overlay');
+  assert.strictEqual(gv.status().stage.show, 'panel');
+  assert.strictEqual(fake.said.length, said, 'nothing posted');
+
+  // after a real draw: its winner is 🍀 in a new dry run of another prize; the real one stays drawn
+  await gv.close(g.id);
+  await spin(g.id, b.id, at(0));   // ben wins B
+  await gv.dryStart(g.id, a.id);
+  await gv.dryStep({}, at(3));
+  assert.deepStrictEqual(dry().drawn.map(r => [r.name, r.lucky]), [['BEN', true]]);
+  assert.deepStrictEqual(get(g.id).prizes.map(p => p.won), [0, 1]);
+  assert.strictEqual(fake.stages.at(-1).round.name, 'BEN', 'the stream still shows the real winner');
+
+  gv.dryStop();
+  assert.deepStrictEqual([dry().on, previewStage().show], [false, 'none']);
+  await assert.rejects(gv.dryStep({}), { messageCode: 'giveawayNoDryRun' });
 });

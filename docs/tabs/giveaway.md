@@ -67,6 +67,19 @@ Press **＋ 💬 Keyword giveaway** or **＋ 🎟️ Ticket giveaway**, then:
 
 Odds go by tickets: 5 tickets in a pool are 5 chances. The app picks the winner, and the game only shows it.
 
+### 🧪 Dry run
+
+**🧪 Dry run** on a prize (once anyone has entered, also while it's still open) draws that prize with the entries as they
+are now, in a **separate window** only. Viewers don't see it, nothing goes to chat, and the giveaway stays as it is: no
+winners, entries or tournament are kept, and the stream overlay keeps showing what it shows.
+
+- The window plays the prize's game as the stream would, with its buttons at the bottom: **▶ Spin** / **▶ Draw the next
+  one** for 🎰 / 🎡, and Go for it! / Next round / Tie breaker for 🏆 (the swaps there are made up).
+- Real winners of other prizes show up as 🍀, as they would in the real draw. **↻ Try again** starts over with the
+  entries as they are then.
+- **🔊 Sound** plays the sounds on this computer. Turn it off if OBS picks up your computer's sound.
+- **⏹ End the dry run**, or close the window. Allow pop-up windows if the browser blocks it.
+
 ## 🏆 Tournament
 
 Pick **🏆 Tournament** as a prize's game for a knockout on stream instead of single draws. One tournament decides every

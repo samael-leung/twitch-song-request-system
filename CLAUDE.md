@@ -104,6 +104,13 @@ vtuber-song-queue/
 │                          field (the "closing time cleared on first pick" bug); entries are ticked (gvView.picked)
 │                          and removed by one ↩ Remove n (DELETE per entry), no per-row button; sorted newest first or
 │                          by name (gvSorted: zh-Hant collation, then ticket kind, then time; localStorage gv_sort)
+│                          🧪 Dry run (dryStart / dryStep / dryStop): one prize on a structuredClone of the giveaway
+│                          (id 'dry', that prize's rounds dropped), run { test: true, dry: true } for 🏆 (runOf('dry'));
+│                          putStage(run, s) sends a dry run's stage only to preview sockets (deps.toPreview,
+│                          'giveaway-subscribe' with preview: true) with a 'giveaway-dry' status; nothing saved/posted;
+│                          ends 15 s after the last preview window closes (previewWindows). Window:
+│                          dashboard/giveaway-dry-run.html (overlay/giveaway.html?preview in an iframe, color-scheme
+│                          normal on both sides or Chrome paints it white)
 │   ├── giveaway-cup.js    🏆 Tournament rules (pure): every fight a chance by tickets, chanceOf = √a / (√a + √b) (no hidden
 │                          numbers since 2026-12-04; the overlay shows each fighter's chance, 「爆冷！」 when fewer tickets win;
 │                          the champion ends up about as likely as their ticket share), build (the whole field;
@@ -165,6 +172,7 @@ vtuber-song-queue/
 ├── overlay/break.html     OBS Browser Source — "休息中 / ON BREAK" card; ?card=opening "準備中 / STARTING SOON" (?min=N / ?at=HH:MM count down)
 ├── dashboard/index.html   Streamer control panel — tabs (Song Queue: 2×2 panels, drag/drop, history, manual add; Leihu; Chat), ⚙ per tab
 ├── dashboard/links.html   YouTube link finder review page
+├── dashboard/giveaway-dry-run.html   🧪 A giveaway prize's dry run window (opened from the 🎁 tab)
 ├── dashboard/prompter.html   📱 Lyrics + progress + chat for a tablet behind the mic shield (/prompter)
 ├── clip-player/
 │   ├── index.html         OBS Browser Source — clips, YouTube, sponsor roll (!tk)

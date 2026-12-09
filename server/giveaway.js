@@ -28,6 +28,10 @@
 // inside a shared place, ▶ Tie breaker has those in it fight again on a map of their own, a round per press.
 // A forfeit's place goes to the next in line (Draw), which can also need a tie breaker.
 //
+// 🧪 Dry run: one prize drawn with the entries as they are now, on a copy of the giveaway, shown only in a preview
+// window (overlay/giveaway.html?preview, opened from the 🎁 tab). Nothing is saved or posted, and neither the
+// event nor the stream overlay changes. One at a time; it ends when the preview window has been closed a while.
+//
 // Ticket rewards are made by the app (so it can refund and complete them), buyable only while live:
 // paused when the stream ends or the giveaway closes. Several giveaways can be open at once.
 // Kept in giveaways.json (written through a temp file); the dashboard gets every change.
@@ -83,6 +87,7 @@ let deps = {
   broadcasterId: () => process.env.TWITCH_BROADCASTER_ID || '',
   toDashboards: () => {},
   toOverlays: () => {},                       // (msg) → the giveaway overlays
+  toPreview: () => {},                        // (msg) → 🧪 the dry run's preview window
   avatars: async () => ({}),                  // (userIds) → { id: profile picture URL }
   soundFiles: () => [],                       // the sounds in alert-media, for the overlay's sounds
   now: () => Date.now(),
@@ -799,6 +804,10 @@ const now = () => deps.now();
 const fightMs = (prize) => deps.fightMs ? deps.fightMs(LENGTH_MS[prize.length]) : LENGTH_MS[prize.length];
 
 function runOf(id, prizeId) {
+  if (id === 'dry') {
+    if (!dry?.run) throw bad('The dry run is over.', {}, 'giveawayNoDryRun');
+    return dry.run;
+  }
   if (id === 'test') {
     if (!testRun) throw bad('No such giveaway.', {}, 'giveawayNotFound');
     return testRun;
@@ -861,6 +870,7 @@ function soon() {
 }
 
 function touch(run, quick = false) {
+  if (run.dry) return sendDry();
   if (run.test) deps.toDashboards({ type: 'giveaways', status: status() });
   else if (quick) soon();
   else changed();
@@ -868,9 +878,8 @@ function touch(run, quick = false) {
 }
 
 function showCup(run) {
-  stage = { show: 'cup', id: run.g.id, cup: run.prize.id, round: null };
-  sendStage();
-  deps.toDashboards({ type: 'giveaways', status: status() });
+  putStage(run, { show: 'cup', id: run.g.id, cup: run.prize.id, round: null });
+  if (!run.dry) deps.toDashboards({ type: 'giveaways', status: status() });
 }
 
 // Who already won another prize of this giveaway
@@ -882,7 +891,7 @@ async function newCup(run, pool, rand) {
   const { swapCap: cap } = data.settings.tournament;
   const people = Cup.deal(pool).map(p => ({ ...p, swaps: Math.min(p.tickets, cap), lucky: earlier.has(p.userId), avatar: '' }));
   const map = Cup.build(people, rand);   // the whole field: with more than 32, the preliminary is split off at lock()
-  const pics = run.test ? {} : await avatarsOf(people.map(p => p.userId));   // also the preliminary's, for the players' intro
+  const pics = run.test && !run.dry ? {} : await avatarsOf(people.map(p => p.userId));   // also the preliminary's, for the players' intro
   for (const p of people) p.avatar = pics[p.userId] || '';
   return {
     id: run.test ? 'test' + now() : newId('c'), phase: 'map', at: now(), people, ...map,
@@ -1032,7 +1041,7 @@ function doSwap(run, userId, rand = crypto.randomInt) {
 // ▶ Test's Go for it!: made-up viewers swap now and then
 function testSwaps(run) {
   const step = () => {
-    if (testRun !== run || run.cup.phase !== 'go') return;
+    if ((run.dry ? dry?.run : testRun) !== run || run.cup.phase !== 'go') return;
     const can = run.cup.people.filter(p => p.swaps > 0 && run.cup.slots.includes(p.userId));
     if (can.length) doSwap(run, can[crypto.randomInt(can.length)].userId);
     setTimeout(step, 700 + crypto.randomInt(1500)).unref?.();
@@ -1091,7 +1100,7 @@ function record(run, uid, place) {
     lucky: !!before || (!!run.test && p.lucky), luckyWith: before ? before.prize : null,
     forfeit: false, repliedAt: null, avatar: p.avatar, place, cup: c.id,
   };
-  const text = run.test ? '' : textsOf(g, prize, uid);
+  const text = run.test && !run.dry ? '' : textsOf(g, prize, uid);
   if (text) round.text = text;
   g.rounds.push(round);
   return round;
@@ -1209,27 +1218,27 @@ function tieEnded(run) {
 }
 
 // Draw on a tournament prize: starts it, or (once it's over) gives the place to the next in line
-async function cupDraw(g, prize) {
-  const run = { g, prize, cup: g.cups?.[prize.id] || null };
+async function cupDraw(g, prize, run = { g, prize, cup: g.cups?.[prize.id] || null }) {
   if (!run.cup) return { round: null, giveaway: await cupStart(g.id, prize.id) };
   if (run.cup.phase !== 'done') throw bad('The tournament is still on.', {}, 'giveawayCupOn');
   if (run.cup.tie) throw bad('A tie breaker is needed first.', {}, 'giveawayTieFirst');
   const [r] = award(run, 1, true);
+  const done = () => (run.dry ? sendDry() : changed());
   if (!r && run.cup.tie) {   // the next place is shared: the dashboard offers ▶ Tie breaker
-    changed();
-    return { round: null, giveaway: view(g) };
+    done();
+    return { round: null, giveaway: run.dry ? null : view(g) };
   }
   if (!r) throw bad(`Nobody is left in the pool of "${prize.name}".`, { name: prize.name }, 'giveawayPoolEmpty');
-  changed();
+  done();
   const had = r.lucky ? g.prizes.find(x => x.id === r.luckyWith) : null;
-  stage = {
+  putStage(run, {
     show: 'round', id: g.id,
     round: {
       id: r.id, giveaway: g.name, prize: prize.name, game: 'tournament', next: true, place: r.place, ms: 0, entries: [],
       winner: r.userId, name: r.name, avatar: r.avatar, lucky: r.lucky, had: had ? had.name : '', text: r.text || '', seed: 0, startedAt: now(),
     },
-  };
-  sendStage();
+  });
+  if (run.dry) return { round: r };
   if (!r.lucky) {
     const t = setTimeout(() => post(winnerLine(g, prize, r.name, r.text)), deps.revealDelay ? deps.revealDelay(0) : 800);
     t.unref?.();
@@ -1242,6 +1251,7 @@ function cupDrop(id, prizeId) {
   const run = runOf(id, prizeId);
   const c = cupNeeded(run);
   if (c.phase === 'done') throw bad('The tournament is over.', {}, 'giveawayCupDone');
+  if (run.dry) { dryStop(); return { ok: true }; }
   stopTimer(keyOf(run));
   if (stage.show === 'cup' && stage.id === run.g.id && stage.cup === run.prize.id) {
     stage = { show: 'none', id: null, round: null };
@@ -1440,21 +1450,147 @@ function summaryOf(g) {
   };
 }
 
-// What the overlay shows now (also for an overlay opened mid-draw)
-function stageView() {
-  const base = { show: stage.show, settings: data.settings.overlay };
-  if (stage.show === 'round' && stage.round) return { ...base, round: stage.round };
-  if (stage.show === 'board' && stage.board) return { ...base, board: stage.board };
-  const g = data.giveaways.find(x => x.id === stage.id);
-  if (stage.show === 'panel' && g) return { ...base, panel: panelOf(g) };
-  if (stage.show === 'summary' && g) return { ...base, summary: summaryOf(g) };
-  if (stage.show === 'cup') {
-    try { return { ...base, cup: cupView(runOf(stage.id, stage.cup), true) }; } catch {}
+// What the overlay shows now (also for an overlay opened mid-draw); s: 🧪 the dry run's preview
+function stageView(s = stage) {
+  const base = { show: s.show, settings: data.settings.overlay };
+  if (s.show === 'round' && s.round) return { ...base, round: s.round };
+  if (s.show === 'board' && s.board) return { ...base, board: s.board };
+  const g = data.giveaways.find(x => x.id === s.id);
+  if (s.show === 'panel' && g) return { ...base, panel: panelOf(g) };
+  if (s.show === 'summary' && g) return { ...base, summary: summaryOf(g) };
+  if (s.show === 'cup') {
+    try { return { ...base, cup: cupView(runOf(s.id, s.cup), true) }; } catch {}
   }
   return { show: 'none', settings: data.settings.overlay };
 }
 
 const sendStage = () => deps.toOverlays({ type: 'giveaway-stage', stage: stageView() });
+
+// The stream's stage, or 🧪 the dry run's (its preview window only)
+function putStage(run, s) {
+  if (run?.dry) { dryStage = s; sendDry(); return; }
+  stage = s;
+  sendStage();
+}
+
+// ── 🧪 Dry run ──
+let dry = null;   // { g: a copy of the giveaway, prize: its copy, run: 🏆 its tournament }
+let dryStage = { show: 'none', id: null, round: null };
+let dryTimer = null;
+const DRY_LEFT_MS = 15 * 1000;   // the preview window closed (not just reloaded) this long: the dry run ends
+
+// What the preview window gets: its stage, and where the dry run is (for its buttons)
+function previewMessages() {
+  return [{ type: 'giveaway-stage', stage: stageView(dryStage) }, { type: 'giveaway-dry', dry: dryStatus() }];
+}
+function sendDry() { for (const m of previewMessages()) deps.toPreview(m); }
+
+function dryStatus() {
+  if (!dry) return { on: false };
+  const { g, prize } = dry;
+  const pool = poolOf(g, prize);
+  return {
+    on: true, giveaway: g.name, prize: prize.name, game: prize.game, winners: prize.winners,
+    people: pool.length, tickets: pool.reduce((n, p) => n + p.tickets, 0), board: dryStage.show === 'board',
+    drawn: g.rounds.filter(r => r.prize === prize.id).map(r => ({ name: r.name, lucky: r.lucky, place: r.place || null })),
+    won: winnersOf(g, prize.id).length, cup: dry.run ? cupView(dry.run, false) : null,
+    goSeconds: data.settings.tournament.goSeconds,
+  };
+}
+
+// 🧪 Start: a copy of the giveaway as it is now, this prize not drawn yet; 🎰 / 🎡 show their board, 🏆 its map
+async function dryStart(id, prizeId, rand = crypto.randomInt) {
+  const real = find(id);
+  if (!real.prizes.some(p => p.id === prizeId)) throw bad('No such prize.', {}, 'giveawayNotFound');
+  const g = structuredClone({ ...real, cups: {} });
+  g.id = 'dry';
+  g.rounds = g.rounds.filter(r => r.prize !== prizeId);
+  const prize = g.prizes.find(p => p.id === prizeId);
+  let pool = poolOf(g, prize);
+  if (prize.game === 'tournament' && data.settings.tournament.previous === 'out') {
+    const earlier = earlierOf(g, prize);
+    pool = pool.filter(p => !earlier.has(p.userId));
+  }
+  if (!pool.length) throw bad(`Nobody is left in the pool of "${prize.name}".`, { name: prize.name }, 'giveawayPoolEmpty');
+  dryStop(false);
+  dry = { g, prize, run: null };
+  if (prize.game === 'tournament') {
+    const run = { g, prize, cup: null, test: true, dry: true };
+    run.cup = await newCup(run, pool, rand);
+    g.cups[prize.id] = run.cup;
+    dry.run = run;
+    showCup(run);
+  } else {
+    const pics = pool.length <= BOARD_AVATARS ? await avatarsOf(pool.map(x => x.userId)) : {};
+    putStage({ dry: true }, {
+      show: 'board', id: 'dry', prize: prize.id, round: null,
+      board: boardOf(g.name, prize.name, prize.game, pool.map(x => ({ name: x.name, tickets: x.tickets, avatar: pics[x.userId] || '' }))),
+    });
+  }
+  console.log(`[giveaway] 🧪 Dry run of "${prize.name}" (${pool.length} people), in the preview window only`);
+  return dryStatus();
+}
+
+// 🧪 The next step: 🎰 / 🎡 a draw (Spin, then Draw again); 🏆 act = go | next | tie | draw (the next in line)
+async function dryStep({ act = 'next' } = {}, rand = crypto.randomInt) {
+  if (!dry) throw bad('The dry run is over.', {}, 'giveawayNoDryRun');
+  const { g, prize } = dry;
+  if (dry.run) {
+    if (act === 'go') cupGo('dry', prize.id);
+    else if (act === 'tie') cupTie('dry', prize.id, rand);
+    else if (act === 'draw') {
+      if (winnersOf(g, prize.id).length >= prize.winners) throw bad(`"${prize.name}" has all its winners.`, { name: prize.name }, 'giveawayPrizeFull');
+      await cupDraw(g, prize, dry.run);
+    } else cupNext('dry', prize.id);
+    return dryStatus();
+  }
+  if (winnersOf(g, prize.id).length >= prize.winners) throw bad(`"${prize.name}" has all its winners.`, { name: prize.name }, 'giveawayPrizeFull');
+  const pool = poolOf(g, prize);
+  if (!pool.length) throw bad(`Nobody is left in the pool of "${prize.name}".`, { name: prize.name }, 'giveawayPoolEmpty');
+  const p = pick(pool, rand);
+  const mine = g.entries.filter(e => e.userId === p.userId && inPool(g, prize, e));
+  const ticket = mine.length > 1 ? mine[crypto.randomInt(mine.length)] : mine[0];
+  const before = winnersOf(g).find(r => r.userId === p.userId);
+  const round = {
+    id: 'dry' + g.rounds.length, prize: prize.id, userId: p.userId, login: p.login, name: p.name, tickets: p.tickets,
+    of: pool.reduce((n, x) => n + x.tickets, 0), people: pool.length, at: Date.now(),
+    lucky: !!before, luckyWith: before ? before.prize : null, forfeit: false, repliedAt: null, text: ticket?.text || '',
+  };
+  g.rounds.push(round);
+  const had = round.lucky ? g.prizes.find(x => x.id === before.prize) : null;
+  const ids = prize.game === 'wheel' && pool.length <= WHEEL_AVATARS ? pool.map(x => x.userId) : [p.userId];
+  const pics = await avatarsOf(ids);
+  putStage({ dry: true }, {
+    show: 'round', id: 'dry',
+    round: {
+      id: round.id, giveaway: g.name, prize: prize.name, game: prize.game, ms: LENGTH_MS[prize.length],
+      entries: pool.map(x => ({ id: x.userId, name: x.name, tickets: x.tickets, avatar: pics[x.userId] || '' })),
+      winner: p.userId, name: p.name, avatar: pics[p.userId] || '', lucky: round.lucky, had: had ? had.name : '', text: round.text,
+      seed: crypto.randomInt(2 ** 31), startedAt: Date.now(),
+    },
+  });
+  return dryStatus();
+}
+
+function dryStop(send = true) {
+  clearTimeout(dryTimer);
+  dryTimer = null;
+  if (dry?.run) stopTimer(keyOf(dry.run));
+  if (dry) console.log(`[giveaway] 🧪 Dry run of "${dry.prize.name}" ended`);
+  dry = null;
+  dryStage = { show: 'none', id: null, round: null };
+  if (send) sendDry();
+  return { on: false };
+}
+
+// How many preview windows are open: none for a while → the dry run ends (a reload comes back in time)
+function previewWindows(n) {
+  clearTimeout(dryTimer);
+  dryTimer = null;
+  if (n > 0 || !dry) return;
+  dryTimer = setTimeout(() => dryStop(), DRY_LEFT_MS);
+  dryTimer.unref?.();
+}
 
 // The running total on the panel: at most twice a second
 function panelLater() {
@@ -1545,6 +1681,10 @@ function _reset() {
   clearTimeout(soonTimer);
   soonTimer = null;
   testRun = null;
+  clearTimeout(dryTimer);
+  dryTimer = null;
+  dry = null;
+  dryStage = { show: 'none', id: null, round: null };
 }
 
 module.exports = {
@@ -1552,4 +1692,5 @@ module.exports = {
   open, close, finish, cancel, deleteRewards, setLive, autoClose, catchUp,
   onRedemption, onRedemptionUpdate, onChat, noteReply, removeEntry, isTicketReward, ticketRewardIds, reserved, updateSettings,
   draw, forfeit, poolOf, pick, GROUPS, cupStart, cupGo, cupNext, cupTie, cupDrop, doSwap, setStage, stageView, test, showWheel, LENGTH_MS, _reset, _idle: (id) => queues.get(id) || Promise.resolve(),
+  dryStart, dryStep, dryStop: () => dryStop(), dryStatus, previewMessages, previewWindows,
 };

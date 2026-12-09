@@ -177,7 +177,7 @@ let clock;
 function setup() {
   gv._reset();
   clock = 1_000_000_000_000;
-  fake = { stages: [], said: [], instant: false, rewards: 0 };
+  fake = { stages: [], preview: [], said: [], instant: false, rewards: 0 };
   gv.init({
     groupsOf: async (userId, needed) => new Set([...needed]),
     say: async (text) => { fake.said.push(text); },
@@ -185,6 +185,7 @@ function setup() {
     language: () => 'zh-TW',
     broadcasterId: () => 'me',
     toOverlays: (m) => fake.stages.push(m.stage),
+    toPreview: (m) => fake.preview.push(m),
     revealDelay: () => 0,
     now: () => clock,
     timerMs: (ms) => (fake.instant === 'once' ? ((fake.instant = false), 0) : fake.instant ? 0 : ms),
@@ -529,4 +530,30 @@ test('🏆 the preliminary’s timing: 8 fights a batch, a pause between its rou
   gv.cupNext('test', 'test');   // (ends it at once here; on its own it ends after P.ms)
   await tick();
   assert.strictEqual(gv.status().test.prelimOn, false);
+});
+
+test('🧪 🏆 a dry run of a tournament plays in the preview only: no cup, no winners, nothing posted', async () => {
+  setup();
+  const { g, p } = await keywordCup(6, 2);
+  gv.setStage(null, 'none');   // the panel's running total would still come in
+  await new Promise(r => setTimeout(r, 600));
+  const before = JSON.stringify(get(g.id));
+  const stages = fake.stages.length;
+  const said = fake.said.length;
+  const dry = () => fake.preview.filter(m => m.type === 'giveaway-dry').at(-1).dry;
+  await gv.dryStart(g.id, p.id);
+  assert.strictEqual(fake.preview.filter(m => m.type === 'giveaway-stage').at(-1).stage.show, 'cup');
+  assert.strictEqual(dry().cup.phase, 'map');
+  assert.throws(() => gv.cupGo(g.id, p.id), { messageCode: 'giveawayCupNotStarted' }, 'the real prize has no tournament');
+  fake.instant = true;
+  for (let i = 0; i < 20 && dry().cup.phase !== 'done'; i++) {
+    if (!dry().cup.playing) await gv.dryStep({ act: 'next' });
+    await tick();
+  }
+  assert.strictEqual(dry().cup.phase, 'done');
+  assert.deepStrictEqual(dry().drawn.map(r => r.place), [1, 2]);
+  assert.strictEqual(JSON.stringify(get(g.id)), before, 'the giveaway is as it was');
+  assert.strictEqual(fake.stages.length, stages, 'nothing on the stream’s overlay');
+  assert.strictEqual(fake.said.length, said, 'nothing posted');
+  gv.dryStop();
 });

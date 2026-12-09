@@ -38,6 +38,10 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
     輸的人會被打飛、碎成玻璃、飛成星星、化成灰或被踩扁。
   - 設定：Go for it! 的秒數、換位上限、已中獎的人要不要參賽。「**▶ 測試 🏆 淘汰賽**」可以選人數（2–128）。
 
+- **🧪 抽獎試跑**：獎品上的「**🧪 試跑**」會用目前的報名試抽這個獎項，只在另一個視窗顯示（開放期間也可以）
+  （說明：[docs/tabs/giveaway_zh_TW.md#-試跑](docs/tabs/giveaway_zh_TW.md#-試跑)）。
+  觀眾看不到、聊天室不會發話，活動也不會改變。🎰／🎡／🏆 都可以，按鈕在視窗下方。
+
 #### 改變
 
 - **🎭 情境點歌的設定搬到「🎵 點歌佇列 → ⚙ 設定」**（Anthropic API 金鑰、幫歌曲標記心情、花費）：它們都跟歌單有關。
@@ -94,6 +98,9 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
     or stomped flat.
   - Settings: Go for it!'s seconds, the swap cap, and whether earlier winners play. **▶ Test 🏆 tournament** takes a number
     of people (2–128).
+- **🧪 Giveaway dry run**: **🧪 Dry run** on a prize draws it with the entries as they are now, in a separate window only
+  (also while it's open; [docs/tabs/giveaway.md#-dry-run](docs/tabs/giveaway.md#-dry-run)). Viewers don't see it,
+  nothing is posted, and the giveaway stays as it is. Works for 🎰 / 🎡 / 🏆, with its buttons at the bottom of the window.
 
 #### Changed
 

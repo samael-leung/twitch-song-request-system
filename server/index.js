@@ -251,6 +251,7 @@ giveaway.init({
   language: () => chatLanguage(),   // ticket replies, !我的抽獎券, winners: the chat language
   toDashboards: (msg) => sendChat(msg),
   toOverlays: (msg) => sendGiveaway(msg),
+  toPreview: (msg) => sendGiveawayPreview(msg),
   avatars: (ids) => require('./giveaway-check').avatarsOf(ids),
   soundFiles: () => alerts.files().filter(f => /\.(mp3|wav|ogg|m4a)$/i.test(f)),
 });
@@ -1169,6 +1170,9 @@ app.post('/api/giveaways/settings', gvRoute(b => giveaway.updateSettings(b)));
 app.get('/api/giveaways/stage', (req, res) => res.json(giveaway.stageView()));
 app.post('/api/giveaways/stage', gvRoute(b => giveaway.setStage(b.id || null, String(b.show || 'none'), b.prize ? String(b.prize) : null)));
 app.post('/api/giveaways/test', gvRoute(b => giveaway.test(b)));
+app.get('/api/giveaways/dry', (req, res) => res.json(giveaway.dryStatus()));
+app.post('/api/giveaways/dry/step', gvRoute(b => giveaway.dryStep(b)));
+app.post('/api/giveaways/dry/stop', gvRoute(() => giveaway.dryStop()));
 app.post('/api/giveaways/:id', gvRoute((b, p) => giveaway.update(p.id, b)));
 app.delete('/api/giveaways/:id', gvRoute((b, p) => giveaway.remove(p.id)));
 for (const act of ['open', 'close', 'finish', 'cancel']) app.post(`/api/giveaways/:id/${act}`, gvRoute((b, p) => giveaway[act](p.id)));
@@ -1181,6 +1185,7 @@ app.post('/api/giveaways/:id/prizes', gvRoute((b, p) => giveaway.addPrize(p.id, 
 app.post('/api/giveaways/:id/prizes/:pid', gvRoute((b, p) => giveaway.updatePrize(p.id, p.pid, b)));
 app.delete('/api/giveaways/:id/prizes/:pid', gvRoute((b, p) => giveaway.removePrize(p.id, p.pid)));
 app.post('/api/giveaways/:id/prizes/:pid/draw', gvRoute((b, p) => giveaway.draw(p.id, p.pid)));
+app.post('/api/giveaways/:id/prizes/:pid/dry', gvRoute((b, p) => giveaway.dryStart(p.id, p.pid)));
 // 🏆 Tournament: start (the map on stream), ▶ Go for it!, ▶ Next round, ▶ Tie breaker, start over. The ▶ Test one is test/test.
 app.post('/api/giveaways/:id/prizes/:pid/cup', gvRoute((b, p) => giveaway.cupStart(p.id, p.pid)));
 app.post('/api/giveaways/:id/prizes/:pid/cup/go', gvRoute((b, p) => giveaway.cupGo(p.id, p.pid)));
@@ -1398,6 +1403,12 @@ function sendGiveaway(msg) {
   const str = JSON.stringify(msg);
   for (const client of wss.clients) if (client.wantsGiveaway && client.readyState === 1) client.send(str);
 }
+// 🧪 A giveaway dry run's preview window only (never the stream's overlay)
+function sendGiveawayPreview(msg) {
+  const str = JSON.stringify(msg);
+  for (const client of wss.clients) if (client.wantsGiveawayPreview && client.readyState === 1) client.send(str);
+}
+const countGiveawayPreviews = () => giveaway.previewWindows([...wss.clients].filter(c => c.wantsGiveawayPreview && c.readyState === 1).length);
 const countEffectOverlays = () => rewardEffects.setOverlays([...wss.clients].filter(c => c.wantsEffects && c.readyState === 1).length);
 
 function sendAlerts(msg) {
@@ -1418,11 +1429,15 @@ wss.on('connection', (ws, req) => {
       if (msg.type === 'chat-subscribe') ws.wantsChat = true;
       if (msg.type === 'alerts-subscribe') ws.wantsAlerts = true;
       if (msg.type === 'reward-effects-subscribe') { ws.wantsEffects = true; countEffectOverlays(); }
-      if (msg.type === 'giveaway-subscribe') { ws.wantsGiveaway = true; ws.send(JSON.stringify({ type: 'giveaway-stage', stage: giveaway.stageView() })); }
+      if (msg.type === 'giveaway-subscribe' && msg.preview) {   // 🧪 the dry run's preview window: its own stage
+        ws.wantsGiveawayPreview = true;
+        countGiveawayPreviews();
+        for (const m of giveaway.previewMessages()) ws.send(JSON.stringify(m));
+      } else if (msg.type === 'giveaway-subscribe') { ws.wantsGiveaway = true; ws.send(JSON.stringify({ type: 'giveaway-stage', stage: giveaway.stageView() })); }
       if (msg.type === 'reward-effect-ended') rewardEffects.ended(String(msg.id || ''));
     } catch {}
   });
-  ws.on('close', () => { if (ws.wantsEffects) countEffectOverlays(); });
+  ws.on('close', () => { if (ws.wantsEffects) countEffectOverlays(); if (ws.wantsGiveawayPreview) countGiveawayPreviews(); });
 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
