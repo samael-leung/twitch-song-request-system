@@ -4402,11 +4402,12 @@ function onEndingRaid(m) {
 // They're highlighted in the chat until ✓ marks them announced (kept in the chat log); the session is
 // from server/stream-session.js.
 const ANNOUNCE_NOTICES = ['sub', 'resub', 'sub_gift', 'community_sub_gift', 'gift_paid_upgrade', 'prime_paid_upgrade',
-  'pay_it_forward', 'raid', 'watch_streak', 'bits_badge_tier', 'charity_donation'];
+  'pay_it_forward', 'raid', 'watch_streak', 'bits_badge_tier', 'charity_donation', 'bits_use'];   // bits_use: Bits on a Power-up
 
 function isAnnounce(rec) {
   if (rec.kind === 'follow') return true;
-  if (rec.kind === 'redeem') return !chat.songRewards.has(rec.rewardId) && !chat.ticketRewards.has(rec.rewardId);   // song requests go to the queue, tickets to their giveaway
+  // song requests go to the queue, tickets to their giveaway; the streamer's own (a test) aren't to thank
+  if (rec.kind === 'redeem') return !chat.songRewards.has(rec.rewardId) && !chat.ticketRewards.has(rec.rewardId) && !isMe(rec);
   // A gift of several subs: the one community_sub_gift line, not each viewer's
   if (rec.kind === 'notice') return ANNOUNCE_NOTICES.includes(rec.notice) && !(rec.notice === 'sub_gift' && rec.communityGift);
   if (rec.kind !== 'chat' || rec.deleted) return false;
@@ -5142,6 +5143,12 @@ async function loadGiveaways() {
 function onGiveaways(st) {
   gvView.status = st;
   gvView.at = Date.now();
+  // 💬 a new giveaway's tickets: not "to announce" (the list came with the page)
+  const tickets = st.ticketRewards || [];
+  if (tickets.some(id => !chat.ticketRewards.has(id))) {
+    tickets.forEach(id => chat.ticketRewards.add(id));
+    rerenderChat();
+  }
   if (currentTab === 'giveaway') paintGiveaways();
 }
 

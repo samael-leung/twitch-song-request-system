@@ -503,7 +503,9 @@ const ticketOf = (rewardId) => {
   return null;
 };
 const isTicketReward = (rewardId) => !!rewardId && !!ticketOf(rewardId);
-const ticketRewardIds = () => data.giveaways.flatMap(g => g.tickets.map(t => t.rewardId).filter(Boolean));
+// Every ticket reward, also ones deleted since (their buys are still in the chat log): not "to announce" there
+const ticketRewardIds = () => [...new Set(data.giveaways.flatMap(g => [...g.tickets, ...g.entries, ...g.refused, ...g.unchecked]
+  .map(x => x.rewardId).filter(Boolean)))];
 
 const handled = (g, redemptionId) => g.entries.some(e => e.redemptionId === redemptionId)
   || g.refused.some(r => r.redemptionId === redemptionId) || g.unchecked.some(u => u.redemptionId === redemptionId);
@@ -1448,6 +1450,7 @@ function status() {
     stage: { show: stage.show, id: stage.id, cup: stage.cup || null, prize: stage.prize || null },
     test: testRun?.cup ? cupView(testRun, false) : null,
     giveaways: data.giveaways.map(view),
+    ticketRewards: ticketRewardIds(),   // for the 💬 chat: a giveaway opened after the dashboard loaded
   };
 }
 

@@ -64,6 +64,9 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   也可以「**排序**」：兌換時間（新到舊）或名稱。
 - **切換控制台語言（EN／中文）時，「🎁 抽獎」和「🐯 虛擬形象」分頁要切到別的分頁再回來才會變**：現在立刻改變。
   聊天室疊加層的設定、聊天室上方的提示、權限和唱歌模式的提醒也一樣。
+- **🎁 買抽獎券不再出現在聊天室的「要宣讀」**：控制台開著時才開放的抽獎，或已經刪掉獎勵的抽獎，買抽獎券之前還是會被標成要宣讀。
+- **💬 要宣讀：加上用在 Power-up 的小奇點**（放大表情符號、訊息特效、畫面慶祝）。之前只有在聊天室加油的小奇點會標示。
+- **💬 要宣讀：你自己的兌換不再標示**（例如測試獎勵時）。
 
 
 ### English
@@ -136,6 +139,11 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 - **Switching the dashboard language (EN / 中文) left 🎁 Giveaway and 🐯 Avatars in the old one** until you went to another
   tab and back: they change at once now, as do the chat overlay settings, the banners above the chat, and the permission
   and singing-mode notices.
+- **🎁 Ticket buys are no longer in 💬 Chat's To announce**: tickets of a giveaway opened while the dashboard was open,
+  or one whose rewards were deleted, were still marked to announce.
+- **💬 To announce: Bits on Power-ups are on it** (gigantified emotes, message effects, on-screen celebrations). Only
+  cheers were before.
+- **💬 To announce: your own redemptions are no longer on it** (e.g. testing a reward).
 
 ---
 

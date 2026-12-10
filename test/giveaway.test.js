@@ -162,8 +162,11 @@ test('the draw: weighted by tickets, a winner\'s line in chat, 🍀 LUCKY for so
   assert.deepStrictEqual(get(g.id).prizes.map(p => p.won), [1, 1]);
   await gv.finish(g.id);
   assert.deepStrictEqual(fake.settled.map(([id, act]) => act), ['done', 'done', 'done', 'done', 'done'], 'every ticket: done');
+  const ids = gv.status().ticketRewards.sort();
+  assert.deepStrictEqual(ids, [all.rewardId, top.rewardId].sort(), 'the 💬 chat gets them, not to announce');
   await gv.deleteRewards(g.id);
   assert.deepStrictEqual(fake.rewards, []);
+  assert.deepStrictEqual(gv.ticketRewardIds().sort(), ids, 'deleted: their buys in the chat log are still not to announce');
 });
 
 test('weighted pick: a viewer with 3 tickets of 4 wins about 3 times in 4', () => {

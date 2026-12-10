@@ -15,9 +15,10 @@ To show the chat on stream, see [Overlays → Chat on stream](../features/overla
 ## During a stream
 
 - **To announce:** what to thank or greet is highlighted in amber: subs, resubs and gifted subs (a gift of
-  several as one line), raids, cheers, new followers, watch streaks, channel-point redemptions, highlighted
+  several as one line), raids, cheers and Bits on Power-ups, new followers, watch streaks, channel-point redemptions, highlighted
   messages, first-time chatters, and each viewer's first message this stream (*first words this stream*).
-  Song requests (🎤, 🎲 and 🎭) and 🎁 giveaway tickets aren't on it: they go to the queue and to their giveaway.
+  Song requests (🎤, 🎲 and 🎭) and 🎁 giveaway tickets aren't on it: they go to the queue and to their giveaway. Nor are your own
+  redemptions (a test).
   - **✓** removes a highlight (on a redemption it's **✓ Announce**, apart from **✓ Done**). Pressed by mistake?
     Point at the row and click **✓ announced**.
   - **To announce: N ↓** jumps to the oldest one left; **✓ Mark all announced** clears them all.

@@ -454,7 +454,7 @@ vtuber-song-queue/
   channel, first-time (`first` from IRC's first-msg, or `user_intro`), highlighted / bits, redemptions, waiting redemptions, one viewer, search, bots) run in
   the dashboard. ♪ on a song mention adds it via `/api/add` with the viewer as requester
 - "To announce" (要宣讀), highlighted in every view (`.to-announce`, not a filter): subs / resubs / gifts (a community gift once: its `sub_gift` lines carry
-  `communityGift` and are left out), raids, watch streaks, bits badges, charity, follows, redemptions except song request / random song ones (`songRewards` from
+  `communityGift` and are left out), raids, watch streaks, bits badges, charity, Bits on Power-ups (`bits_use` notices; Combos ended 2026-03-31), follows, redemptions (not the streamer's own: `isMe`) except song request / random song / 🎭 / 🎁 ticket ones (`songRewards` from
   `/api/redemptions/manageable`, redemptions.songRewardIds)
   (their mark reads "✓ Announce", beside ✓ Done), cheers,
   highlighted messages, first-time chatters, and each viewer's first message this session (`greet`,
@@ -718,7 +718,7 @@ register it in index.js.
 | POST | `/api/modes/switch` | `{id}` → `{skipped, failed, appError, chat, tab, canvasChanged?}` |
 | POST | `/api/modes/new` / `save` / `recapture` / `delete` / `order` | `{name, icon}` / `{mode}` / `{id}` / `{id}` / `{ids}` |
 | POST | `/api/modes/connection` | `{app, port?, secret?}` → writes .env, reconnects, answers like GET |
-| GET | `/api/redemptions/manageable` | `{ids, channel, songRewards}` — rewards whose redemptions the Chat tab can change; the song ones (not to announce) |
+| GET | `/api/redemptions/manageable` | `{ids, channel, songRewards, ticketRewards}` — rewards whose redemptions the Chat tab can change; the song and 🎁 ticket ones (not to announce). `ticketRewards` (giveaway.ticketRewardIds) also keeps deleted tickets' ids (from entries / refused / unchecked) and rides on every `{type:'giveaways'}` status, so a giveaway opened later is known without a reload |
 | POST | `/api/redemptions/status` | `{id, rewardId, action: 'done' \| 'refund'}` |
 | GET | `/api/rewards` | 🎟️ tab: every reward with `role`, `tabs`, `needsText`, `effect`, `manageable`, `skipsQueue`, `takeover` |
 | POST | `/api/rewards/use` | `{id, title, use: '' \| 'song' \| 'random' \| 'outfit', tabs?}` (reward-uses.js); pushes `rewards-changed` |
