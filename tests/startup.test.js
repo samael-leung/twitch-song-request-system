@@ -56,8 +56,8 @@ test('merged server preserves setup, dashboard, new upstream routes and Leihu se
   assert.ok(addresses.length > 0);
   assert.ok(addresses.every(url => new URL(url).port === String(port)));
   for (const api of ['bot', 'mood', 'sing-check']) assert.equal((await fetch(base + `/api/${api}`)).status, 200, api);
-  for (const api of ['giveaways', 'vts', 'vts/outfits']) assert.equal((await fetch(base + `/api/${api}`)).status, 200, api);
-  for (const page of ['/overlay/giveaway.html', '/overlay/giveaway-games/reel.js', '/overlay/giveaway-games/wheel.js', '/docs/tabs/giveaway_zh_TW.md']) {
+  for (const api of ['giveaways', 'giveaways/dry', 'vts', 'vts/outfits']) assert.equal((await fetch(base + `/api/${api}`)).status, 200, api);
+  for (const page of ['/overlay/giveaway.html', '/overlay/giveaway-games/reel.js', '/overlay/giveaway-games/wheel.js', '/overlay/giveaway-games/tournament.js', '/shared/giveaway-sounds.js', '/dashboard/giveaway-dry-run.html', '/docs/tabs/giveaway_zh_TW.md']) {
     assert.equal((await fetch(base + page)).status, 200, page);
   }
   const giveaway = await (await fetch(base + '/api/giveaways', {

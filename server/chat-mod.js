@@ -15,6 +15,7 @@ const SCOPES = {
   shoutout: 'moderator:manage:shoutouts',
   raid: 'channel:manage:raids',
   pin: 'moderator:manage:chat_messages',
+  follows: 'user:read:follows',   // 🚀 raid suggestions: the channels you follow that are live (raid-suggest.js)
 };
 const CHECK_MAX_AGE_MS = 5 * 60 * 1000;
 const TIMEOUT_MAX_S = 14 * 24 * 3600;   // Twitch's longest timeout
@@ -22,8 +23,10 @@ const PIN_MIN_S = 30, PIN_MAX_S = 1800;
 const REASON_MAX = 500;
 
 let scopes = null, scopesAt = 0, scopesToken = null;   // the token's scopes, and which token they were read for
+let onRaid = () => {};   // raid-suggest.js keeps our raids: { type: 'started' | 'canceled' | 'refused', id, login, name, at }
+function setRaidListener(fn) { onRaid = fn || (() => {}); }
 
-// { ban, shoutout, raid, pin }: whether the token has each scope. If Twitch can't be asked, let the
+// { ban, shoutout, raid, pin, follows }: whether the token has each scope. If Twitch can't be asked, let the
 // streamer try: the action says why it failed.
 async function permissions() {
   const token = process.env.TWITCH_USER_ACCESS_TOKEN;
@@ -50,6 +53,7 @@ async function helix(method, path, { params, data } = {}) {
   try {
     const res = await axios.request({
       method, url: TWITCH_API + path, params, data, timeout: 10000,
+      paramsSerializer: { indexes: null },   // id=1&id=2, as Twitch wants
       headers: {
         'Client-Id': process.env.TWITCH_CLIENT_ID,
         'Authorization': `Bearer ${process.env.TWITCH_USER_ACCESS_TOKEN}`,
@@ -171,11 +175,16 @@ async function raid(login) {
     if (err.messageCode === 'modTooFast') throw new UserError('modRaidTooFast', {}, 'Twitch allows 10 raid tries per 10 minutes — try again in a few minutes.');
     if (err.status === 409) throw new UserError('modRaidBusy', {}, 'A raid is already on its way — cancel it first.');
     if (err.status === 404) throw new UserError('modUserNotFound', { login: user.login }, `No Twitch user named "${user.login}".`);
-    if (err.status === 400 && /block|accept/i.test(err.reason)) throw new UserError('modRaidRefused', { name }, `${name} doesn't accept raids from your channel.`);
+    if (err.status === 400 && /block|accept/i.test(err.reason)) {
+      onRaid({ type: 'refused', id: user.id, login: user.login, name });
+      throw new UserError('modRaidRefused', { name }, `${name} doesn't accept raids from your channel.`);
+    }
     throw failed(err);
   }
   const at = data.data?.[0]?.created_at;
-  return { name: user.name, login: user.login, createdAt: at ? Date.parse(at) : Date.now() };
+  const createdAt = at ? Date.parse(at) : Date.now();
+  onRaid({ type: 'started', id: user.id, login: user.login, name: user.name, at: Date.now() });
+  return { name: user.name, login: user.login, createdAt };
 }
 
 async function cancelRaid() {
@@ -185,6 +194,7 @@ async function cancelRaid() {
     if (err.status === 404) throw new UserError('modNoRaid', {}, 'There\'s no raid to cancel (it may have gone already).');
     throw failed(err);
   }
+  onRaid({ type: 'canceled', at: Date.now() });
   return { ok: true };
 }
 
@@ -235,4 +245,4 @@ async function unpin(messageId) {
   return { ok: true };
 }
 
-module.exports = { SCOPES, permissions, lookupUser, ban, unban, twitchShoutout, channel, raid, cancelRaid, pinned, pin, unpin };
+module.exports = { SCOPES, permissions, helix, setRaidListener, lookupUser, ban, unban, twitchShoutout, channel, raid, cancelRaid, pinned, pin, unpin };

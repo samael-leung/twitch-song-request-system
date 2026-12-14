@@ -88,15 +88,49 @@ vtuber-song-queue/
 │   ├── chat-send.js       The Chat tab's message box: Helix POST /chat/messages (replies too)
 │   ├── giveaway.js        🎁 Giveaway tab: keyword (one stream, once each) or ticket giveaways (rewards the
 │                          app makes, buyable only while live, a limit per viewer per ticket type, over one stream or
-│                          weeks); groups follower/t1/t2/t3/vip checked once when entering (literal: T3 isn't t1);
+│                          weeks); groups follower/t1/t2/t3/vip/mod checked once when entering (literal: T3 isn't t1; mod from
+│                          the badge or Helix moderation/moderators). While open a ticket's limit and groups can change:
+│                          a group can be added, and removed only if no entry of that ticket has it (view: usedGroups)
+│                          and none of that ticket is unchecked (giveawayGroupUsed / giveawayGroupWaiting);
 │                          prizes draw from pools (ticket types or groups), weighted by tickets; an earlier winner
 │                          drawn again is 🍀 LUCKY (shown, not given; the streamer redraws). A prize's first 🎰/🎡 draw
 │                          shows the board (stage 'board': everyone in the pool) and the next draw spins; a ticket with
 │                          askText keeps user_input as entry.text, the drawn entry's text goes on the round (🏆: all of
 │                          theirs), the card and the winner line ({text}). Tickets stay unfulfilled
 │                          until finish (done) / cancel (refunded); catchUp() on start / reconnect; giveaways.json.
-│                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'
-│   ├── giveaway-check.js  🎁 A viewer's groups from Helix (followers, subscriptions, vips), cached 5 min; avatarsOf
+│                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'.
+│                          Dashboard: gvBusy() also holds repaints while a change is saving (gvView.saving) and the
+│                          focusout repaint waits 300 ms — a date picker's change can land after blur, on a replaced
+│                          field (the "closing time cleared on first pick" bug); entries are ticked (gvView.picked)
+│                          and removed by one ↩ Remove n (DELETE per entry), no per-row button; sorted newest first or
+│                          by name (gvSorted: zh-Hant collation, then ticket kind, then time; localStorage gv_sort)
+│                          🧪 Dry run (dryStart / dryStep / dryStop): one prize on a structuredClone of the giveaway
+│                          (id 'dry', that prize's rounds dropped), run { test: true, dry: true } for 🏆 (runOf('dry'));
+│                          putStage(run, s) sends a dry run's stage only to preview sockets (deps.toPreview,
+│                          'giveaway-subscribe' with preview: true) with a 'giveaway-dry' status; nothing saved/posted;
+│                          ends 15 s after the last preview window closes (previewWindows). Window:
+│                          dashboard/giveaway-dry-run.html (overlay/giveaway.html?preview in an iframe, color-scheme
+│                          normal on both sides or Chrome paints it white)
+│                          🎵 A 🏆 prize's bgm (YouTube link, youtubeId as leihu.js videoId) + bgmVolume (default 30):
+│                          bgmOf(prize) rides on cupView and its cupDraw card; the overlay's Bgm plays it in a hidden
+│                          youtube-nocookie iframe (mute=1 + loop; unMuted and faded up once the player answers
+│                          "listening"), while the stage is that cup or a tournament card; anything else fades it out
+│                          Sounds: shared/giveaway-sounds.js (GiveawaySounds.play(kind, { sounds, volume }), used by
+│                          the overlay and the 🎁 tab's ▶ listen buttons). Fight sounds (picked by ear 2026-12-10): hit /
+│                          crit / clash / ko / whoosh are layered fosc/fnz through fxBus (a room + limiter) at a
+│                          per-sound trim, pitch varied each time (P); tournament.js plays ko for the final blow and the
+│                          one-shot cut. SOUNDS = tick/win/lucky + CUP_SOUNDS, each '@built-in' | '' | an alert-media
+│                          file, in settings.overlay.sounds (one set for every giveaway; 🏆 Fight sounds row)
+│   ├── giveaway-cup.js    🏆 Tournament rules (pure): every fight a chance by tickets, chanceOf = √a / (√a + √b) (no hidden
+│                          numbers since 2026-12-04; the overlay shows each fighter's chance, 「爆冷！」 when fewer tickets win;
+│                          the champion ends up about as likely as their ticket share), build (the whole field;
+│                          over 32 a 64/128 map), prelim (at lock(): its early rounds become the preliminary, the rest the
+│                          map of 32), swaps, play, known (who is out), places (out in the same round shares one; more tickets first), untilClear (a tie breaker's rounds). giveaway.js
+│                          runs it: cupStart / cupGo (Go for it! on the whole field: the overlay shows a grid of pairs
+│                          over 32) / cupNext (the preliminary on stream first: prelimShow, PRE timing, 8 fights a batch,
+│                          ▶ skips it; then the players' intro) / cupTie (a shared place across the
+│                          prizes fights again) / cupDrop, timers resumed after a restart; the overlay is overlay/giveaway-games/tournament.js
+│   ├── giveaway-check.js  🎁 A viewer's groups from Helix (followers, subscriptions, vips, moderators — moderation:read), cached 5 min; avatarsOf
 │                          (overlay/giveaway.html: panel, draw, card, winners — giveaway-subscribe; games in
 │                          overlay/giveaway-games/*.js register { id, maxPeople, play(box, round, ctx) } and must
 │                          land on round.winner; they set box.dataset.landed for tests)
@@ -106,7 +140,12 @@ vtuber-song-queue/
 │                          written one after another through a queue: separate appends can swap; returns when written)
 │   ├── bot.js             🤖 Bot tab: the streamer's commands + timers (instead of Nightbot), posted via chat-send; bot.json;
 │                          isOwn() keeps its own posts from running commands; $(…) variables filled once, no fetch / eval
-│   ├── chat-mod.js        The Chat tab's ban / timeout / unban, Twitch Shoutout, raid / cancel, pin / unpin (Helix)
+│   ├── chat-mod.js        The Chat tab's ban / timeout / unban, Twitch Shoutout, raid / cancel, pin / unpin (Helix);
+│                          setRaidListener tells raid-suggest.js our raids (started / canceled / refused)
+│   ├── raid-suggest.js    🚀 Raid suggestions (the Chat tab's 🚀 Raid panel: a name box + these; 🛡 without a name no
+│                          longer raids): live followed channels (user:read:follows) + past raiders, owed first, then
+│                          not raided lately; raids both ways in raids.json (seeded once from chat logs); 3 viewers saying
+│                          good night in 2 min (live, 30 min in) push { type: 'raid-suggest' } to dashboards (15 min quiet)
 │   ├── chat-badges.js     Badge pictures for the chat on stream (Helix /chat/badges, global + channel, read once)
 │   ├── veadotube.js       veadotube mini windows (~/.veadotube/instances → WebSocket): avatar states, set, thumbnails
 │   ├── outfits.js         👕 Outfit rewards: redemptions wait for the streamer's pick; time limit back to the default
@@ -143,6 +182,8 @@ vtuber-song-queue/
 ├── overlay/break.html     OBS Browser Source — "休息中 / ON BREAK" card; ?card=opening "準備中 / STARTING SOON" (?min=N / ?at=HH:MM count down)
 ├── dashboard/index.html   Streamer control panel — tabs (Song Queue: 2×2 panels, drag/drop, history, manual add; Leihu; Chat), ⚙ per tab
 ├── dashboard/links.html   YouTube link finder review page
+├── shared/giveaway-sounds.js   🎁 Giveaway sounds (built in or alert-media files) for the overlay and the 🎁 tab's ▶
+├── dashboard/giveaway-dry-run.html   🧪 A giveaway prize's dry run window (opened from the 🎁 tab)
 ├── dashboard/prompter.html   📱 Lyrics + progress + chat for a tablet behind the mic shield (/prompter)
 ├── clip-player/
 │   ├── index.html         OBS Browser Source — clips, YouTube, sponsor roll (!tk)
@@ -365,7 +406,7 @@ vtuber-song-queue/
   download, so Leihu retries the same song instead of adding a new one
 - Dashboard tabs: `TABS` in dashboard/index.html, each a `.tabs` button + `.tab-page` with its own settings
   (`.tab-config-btn` ⚙ at the right end of the tab's top row → `#config-<tab>` panel, `toggleTabConfig`; no
-  global settings popover: Song Queue holds the random cooldown + overlay look, Chat the song-notes switch and the
+  global settings popover: Song Queue holds the random cooldown + 🎭 mood request settings (key, tagging, cost) + overlay look, Chat the song-notes switch and the
   `!endingtk` preview (`/api/credits`)); the 🎟️ Rewards tab (`#rewards`) is every reward's use, effect and takeover; `#leihu` / `#chat` in the URL selects
   the tab. Planned tab: OBS / Streamlabs control. The Leihu tab shows Leihu's own UI
   with Leihu's settings (auto-prepare, auto-start, the two steps below) in its ⚙ panel (bulk progress
@@ -413,7 +454,7 @@ vtuber-song-queue/
   channel, first-time (`first` from IRC's first-msg, or `user_intro`), highlighted / bits, redemptions, waiting redemptions, one viewer, search, bots) run in
   the dashboard. ♪ on a song mention adds it via `/api/add` with the viewer as requester
 - "To announce" (要宣讀), highlighted in every view (`.to-announce`, not a filter): subs / resubs / gifts (a community gift once: its `sub_gift` lines carry
-  `communityGift` and are left out), raids, watch streaks, bits badges, charity, follows, redemptions except song request / random song ones (`songRewards` from
+  `communityGift` and are left out), raids, watch streaks, bits badges, charity, Bits on Power-ups (`bits_use` notices; Combos ended 2026-03-31), follows, redemptions (not the streamer's own: `isMe`) except song request / random song / 🎭 / 🎁 ticket ones (`songRewards` from
   `/api/redemptions/manageable`, redemptions.songRewardIds)
   (their mark reads "✓ Announce", beside ✓ Done), cheers,
   highlighted messages, first-time chatters, and each viewer's first message this session (`greet`,
@@ -543,12 +584,16 @@ vtuber-song-queue/
   registers itself in the browser and `module.exports` itself in Node, for the tests
 - Look-ups: `I18N.t(key, params)` (`{name}` placeholders, or a function for plurals),
   `I18N.tHtml` (escapes params for innerHTML), `data-i18n` / `data-i18n-html` / `-title` /
-  `-placeholder` / `-aria-label` attributes for fixed markup, `I18N.onChange` to redraw
+  `-placeholder` / `-aria-label` attributes for fixed markup, `I18N.onChange` to redraw.
+  The dashboard's handler is a `redraw` list run one by one (try/catch: one failing paint used to stop the rest, and
+  🎁 Giveaway / 🐯 Avatars weren't in it at all). A new `paint…()` that writes `t()` text must be reachable from it
 - Streamer pages (dashboard, links, wizard): EN / 中文 switch; one saved choice
   (localStorage `ui_lang`, the wizard's old `setup_lang` is read once); first visit follows the
   browser language (zh* → zh-TW, else en); `?lang=` overrides
 - Viewer pages (overlay, clip player in OBS): no switch — the dashboard's ⚙ "Overlay language"
-  setting (`OVERLAY_LANGUAGE` in `.env`, default `en`), pushed live over the WebSocket. Clip labels
+  setting (`OVERLAY_LANGUAGE` in `.env`, default `en`), pushed live over the WebSocket. The app's own chat lines
+  (giveaway replies, bot $(uptime)/$(followage) words) follow a separate "Chat language" (`CHAT_LANGUAGE`, default
+  `zh-TW`; `chatLanguage()` in index.js) — they used to follow the overlay language, so an English overlay made them English. Clip labels
   are sent as `labelKey` (`shoutout` / `watching`) next to the English `label`. The `!tk`
   sponsor roll stays Japanese by design
 - Server messages: user-facing errors and notes carry a `code` (+ `params`) from
@@ -673,7 +718,7 @@ register it in index.js.
 | POST | `/api/modes/switch` | `{id}` → `{skipped, failed, appError, chat, tab, canvasChanged?}` |
 | POST | `/api/modes/new` / `save` / `recapture` / `delete` / `order` | `{name, icon}` / `{mode}` / `{id}` / `{id}` / `{ids}` |
 | POST | `/api/modes/connection` | `{app, port?, secret?}` → writes .env, reconnects, answers like GET |
-| GET | `/api/redemptions/manageable` | `{ids, channel, songRewards}` — rewards whose redemptions the Chat tab can change; the song ones (not to announce) |
+| GET | `/api/redemptions/manageable` | `{ids, channel, songRewards, ticketRewards}` — rewards whose redemptions the Chat tab can change; the song and 🎁 ticket ones (not to announce). `ticketRewards` (giveaway.ticketRewardIds) also keeps deleted tickets' ids (from entries / refused / unchecked) and rides on every `{type:'giveaways'}` status, so a giveaway opened later is known without a reload |
 | POST | `/api/redemptions/status` | `{id, rewardId, action: 'done' \| 'refund'}` |
 | GET | `/api/rewards` | 🎟️ tab: every reward with `role`, `tabs`, `needsText`, `effect`, `manageable`, `skipsQueue`, `takeover` |
 | POST | `/api/rewards/use` | `{id, title, use: '' \| 'song' \| 'random' \| 'outfit', tabs?}` (reward-uses.js); pushes `rewards-changed` |
@@ -715,7 +760,7 @@ See `.env.example` for full descriptions.
   startup (`song-tabs.migrate`, after the first sheet read); until then its first tab is the practice tab.
 - `PORT` — default 3000
 - `RANDOM_PICK_MODE` — `weighted` or `pure`. Song Queue ⚙ sets it and `PRACTICE_TAB`
-- `RANDOM_COOLDOWN_DAYS`, `OVERLAY_PANEL_BG_ALPHA`, `OVERLAY_TEXT_BRIGHTNESS`, `OVERLAY_LANGUAGE` (`en` / `zh-TW`) — also adjustable from the dashboard
+- `RANDOM_COOLDOWN_DAYS`, `OVERLAY_PANEL_BG_ALPHA`, `OVERLAY_TEXT_BRIGHTNESS`, `OVERLAY_LANGUAGE` (`en` / `zh-TW`), `CHAT_LANGUAGE` (`zh-TW` / `en`, the app's own chat lines) — also adjustable from the dashboard
 - `DASHBOARD_THEME`, `OVERLAY_THEME` (`neon` / `daylight` / `contrast` / `ocean` / `coffee`), `DASHBOARD_TEXT_SCALE` (0.85–1.4), `OVERLAY_SONG_TEXT_SCALE` (0.8–1.25), `OVERLAY_BREAK_TEXT_SCALE` (0.8–1.1) — 🎨 Look & overlays (top bar; the app-wide panel #config-app: themes, overlay opacity / brightness / language, Browser Source addresses, version)
 - Themes: pages use only the tokens in `shared/themes.css` (test/themes.test.js fails on a typed colour; black / white / greys and lines marked `any theme` are allowed). A new page links themes.css + theme.js; an overlay sets `<html data-surface="overlay">`; text that should follow a size setting uses `calc(Npx * var(--ts))`
 - `LEIHU_URL` — Leihu Singsing address (default `http://127.0.0.1:8765`)

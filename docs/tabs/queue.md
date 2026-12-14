@@ -50,6 +50,8 @@ waiting, so 💬 Chat → *Waiting redemptions* finds them. This works for rewar
 - **Random cooldown**: songs sung within this many days aren't drawn.
 - **Pick**: **Weighted** favours songs not sung for a while (recommended), or **Pure random**. Songs already
   queued, playing or played, and songs within the cooldown, are never drawn.
+- **🎭 Mood requests**: the Anthropic API key, **🏷 Tag songs by mood**, and what it has cost so far
+  ([🎭 Mood requests](../features/mood-requests.md)).
 - **Clear the queue**.
 
 ## When something goes wrong

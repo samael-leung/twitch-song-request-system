@@ -9,6 +9,8 @@
 <script src="/dashboard/i18n-dashboard.js"></script>
 <script src="/shared/chat-bots.js"></script>
 <script src="/shared/song-key.js"></script>
+<script src="/shared/loudness.js"></script>
+<script src="/shared/giveaway-sounds.js"></script>
 <link rel="stylesheet" href="/shared/themes.css">
 <script src="/shared/theme.js"></script>
 <style>
@@ -353,6 +355,27 @@
   .mod-confirm-text { color: var(--text); font-size: calc(13px * var(--ts)); line-height: 1.45; }
   .mod-menu .chat-act.go { color: var(--bg); background: var(--warn); border-color: var(--warn); font-weight: 700; }
   .mod-note a { color: var(--info); }
+  /* 🚀 Raid suggestions: a panel at the top right, a card per channel */
+  .rs-any .mod-row { flex-wrap: nowrap; }
+  .raid-suggest .rs-any .rs-who { flex: 1; width: auto; min-width: 0; }
+  .rs-any .mod-confirm { margin-top: 8px; }
+  .raid-suggest { right: 16px; top: 64px; width: calc(440px * var(--ts)); max-height: calc(100vh - 88px); overflow-y: auto; }
+  .rs-head { display: flex; align-items: center; gap: 6px; font-size: calc(15px * var(--ts)); }
+  .rs-head b { flex: 1; }
+  .rs-head .chat-act { margin-left: 0; }
+  .rs-why { color: var(--warn); }
+  .rs-list { display: flex; flex-direction: column; gap: 8px; }
+  .rs-empty { color: var(--text-dim); padding: 8px 0; }
+  .rs-card { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: start; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+  .rs-card .chat-act { margin-left: 0; }
+  .rs-card .mod-confirm { grid-column: 1 / -1; }
+  .rs-pic { width: 40px; height: 40px; border-radius: 50%; background: var(--bg); object-fit: cover; }
+  .rs-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .rs-meta, .rs-title { color: var(--text-dim); font-size: calc(12px * var(--ts)); }
+  .rs-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rs-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+  .rs-tag { font-size: calc(11px * var(--ts)); padding: 1px 6px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-dim); }
+  .rs-tag.owed { color: var(--warn); border-color: rgba(var(--warn-rgb), 0.5); }
   .chat-compose[hidden], .chat-compose [hidden] { display: none; }
   .chat-replying { display: flex; align-items: center; gap: 6px; font-size: calc(12px * var(--ts)); color: var(--text-dim); margin-bottom: 6px; }
   .chat-replying span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -521,6 +544,9 @@
   /* 🎭 情境點歌: Claude's pick waits here for the streamer (song, why, the line for chat) */
   .pending-card.mood-card { border-left-color: var(--accent); }
   .mood-state { font-size: calc(13px * var(--ts)); color: var(--text-dim); margin-bottom: 6px; }
+  /* 🎭 settings, in 🎵 Song Queue → ⚙ */
+  .mood-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: calc(13px * var(--ts)); color: var(--text); }
+  .mood-row .modes-input { flex: 1; min-width: 140px; }
   .mood-state.err { color: var(--danger); }
   .mood-song { font-size: calc(15px * var(--ts)); color: var(--text); font-weight: 700; }
   .mood-song small { font-weight: 400; color: var(--text-dim); }
@@ -1020,11 +1046,22 @@
   .gv-entries { max-height: 16em; overflow: auto; font-size: calc(12px * var(--ts)); }
   .gv-entries div { display: flex; gap: 8px; align-items: center; }
   .gv-entries .chat-act { margin-left: auto; }
+  .gv-entries input[type=checkbox] { margin: 0; flex: none; }
+  .gv-pickbar { margin: 4px 0; }
   .gv-entries .gv-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gv-round .gv-text { font-weight: 700; }
   #gv-history-box[hidden] { display: none; }
   .gv-item .gv-line { flex: 1; display: flex; gap: 6px; align-items: center; }
   .gv-item .gv-line .modes-input { flex: 1; max-width: none; }
+  .gv-cup { border-style: solid; border-color: var(--accent); }
+  /* ⚙ the sounds: name · choice · ▶ */
+  .gv-sounds { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; }
+  .gv-sounds .modes-input { width: 100%; max-width: none; }
+  .gv-sounds .btn { padding: 2px 10px; }
+  .gv-sounds .gv-sounds-head { grid-column: 1 / -1; margin-top: 6px; }
+  .gv-cup-set { display: flex; flex-direction: column; gap: 8px; }
+  .gv-cup-state { font-weight: 700; }
+  .gv-cup-state.warn { color: var(--warn); }
 
   .bot-preview { font-size: calc(13px * var(--ts)); color: var(--text); overflow-wrap: anywhere; }
   .bot-preview:empty { display: none; }
@@ -1169,6 +1206,14 @@
       </select>
     </label>
     <p class="setting-hint" data-i18n="dash.set.overlayLangHint">Language viewers see on the overlays in OBS.</p>
+    <label class="setting">
+      <span class="setting-name" data-i18n="dash.set.chatLang">Chat language</span>
+      <select class="lang-select" id="chat-lang" onchange="saveChatLanguage()">
+        <option value="zh-TW">繁體中文</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+    <p class="setting-hint" data-i18n="dash.set.chatLangHint">Language of the app's own lines in chat.</p>
   </section>
   <!-- Every overlay's address for a Browser Source, with its size (the chat's styles: 💬 Chat → ⚙) -->
   <section>
@@ -1313,6 +1358,7 @@
         </label>
         <span class="chat-count" id="chat-count"></span>
         <button class="btn" type="button" id="chat-mod-btn" onclick="openModMenu(null, this)" data-i18n="dash.chat.mod.open">🛡 Moderate</button>
+        <button class="btn" type="button" id="chat-raid-btn" onclick="openRaidSuggest(null, true)" data-i18n="dash.raidSuggest.open">🚀 Raid</button>
         <a class="btn" id="chat-popout" target="_blank" rel="noopener" hidden data-i18n="dash.chat.popout">↗ Twitch chat</a>
         <button class="btn tab-config-btn" onclick="toggleTabConfig('chat')" aria-expanded="false" aria-controls="config-chat" data-i18n="dash.settings">⚙ Settings</button>
       </div>
@@ -1534,23 +1580,6 @@
       <div class="reward-rows" id="reward-rows"></div>
       <p class="setting-hint" data-i18n="dash.chat.rewardsHint"></p>
     </section>
-    <section class="modes-box" id="mood-box">
-      <h3 data-i18n="dash.mood.title">🎭 Mood requests</h3>
-      <p class="setting-hint" data-i18n="dash.mood.intro"></p>
-      <div class="modes-row">
-        <span id="mood-key-state"></span>
-        <input type="password" class="modes-input" id="mood-key" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" data-i18n-aria-label="dash.mood.keyLabel">
-        <button class="btn" type="button" data-mood="save-key" data-i18n="dash.mood.saveKey">Save key</button>
-        <button class="btn danger" type="button" data-mood="clear-key" data-i18n="dash.mood.clearKey">Remove key</button>
-      </div>
-      <p class="setting-hint"><span data-i18n="dash.mood.keyHint"></span> <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a></p>
-      <div class="modes-row">
-        <span id="mood-tag-state"></span>
-        <button class="btn" type="button" data-mood="tag" data-i18n="dash.mood.tag">🏷 Tag songs by mood</button>
-      </div>
-      <p class="setting-hint" data-i18n="dash.mood.tagHint"></p>
-      <p class="setting-hint" id="mood-spent"></p>
-    </section>
   </div>
 </div>
 
@@ -1562,19 +1591,28 @@
         <h3 data-i18n="dash.gv.title">🎁 Giveaways</h3>
         <button class="btn add" type="button" data-gv="new" data-method="keyword" data-i18n="dash.gv.newKeyword">＋ 💬 Keyword giveaway</button>
         <button class="btn add" type="button" data-gv="new" data-method="tickets" data-i18n="dash.gv.newTickets">＋ 🎟️ Ticket giveaway</button>
+        <button class="btn tab-config-btn" onclick="toggleTabConfig('giveaway')" aria-expanded="false" aria-controls="config-giveaway" data-i18n="dash.settings">⚙ Settings</button>
       </div>
       <p class="setting-hint" data-i18n="dash.gv.intro"></p>
-      <div class="al-row" id="gv-settings"></div>
     </section>
     <section class="modes-box">
       <h3 data-i18n="dash.gv.overlayTitle">📺 On stream</h3>
       <p class="setting-hint" data-i18n="dash.gv.overlayHint"></p>
       <div class="al-row" id="gv-overlay"></div>
+      <div id="gv-test-cup"></div>
     </section>
     <section class="modes-box"><div class="bot-list" id="gv-list"></div></section>
     <section class="modes-box" id="gv-history-box" hidden>
       <details id="gv-history-details"><summary id="gv-history-title"></summary><div class="bot-list" id="gv-history"></div></details>
     </section>
+  </div>
+  <!-- ⚙: set once, for every giveaway — !我的抽獎券, the overlay's sounds, the 🏆 tournament and its fight sounds -->
+  <div class="tab-config" id="config-giveaway" hidden>
+    <button class="btn tab-config-close" onclick="toggleTabConfig('giveaway', false)" data-i18n-aria-label="dash.closeSettings">✕</button>
+    <section><h3 data-i18n="dash.gv.setChat">💬 Chat</h3><div class="al-row" id="gv-settings"></div></section>
+    <section><h3 data-i18n="dash.gv.setSounds">🔊 Sounds on stream</h3><div class="gv-sounds" id="gv-sounds"></div></section>
+    <section><h3 data-i18n="dash.gv.setCup">🏆 Tournament</h3><div class="gv-cup-set" id="gv-cup-settings"></div>
+      <div class="gv-sounds" id="gv-cup-sounds"></div></section>
   </div>
 </div>
 
@@ -1647,6 +1685,24 @@
       </select>
     </label>
     <p class="setting-hint" data-i18n="dash.set.pickHint">Weighted: songs not requested for a while come up more often.</p>
+  </section>
+  <!-- 🎭 Mood requests: the Anthropic API key, tagging the songs by mood, what it has cost (server/mood.js) -->
+  <section id="mood-box">
+    <h3 data-i18n="dash.mood.title">🎭 Mood requests</h3>
+    <p class="setting-hint" data-i18n="dash.mood.intro"></p>
+    <div class="mood-row"><span id="mood-key-state"></span></div>
+    <div class="mood-row">
+      <input type="password" class="modes-input" id="mood-key" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" data-i18n-aria-label="dash.mood.keyLabel">
+      <button class="btn" type="button" data-mood="save-key" data-i18n="dash.mood.saveKey">Save key</button>
+      <button class="btn danger" type="button" data-mood="clear-key" data-i18n="dash.mood.clearKey">Remove key</button>
+    </div>
+    <p class="setting-hint"><span data-i18n="dash.mood.keyHint"></span> <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a></p>
+    <div class="mood-row">
+      <span id="mood-tag-state"></span>
+      <button class="btn" type="button" data-mood="tag" data-i18n="dash.mood.tag">🏷 Tag songs by mood</button>
+    </div>
+    <p class="setting-hint" data-i18n="dash.mood.tagHint"></p>
+    <p class="setting-hint" id="mood-spent"></p>
   </section>
   <section>
     <h3 data-i18n="dash.set.clearTitle">Clear the queue</h3>
@@ -1772,6 +1828,7 @@ function connect() {
       else if (m.type === 'giveaways') onGiveaways(m.status);
       else if (m.type === 'rewards-changed') onRewardsChanged();
       else if (m.type === 'ending-raid') onEndingRaid(m);
+      else if (m.type === 'raid-suggest') openRaidSuggest(m);   // chat is saying good night
       else if (m.type === 'settings') applyLook(m);
     } catch(_){}
   };
@@ -2281,6 +2338,7 @@ async function loadSettings() {
     document.getElementById('leihu-auto').checked = settings.leihuAutoPrepare;
   document.getElementById('leihu-autostart').checked = settings.leihuAutoStart;
     document.getElementById('overlay-lang').value = settings.overlayLanguage || 'en';
+    document.getElementById('chat-lang').value = settings.chatLanguage || 'zh-TW';
     applyLook(settings);
   } catch(_) {}
 }
@@ -2370,6 +2428,7 @@ function toggleTabConfig(tab, open) {
   panel.hidden = open === undefined ? !panel.hidden : !open;
   if (tab === 'chat' && !panel.hidden) loadCredits();
   if (tab === 'leihu' && !panel.hidden) loadPrompterAddresses();
+  if (tab === 'queue' && !panel.hidden) loadMood();
   const btn = document.querySelector(`.tab-config-btn[aria-controls="config-${tab}"]`);
   if (!btn) return;
   btn.setAttribute('aria-expanded', String(!panel.hidden));
@@ -2413,6 +2472,21 @@ async function saveOverlayLanguage() {
     showToast(t('dash.toast.overlayLangSet', { name: sel.options[sel.selectedIndex].text }));
   } catch(_) {
     showToast(t('dash.toast.overlayLangFailed'), true);
+  }
+}
+
+// The app's own lines in chat (🎁 giveaway replies, the 🤖 bot's $(uptime) / $(followage) words)
+async function saveChatLanguage() {
+  const sel = document.getElementById('chat-lang');
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chatLanguage: sel.value }),
+    });
+    if (!res.ok) throw new Error('save failed');
+    showToast(t('dash.toast.chatLangSet', { name: sel.options[sel.selectedIndex].text }));
+  } catch(_) {
+    showToast(t('dash.toast.chatLangFailed'), true);
   }
 }
 
@@ -2808,7 +2882,7 @@ function showTab(name) {
   if (name === 'modes') loadModes(true);
   if (name === 'outfits') { loadOutfits(); loadOutfitRewards(); if (avShown() === 'vts') loadVts(); }
   if (name === 'alerts') loadAlerts();
-  if (name === 'rewards') { loadRewards(); loadMood(); }
+  if (name === 'rewards') loadRewards();
   if (name === 'bot') loadBot();
   if (name === 'giveaway') loadGiveaways();
   paintOutfitPick();
@@ -3620,7 +3694,8 @@ function paintRewards() {
       + (r.role === 'giveaway'
         ? `<span class="reward-cell one-line"><span>${esc(t('dash.rewards.use.giveaway'))}</span>${go('giveaway', 'dash.rewards.goGiveaway')}</span>`
         : `<span class="reward-cell one-line"><select class="modes-input" data-rw-use aria-label="${esc(t('dash.rewards.col.use'))}"${song ? ` disabled title="${esc(t('dash.rewards.songFixed'))}"` : ''}>${uses}</select>`
-          + (r.role === 'outfit' || r.role === 'vtsOutfit' ? go('outfits', 'dash.rewards.goOutfits').replace('<a ', `<a data-av-go="${r.role === 'outfit' ? 'veado' : 'vts'}" `) : '') + '</span>')
+          + (r.role === 'outfit' || r.role === 'vtsOutfit' ? go('outfits', 'dash.rewards.goOutfits').replace('<a ', `<a data-av-go="${r.role === 'outfit' ? 'veado' : 'vts'}" `) : '')
+          + (r.role === 'mood' ? go('queue', 'dash.rewards.goMood') : '') + '</span>')
       + `<span class="reward-cell one-line"><label class="reward-fx"><input type="checkbox" data-rw-fx${r.effect ? ' checked' : ''}> ${esc(t('dash.rewards.effect'))}</label>`
         + (r.effect ? go('alerts', 'dash.rewards.goEffect') : '') + '</span>';
     const under = (r.role === 'random' || song ? `<div class="reward-more">${esc(t(song ? 'dash.rewards.songTabs' : 'dash.rewards.tabs'))} ${offeredTabs().map(n =>
@@ -3726,6 +3801,7 @@ document.getElementById('reward-rows').addEventListener('click', async (e) => {
     showTab(go.dataset.rwGo);
     if (go.dataset.rwGo === 'alerts') document.getElementById('fx-box').scrollIntoView({ block: 'start' });
     if (go.dataset.avGo) showAvPage(go.dataset.avGo);   // 👕 veadotube / VTube Studio
+    if (go.dataset.rwGo === 'queue') { toggleTabConfig('queue', true); document.getElementById('mood-box').scrollIntoView({ block: 'start' }); }   // 🎭
     return;
   }
   const b = e.target.closest('[data-takeover]');
@@ -3749,7 +3825,10 @@ document.getElementById('reward-rows').addEventListener('click', async (e) => {
 // ── Chat on stream (overlay/chat.html) ── its three styles' addresses, and what it shows
 const CHAT_OVERLAY_STYLES = ['panel', 'bubble', 'list', 'row'];
 
-function paintChatOverlay(s) {
+let chatOverlayLast = null;   // drawn again in another UI language
+function paintChatOverlay(s = chatOverlayLast) {
+  if (!s) return;
+  chatOverlayLast = s;
   document.getElementById('co-urls').innerHTML = CHAT_OVERLAY_STYLES.map((style) => {
     const url = `${location.origin}/overlay/chat.html?style=${style}`;
     return `<div class="co-url"><b>${esc(t('dash.chat.overlayStyle.' + style))}</b><code title="${esc(url)}">${esc(url.slice(location.origin.length))}</code>`
@@ -3944,8 +4023,9 @@ function openModMenu(user, anchor) {
   const units = Object.keys(MOD_UNITS).map(u => `<option value="${u}"${u === 'm' ? ' selected' : ''}>${esc(t('dash.chat.mod.unit.' + u))}</option>`).join('');
   menu.innerHTML = head
     + `<div class="mod-row"><button class="chat-act" data-mod="shoutout"${off('shoutout')}>📣 Shoutout</button>`
-    + `<button class="chat-act" data-mod="raid"${off('raid')}>🚀 ${esc(t('dash.chat.mod.raid'))}</button></div>`
-    + `<label class="mod-check"><input type="checkbox" class="mod-roll" checked${off('raid')} /> ${esc(t('dash.chat.mod.withRoll'))}</label>`
+    // a raid to a channel typed in: 🚀 Raid at the top (raid suggestions); from a name in the chat: here too
+    + (user ? `<button class="chat-act" data-mod="raid"${off('raid')}>🚀 ${esc(t('dash.chat.mod.raid'))}</button></div>`
+      + `<label class="mod-check"><input type="checkbox" class="mod-roll" checked${off('raid')} /> ${esc(t('dash.chat.mod.withRoll'))}</label>` : '</div>')
     + `<div class="mod-label">${esc(t('dash.chat.mod.timeout'))}</div>`
     + `<div class="mod-row">${MOD_TIMEOUTS.map(s => `<button class="chat-act" data-mod="timeout" data-s="${s}"${off('ban')}>${esc(modDuration(s))}</button>`).join('')}</div>`
     + `<div class="mod-row"><input type="number" class="mod-n" min="1" step="1"${off('ban')} aria-label="${esc(t('dash.chat.mod.timeout'))}" />`
@@ -3994,14 +4074,7 @@ async function onModMenuClick(e, user, menu) {
   if (act === 'raid') {
     b.disabled = true;
     try {
-      const res = await fetch(`/api/chat/mod/${withRoll ? 'raid/roll' : 'channel'}?login=${encodeURIComponent(login)}`);
-      const ch = await res.json();
-      if (!res.ok) throw new Error(I18N.server(ch, 'dash.toast.requestFailed'));
-      const sure = t(ch.live ? 'dash.chat.mod.raidSureLive' : 'dash.chat.mod.raidSureOffline', { name: ch.name, n: ch.viewers });
-      const when = !withRoll ? '' : ch.rollMs
-        ? ' ' + t('dash.chat.mod.raidSureRoll', { roll: modClock(ch.rollIn), length: modClock(ch.rollMs), lands: modClock(ch.landsIn) })
-        : ' ' + t('dash.chat.mod.raidSureNoRoll');
-      showRaidConfirm(menu, sure + when, withRoll);
+      showRaidConfirm(menu, await raidAsk(login, withRoll), withRoll);
     } catch (err) {
       b.disabled = false;
       showToast(err.message, true);
@@ -4022,22 +4095,41 @@ async function onModMenuClick(e, user, menu) {
       const reason = r.twitch ? I18N.server(r.twitch, 'dash.toast.requestFailed') : '';
       const key = r.twitch ? (r.clip ? 'shoutoutClipOnly' : 'shoutoutNothing') : (r.clip ? 'shoutoutBoth' : 'shoutoutNoClip');
       showToast(t('dash.chat.mod.' + key, { name: r.name, reason }), !!r.twitch && !r.clip);
-    } else if (act === 'raid-go' && withRoll) {
-      const r = await modPost('/api/chat/mod/raid/roll', { login });
-      chat.mod.raid = rollRaid(r);
-      paintChatBanners();
-      showToast(t(r.rollMs ? 'dash.chat.mod.raidRollStarted' : 'dash.chat.mod.raidStarted', { name: r.name, roll: modClock(r.rollAt - Date.now()), lands: modClock(r.landsAt - Date.now()) }));
     } else if (act === 'raid-go') {
-      const r = await modPost('/api/chat/mod/raid', { login });
-      chat.mod.raid = { name: r.name, until: Date.now() + RAID_COUNTDOWN_MS };
-      paintChatBanners();
-      showToast(t('dash.chat.mod.raidStarted', { name: r.name }));
+      await raidStart(login, withRoll);
     }
     closeModMenu();
   } catch (err) {
     b.disabled = false;
     if (b.classList.contains('sure')) { b.classList.remove('sure'); b.textContent = b.dataset.label; }
     showToast(err.message, true);
+  }
+}
+
+// What 🚀 Raid asks first: where the viewers would go (with the ending roll: when the roll and the raid go)
+async function raidAsk(login, withRoll) {
+  const res = await fetch(`/api/chat/mod/${withRoll ? 'raid/roll' : 'channel'}?login=${encodeURIComponent(login)}`);
+  const ch = await res.json();
+  if (!res.ok) throw new Error(I18N.server(ch, 'dash.toast.requestFailed'));
+  const sure = t(ch.live ? 'dash.chat.mod.raidSureLive' : 'dash.chat.mod.raidSureOffline', { name: ch.name, n: ch.viewers });
+  const when = !withRoll ? '' : ch.rollMs
+    ? ' ' + t('dash.chat.mod.raidSureRoll', { roll: modClock(ch.rollIn), length: modClock(ch.rollMs), lands: modClock(ch.landsIn) })
+    : ' ' + t('dash.chat.mod.raidSureNoRoll');
+  return sure + when;
+}
+
+// 🚀 Raid now: starts it (with the ending roll or not); the banner above the chat counts down
+async function raidStart(login, withRoll) {
+  if (withRoll) {
+    const r = await modPost('/api/chat/mod/raid/roll', { login });
+    chat.mod.raid = rollRaid(r);
+    paintChatBanners();
+    showToast(t(r.rollMs ? 'dash.chat.mod.raidRollStarted' : 'dash.chat.mod.raidStarted', { name: r.name, roll: modClock(r.rollAt - Date.now()), lands: modClock(r.landsAt - Date.now()) }));
+  } else {
+    const r = await modPost('/api/chat/mod/raid', { login });
+    chat.mod.raid = { name: r.name, until: Date.now() + RAID_COUNTDOWN_MS };
+    paintChatBanners();
+    showToast(t('dash.chat.mod.raidStarted', { name: r.name }));
   }
 }
 
@@ -4060,6 +4152,140 @@ function closeRaidConfirm(menu) {
   menu.querySelector('.mod-confirm')?.remove();
   const raid = menu.querySelector('[data-mod="raid"]');
   if (raid && chat.mod.can.raid) raid.disabled = false;
+}
+
+// ── 🚀 Raid (the button at the top of the chat): a box for any channel name, then the suggestions
+// (server/raid-suggest.js): live channels you follow and channels that raided you, the ones you owe a raid first.
+// Opened by the button, or by the server when chat says good night (m.names); stays until ✕ or Esc. Each 🚀 asks
+// like a name's raid in the chat (where the viewers go, with the ending roll or not), then goes.
+const raidSug = { data: null, names: null, loading: false, error: '', roll: true, who: '' };
+
+function closeRaidSuggest() {
+  document.getElementById('raid-suggest')?.remove();
+}
+
+async function openRaidSuggest(m, fresh = false) {
+  closeModMenu();
+  let box = document.getElementById('raid-suggest');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'raid-suggest';
+    box.className = 'mod-menu raid-suggest';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', t('dash.raidSuggest.title'));
+    document.body.appendChild(box);
+    box.addEventListener('click', onRaidSuggestClick);
+    box.addEventListener('change', (e) => { if (e.target.classList.contains('rs-roll')) { raidSug.roll = e.target.checked; box.querySelector('.mod-confirm')?.remove(); } });
+    box.addEventListener('input', (e) => { if (e.target.classList.contains('rs-who')) raidSug.who = e.target.value; });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.classList.contains('rs-who')) { e.preventDefault(); box.querySelector('.rs-any [data-rs="raid"]').click(); }
+    });
+    raidSug.names = null;
+    raidSug.who = '';
+  }
+  if (m && m.names) raidSug.names = m.names;
+  raidSug.loading = true;
+  paintRaidSuggest();
+  if (!m) box.querySelector('.rs-who')?.focus();
+  try {
+    const res = await fetch('/api/raid-suggest' + (fresh ? '?fresh=1' : ''));
+    const data = await res.json();
+    if (!res.ok) throw new Error(I18N.server(data, 'dash.toast.requestFailed'));
+    raidSug.data = data;
+    raidSug.error = '';
+  } catch (err) {
+    raidSug.error = err.message;
+  }
+  raidSug.loading = false;
+  paintRaidSuggest();
+}
+
+// ms ago → "today" / "3 days ago"
+function raidAgo(ms) {
+  return t('dash.history.ago', { n: Math.max(0, Math.floor((Date.now() - ms) / 86400000)) });
+}
+
+function raidCardHtml(i) {
+  const tags = [];
+  if (i.raidedMe) {
+    tags.push(`<span class="rs-tag${i.owed ? ' owed' : ''}">🔁 ${esc(t('dash.raidSuggest.raidedMe', { ago: raidAgo(i.raidedMe.at), n: i.raidedMe.viewers }))}`
+      + `${i.raidedMe.times > 1 ? esc(t('dash.raidSuggest.times', { n: i.raidedMe.times })) : ''}</span>`);
+  }
+  tags.push(`<span class="rs-tag">🚀 ${esc(i.lastRaided ? t('dash.raidSuggest.lastRaided', { ago: raidAgo(i.lastRaided) }) : t('dash.raidSuggest.neverRaided'))}</span>`);
+  if (i.follows) tags.push(`<span class="rs-tag">⭐ ${esc(t('dash.raidSuggest.following'))}</span>`);
+  const mins = i.startedAt ? Math.max(0, Math.floor((Date.now() - i.startedAt) / 60000)) : null;
+  const meta = [`👥 ${i.viewers}`, ...(mins === null ? [] : [t('dash.raidSuggest.liveFor', { h: Math.floor(mins / 60), m: mins % 60 })]), ...(i.game ? [i.game] : [])];
+  return `<div class="rs-card" data-login="${esc(i.login)}">`
+    + (i.avatar ? `<img class="rs-pic" src="${esc(i.avatar)}" alt="" />` : '<span class="rs-pic"></span>')
+    + `<div class="rs-main"><div class="rs-name"><b>${esc(i.name)}</b></div>`
+    + `<div class="rs-meta">${esc(meta.join(' · '))}</div>`
+    + (i.title ? `<div class="rs-title" title="${esc(i.title)}">${esc(i.title)}</div>` : '')
+    + `<div class="rs-tags">${tags.join('')}</div></div>`
+    + `<button class="chat-act" data-rs="raid"${chat.mod.can.raid ? '' : ' disabled'}>🚀 ${esc(t('dash.chat.mod.raid'))}</button></div>`;
+}
+
+function paintRaidSuggest() {
+  const box = document.getElementById('raid-suggest');
+  if (!box) return;
+  const d = raidSug.data, can = chat.mod.can;
+  let list;
+  if (raidSug.error) list = `<div class="mod-note">${esc(raidSug.error)}</div>`;
+  else if (!d) list = `<div class="rs-empty">${esc(t('dash.raidSuggest.loading'))}</div>`;
+  else if (!d.items.length) list = `<div class="rs-empty">${esc(t('dash.raidSuggest.empty'))}</div>`;
+  else list = d.items.map(raidCardHtml).join('');
+  box.innerHTML = `<div class="rs-head"><b>🚀 ${esc(t('dash.raidSuggest.title'))}</b>`
+    + `<button class="chat-act" data-rs="refresh" title="${esc(t('dash.raidSuggest.refresh'))}" aria-label="${esc(t('dash.raidSuggest.refresh'))}"${raidSug.loading ? ' disabled' : ''}>↻</button>`
+    + `<button class="chat-act" data-rs="close" title="${esc(t('dash.raidSuggest.close'))}" aria-label="${esc(t('dash.raidSuggest.close'))}">✕</button></div>`
+    + (raidSug.names ? `<div class="rs-why">🌙 ${esc(t('dash.raidSuggest.goodnight', { names: raidSug.names.join(t('dash.raidSuggest.sep')) }))}</div>` : '')
+    + `<label class="mod-check"><input type="checkbox" class="rs-roll"${raidSug.roll ? ' checked' : ''}${can.raid ? '' : ' disabled'} /> ${esc(t('dash.chat.mod.withRoll'))}</label>`
+    + (d && !d.follows ? `<div class="mod-note">${esc(t('dash.raidSuggest.needFollows'))} <a href="/setup?reauth=1">${esc(t('dash.chat.followsAuthorize'))}</a></div>` : '')
+    + (!can.raid ? `<div class="mod-note">${esc(t('dash.chat.mod.needAuth'))} <a href="/setup?reauth=1">${esc(t('dash.chat.followsAuthorize'))}</a></div>` : '')
+    + `<div class="rs-any"><div class="mod-row"><input type="text" class="mod-who rs-who" autocomplete="off" value="${esc(raidSug.who)}" placeholder="${esc(t('dash.chat.mod.who'))}" aria-label="${esc(t('dash.chat.mod.who'))}" />`
+    + `<button class="chat-act" data-rs="raid"${can.raid ? '' : ' disabled'}>🚀 ${esc(t('dash.chat.mod.raid'))}</button></div></div>`
+    + `<div class="mod-label">${esc(t('dash.raidSuggest.suggested'))}</div>`
+    + `<div class="rs-list">${list}</div>`;
+}
+
+async function onRaidSuggestClick(e) {
+  const b = e.target.closest('[data-rs]');
+  if (!b || b.disabled) return;
+  const act = b.dataset.rs, card = b.closest('.rs-card, .rs-any');
+  const box = document.getElementById('raid-suggest');
+  if (act === 'close') { closeRaidSuggest(); return; }
+  if (act === 'refresh') { openRaidSuggest(null, true); return; }
+  if (act === 'back') { card.querySelector('.mod-confirm')?.remove(); return; }
+  const login = card.dataset.login || raidSug.who.trim().replace(/^@/, '');
+  if (act === 'raid') {
+    if (!login) { showToast(t('dash.chat.mod.whoFirst'), true); box.querySelector('.rs-who').focus(); return; }
+    box.querySelector('.mod-confirm')?.remove();
+    b.disabled = true;
+    try {
+      const text = await raidAsk(login, raidSug.roll);
+      const confirm = document.createElement('div');
+      confirm.className = 'mod-confirm';
+      confirm.setAttribute('role', 'alert');
+      confirm.dataset.roll = raidSug.roll ? '1' : '';
+      confirm.innerHTML = `<div class="mod-confirm-text">${esc(text)}</div>`
+        + `<div class="mod-row"><button class="chat-act go" data-rs="go">${esc(t('dash.chat.mod.raidGo'))}</button>`
+        + `<button class="chat-act" data-rs="back">${esc(t('dash.chat.mod.raidBack'))}</button></div>`;
+      card.appendChild(confirm);
+      confirm.querySelector('[data-rs="go"]').focus();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+    b.disabled = false;
+    return;
+  }
+  if (act === 'go') {
+    b.disabled = true;
+    try {
+      await raidStart(login, card.querySelector('.mod-confirm').dataset.roll === '1');
+      closeRaidSuggest();
+    } catch (err) {
+      b.disabled = false;
+      showToast(err.message, true);
+    }
+  }
 }
 
 // 📌 on a message: how long it stays pinned
@@ -4096,7 +4322,7 @@ document.addEventListener('mousedown', (e) => {
   const menu = document.getElementById('mod-menu');
   if (menu && !menu.contains(e.target)) closeModMenu();
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (document.getElementById('mod-menu')) closeModMenu(); else closeRaidSuggest(); } });
 
 // The pinned message and a raid on its way; their countdowns tick in place
 let chatBannerTick = null;
@@ -4175,11 +4401,12 @@ function onEndingRaid(m) {
 // They're highlighted in the chat until ✓ marks them announced (kept in the chat log); the session is
 // from server/stream-session.js.
 const ANNOUNCE_NOTICES = ['sub', 'resub', 'sub_gift', 'community_sub_gift', 'gift_paid_upgrade', 'prime_paid_upgrade',
-  'pay_it_forward', 'raid', 'watch_streak', 'bits_badge_tier', 'charity_donation'];
+  'pay_it_forward', 'raid', 'watch_streak', 'bits_badge_tier', 'charity_donation', 'bits_use'];   // bits_use: Bits on a Power-up
 
 function isAnnounce(rec) {
   if (rec.kind === 'follow') return true;
-  if (rec.kind === 'redeem') return !chat.songRewards.has(rec.rewardId) && !chat.ticketRewards.has(rec.rewardId);   // song requests go to the queue, tickets to their giveaway
+  // song requests go to the queue, tickets to their giveaway; the streamer's own (a test) aren't to thank
+  if (rec.kind === 'redeem') return !chat.songRewards.has(rec.rewardId) && !chat.ticketRewards.has(rec.rewardId) && !isMe(rec);
   // A gift of several subs: the one community_sub_gift line, not each viewer's
   if (rec.kind === 'notice') return ANNOUNCE_NOTICES.includes(rec.notice) && !(rec.notice === 'sub_gift' && rec.communityGift);
   if (rec.kind !== 'chat' || rec.deleted) return false;
@@ -4350,26 +4577,30 @@ function esc(s) {
 
 I18N.init();
 document.title = pageTitle();
+// Everything drawn by script (not data-i18n) is drawn again in the new language. Each on its own: one that fails
+// (its data not loaded yet) mustn't stop the rest — the tab you're on would stay in the old language.
 I18N.onChange(() => {
-  document.title = pageTitle();
-  render();
-  paintBadges();
-  paintBulk();
-  paintLeihuView();
-  paintChatDays();
-  placeChat();   // draws the chat, and the panel button's words
-  paintChatMore();
-  paintRewards();
-  if (filteredSongs.length) renderSuggest();
-  if (!document.getElementById('node-warn').hidden) paintNodeWarning();
-  paintModeBar();
-  if (currentTab === 'modes') paintModes();
-  if (currentTab === 'alerts') { paintAlerts(); paintEffects(); }
-  paintLook();
-  paintSheetTabs();
-  paintWaiting();   // the held list's times
-  if (currentTab === 'bot') paintBot();
-  if (moodView.status) paintMood();
+  const redraw = [
+    () => { document.title = pageTitle(); },
+    paintRaidSuggest,
+    render, paintBadges, paintBulk, paintLeihuView, paintChatDays,
+    placeChat,   // draws the chat, and the panel button's words
+    paintChatMore, paintRewards,
+    () => { if (filteredSongs.length) renderSuggest(); },
+    () => { if (!document.getElementById('node-warn').hidden) paintNodeWarning(); },
+    paintModeBar,
+    () => { if (currentTab === 'modes') paintModes(); },
+    () => { if (currentTab === 'alerts') { paintAlerts(); paintEffects(); } },
+    paintLook, paintSheetTabs,
+    paintWaiting,   // the held list's times
+    () => { if (currentTab === 'bot') paintBot(); },
+    () => { if (moodView.status) paintMood(); },
+    () => paintChatOverlay(), paintChatBanners, paintPermWarn, paintSingWarn,
+    paintOutfitPick,   // the 👕 card can show outside its tab
+    () => { if (currentTab === 'outfits') { paintOutfits(); paintVts(); paintVtsRewards(); paintVtsOutfits(); } },
+    () => { if (currentTab === 'giveaway') paintGiveaways(); },
+  ];
+  for (const fn of redraw) { try { fn(); } catch (err) { console.error('[lang] redraw failed:', err); } }
 });
 
 // ── 🔔 Alerts (server/alerts.js, overlay/alerts.html) ──────────────────────────
@@ -4381,7 +4612,7 @@ const ALERT_ICONS = { follow: '💜', sub: '⭐', gift: '🎁', cheer: '💎', r
 const ALERT_LAYOUTS = { vertical: '800 × 600', horizontal: '1600 × 300' };
 const alertsView = { status: null };
 
-// ── 🎭 情境點歌 settings (🎟️ Rewards tab) ── the key (the page never gets it back, only whether it's set),
+// ── 🎭 情境點歌 settings (🎵 Song Queue → ⚙; the 🎭 reward's ⚙ in 🎟️ Rewards opens it) ── the key (the page never gets it back, only whether it's set),
 // tagging the songs by mood (one batch; checked every minute while it runs), what it has cost so far
 const moodView = { status: null };
 
@@ -4405,7 +4636,7 @@ function paintMood() {
   document.getElementById('mood-spent').textContent = t('dash.mood.spent', { usd: st.spent.usd.toFixed(2), picks: st.spent.picks, tagged: st.spent.tagged });
 }
 
-setInterval(() => { if (currentTab === 'rewards' && moodView.status && moodView.status.job && !document.hidden) loadMood(); }, 60000);
+setInterval(() => { if (!document.getElementById('config-queue').hidden && moodView.status && moodView.status.job && !document.hidden) loadMood(); }, 60000);
 
 document.getElementById('mood-box').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-mood]');
@@ -4901,21 +5132,30 @@ function onEffectsMessage(status) {
 // ── 🎁 Giveaway tab (server/giveaway.js) ── Each change saves at once (on leaving a field). While a field
 // has focus, updates from the server (a new entry…) wait, so typing isn't lost. Removing, canceling and
 // refunding ask once more in the button itself.
-const gvView = { status: null, later: false, open: new Set() };   // open: ids of giveaways with their entry list shown
+const gvView = { status: null, later: false, open: new Set(), at: 0, testPeople: 16, saving: 0, picked: new Set(), sort: (() => { try { return localStorage.getItem('gv_sort') === 'name' ? 'name' : 'time'; } catch (_) { return 'time'; } })() };   // open: ids of giveaways with their entry list shown; at: when the status came (🏆 countdown); saving: changes on their way to the server; picked: entries ticked for ↩
 
 async function loadGiveaways() {
   const st = await botRequest('GET', '/api/giveaways');
-  if (st) { gvView.status = st; paintGiveaways(); }
+  if (st) { gvView.status = st; gvView.at = Date.now(); paintGiveaways(); }
 }
 
 function onGiveaways(st) {
   gvView.status = st;
+  gvView.at = Date.now();
+  // 💬 a new giveaway's tickets: not "to announce" (the list came with the page)
+  const tickets = st.ticketRewards || [];
+  if (tickets.some(id => !chat.ticketRewards.has(id))) {
+    tickets.forEach(id => chat.ticketRewards.add(id));
+    rerenderChat();
+  }
   if (currentTab === 'giveaway') paintGiveaways();
 }
 
 const gvTab = () => document.getElementById('tab-giveaway');
-const gvBusy = () => gvTab().contains(document.activeElement) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
-gvTab().addEventListener('focusout', () => setTimeout(() => { if (gvView.later && !gvBusy()) paintGiveaways(); }, 0));
+// Busy: a field has focus, or a change is still being saved. Drawing the tab again then would throw away what was just
+// picked: a date picker's choice can arrive after its field lost focus, on a field that was already replaced.
+const gvBusy = () => gvView.saving > 0 || (gvTab().contains(document.activeElement) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
+gvTab().addEventListener('focusout', () => setTimeout(() => { if (gvView.later && !gvBusy()) paintGiveaways(); }, 300));
 
 // datetime-local ⇄ ms, in this PC's time
 const gvLocal = (ms) => ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
@@ -4923,6 +5163,24 @@ const gvLocal = (ms) => ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60
 function gvChecks(field, all, chosen, label, disabled) {
   return `<span class="gv-groups" data-f="${field}">` + all.map(x =>
     `<label><input type="checkbox" value="${esc(x)}"${chosen.includes(x) ? ' checked' : ''}${disabled ? ' disabled' : ''}> ${esc(label(x))}</label>`).join('') + '</span>';
+}
+
+// A ticket's groups: while open, one can be added, and taken out only while nobody in it has bought this ticket
+function gvTicketGroups(g, tk) {
+  if (g.state !== 'open') return gvChecks('groups', gvView.status.groups, tk.groups, x => t('dash.gv.group.' + x), g.state !== 'draft');
+  const used = tk.usedGroups || [];
+  return `<span class="gv-groups" data-f="groups">` + gvView.status.groups.map(x => {
+    const keep = tk.groups.includes(x) && used.includes(x);
+    return `<label${keep ? ` title="${esc(t('dash.gv.groupUsed'))}"` : ''}><input type="checkbox" value="${esc(x)}"${tk.groups.includes(x) ? ' checked' : ''}${keep ? ' disabled' : ''}> ${esc(t('dash.gv.group.' + x))}</label>`;
+  }).join('') + '</span>';
+}
+
+// The entries list: newest first, or by name (A–Z / 筆畫, then ticket kind, then time)
+const gvNames = new Intl.Collator(['zh-Hant', 'en'], { sensitivity: 'base', numeric: true });
+function gvSorted(g) {
+  if (gvView.sort !== 'name') return g.entries.slice().reverse();
+  const kind = (e) => { const i = g.tickets.findIndex(x => x.id === e.ticket); return i < 0 ? 99 : i; };
+  return g.entries.slice().sort((a, b) => gvNames.compare(a.name || '', b.name || '') || kind(a) - kind(b) || a.at - b.at);
 }
 
 function gvTicket(g, tk) {
@@ -4933,19 +5191,21 @@ function gvTicket(g, tk) {
     + `<label>${esc(t('dash.gv.limit'))} <input type="number" class="cooldown-input" data-f="limit" min="1" max="1000" value="${tk.limit}"${['draft', 'open'].includes(g.state) ? '' : ' disabled'}></label>`
     + (g.state === 'draft' ? '' : `<span class="bot-meta">${esc(t('dash.gv.ticketCount', { entries: tk.entries, people: tk.people }))}</span>`)
     + (draft ? `<button class="btn danger" type="button" data-gv="remove-ticket" title="${esc(t('dash.gv.remove'))}">✕</button>` : '') + '</div>'
-    + gvChecks('groups', gvView.status.groups, tk.groups, x => t('dash.gv.group.' + x), !draft)
+    + gvTicketGroups(g, tk)
     + `<div class="al-row"><label title="${esc(t('dash.gv.askTextTip'))}"><input type="checkbox" data-f="askText"${tk.askText ? ' checked' : ''}${draft ? '' : ' disabled'}> ${esc(t('dash.gv.askText'))}</label>`
     + `<input class="modes-input gv-wide" data-f="prompt" maxlength="200" value="${esc(tk.prompt || '')}" placeholder="${esc(t('dash.gv.promptHint'))}" aria-label="${esc(t('dash.gv.prompt'))}" title="${esc(t('dash.gv.prompt'))}"${draft ? '' : ' disabled'}></div></div>`;
 }
 
 function gvPrize(g, p) {
   const draft = g.state === 'draft';
+  const over = ['done', 'canceled'].includes(g.state);
   const drawable = ['closed', 'drawing'].includes(g.state) && p.won < p.winners;
   const last = [...g.rounds].reverse().find(r => r.prize === p.id);
+  const cup = p.game === 'tournament' ? (g.cups || {})[p.id] || null : null;
   const st = gvView.status.stage;
   const board = st.show === 'board' && st.id === g.id && st.prize === p.id;   // everyone who's in is up: next, the spin
-  const drawLabel = board ? 'dash.gv.spin' : last && last.lucky ? 'dash.gv.redraw' : 'dash.gv.draw';
-  const drawTip = board ? 'dash.gv.spinTip' : last ? '' : 'dash.gv.drawBoardTip';
+  const drawLabel = p.game !== 'tournament' ? (board ? 'dash.gv.spin' : last && last.lucky ? 'dash.gv.redraw' : 'dash.gv.draw') : cup ? 'dash.gv.cupNextInLine' : 'dash.gv.cupStart';
+  const drawTip = p.game !== 'tournament' ? (board ? 'dash.gv.spinTip' : last ? '' : 'dash.gv.drawBoardTip') : cup ? 'dash.gv.cupNextInLineTip' : 'dash.gv.cupStartTip';
   const pool = g.method === 'tickets'
     ? gvChecks('pool', g.tickets.map(x => x.id), p.pool, id => (g.tickets.find(x => x.id === id) || {}).name || id, !draft)
     : gvChecks('pool', gvView.status.groups, p.pool, x => t('dash.gv.group.' + x), !draft);
@@ -4955,10 +5215,16 @@ function gvPrize(g, p) {
     + `<select class="modes-input" data-f="game">${gvView.status.games.map(x => `<option value="${x}"${x === p.game ? ' selected' : ''}>${esc(t('dash.gv.game.' + x))}</option>`).join('')}</select>`
     + `<select class="modes-input" data-f="length">${gvView.status.lengths.map(x => `<option value="${x}"${x === p.length ? ' selected' : ''}>${esc(t('dash.gv.length.' + x))}</option>`).join('')}</select>`
     + (g.state === 'draft' ? '' : `<span class="bot-meta">${esc(t('dash.gv.poolInfo', { people: p.poolPeople, tickets: p.poolTickets }))} · ${esc(t('dash.gv.won', { won: p.won, winners: p.winners }))}</span>`)
-    + (drawable ? `<button class="btn add" type="button" data-gv="draw"${drawTip ? ` title="${esc(t(drawTip))}"` : ''}>${esc(t(drawLabel))}</button>` : '')
+    + (drawable && (!cup || (cup.phase === 'done' && !cup.tie)) ? `<button class="btn add" type="button" data-gv="draw"${drawTip ? ` title="${esc(t(drawTip))}"` : ''}>${esc(t(drawLabel))}</button>` : '')
+    + (!draft && p.poolPeople ? `<button class="btn" type="button" data-gv="dry" title="${esc(t('dash.gv.dry.tip'))}">${esc(t('dash.gv.dry.button'))}</button>` : '')
     + (draft ? `<button class="btn danger" type="button" data-gv="remove-prize" title="${esc(t('dash.gv.remove'))}">✕</button>` : '') + '</div>'
     + `<div class="al-row"><span>${esc(t('dash.gv.pool'))}</span>${pool}</div>`
-    + (p.game === 'wheel' && p.poolPeople > 40 ? `<div class="reward-warn">${esc(t('dash.gv.wheelBig'))}</div>` : '') + '</div>';
+    + (p.game === 'wheel' && p.poolPeople > 40 ? `<div class="reward-warn">${esc(t('dash.gv.wheelBig'))}</div>` : '')
+    + (p.game === 'tournament' ? `<div class="al-row" title="${esc(t('dash.gv.bgmTip'))}"><span>${esc(t('dash.gv.bgm'))}</span>`
+      + `<input class="modes-input gv-wide" data-f="bgm" maxlength="300" value="${esc(p.bgm || '')}" placeholder="${esc(t('dash.gv.bgmHint'))}" aria-label="${esc(t('dash.gv.bgm'))}"${over ? ' disabled' : ''}>`
+      + `<label>${esc(t('dash.gv.bgmVolume'))} <input type="range" data-f="bgmVolume" min="0" max="100" value="${p.bgmVolume ?? 30}"${over ? ' disabled' : ''}></label></div>` : '')
+    + (p.game === 'tournament' && !cup && p.poolPeople > 32 ? `<div class="setting-hint">${esc(t('dash.gv.cupBig'))}</div>` : '')
+    + (cup ? gvCup(g.id, p.id, cup) : '') + '</div>';
 }
 
 function gvRound(g, r) {
@@ -4970,8 +5236,52 @@ function gvRound(g, r) {
     reply = r.repliedAt ? t('dash.gv.replied') : Date.now() - r.at < g.replySeconds * 1000 ? t('dash.gv.waitingReply') : t('dash.gv.noReply');
     reply = ` <span class="chat-tag">${esc(reply)}</span>`;
   }
-  return `<div class="gv-round" data-round="${esc(r.id)}">${esc(t('dash.gv.roundWin', { name: r.name, prize: prize(r.prize), tickets: r.tickets, of: r.of }))}${r.text ? ` <span class="gv-text">${esc(t('dash.gv.entryText', { text: r.text }))}</span>` : ''}${reply}`
+  const won = r.cup ? t('dash.gv.roundPlace', { place: r.place, name: r.name, prize: prize(r.prize), tickets: r.tickets, of: r.of })
+    : t('dash.gv.roundWin', { name: r.name, prize: prize(r.prize), tickets: r.tickets, of: r.of });
+  return `<div class="gv-round" data-round="${esc(r.id)}">${esc(won)}${r.text ? ` <span class="gv-text">${esc(t('dash.gv.entryText', { text: r.text }))}</span>` : ''}${reply}`
     + (g.state === 'drawing' ? ` <button class="btn" type="button" data-gv="forfeit" title="${esc(t('dash.gv.forfeitTip'))}">${esc(t('dash.gv.forfeit'))}</button>` : '') + '</div>';
+}
+
+// 🏆 A tournament as it goes: where it is, and the one button for what comes next (the test's too: gid and prize 'test')
+function gvCup(gid, pid, c) {
+  const st = gvView.status;
+  const here = st.stage.show === 'cup' && st.stage.id === gid && st.stage.cup === pid;
+  const b = (act, label, tip, cls = '') => `<button class="btn ${cls}" type="button" data-gv="${act}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(label)}</button>`;
+  const T = (k, p) => t('dash.gv.cup.' + k, p);
+  let what, next = '';
+  if (c.phase === 'map') {
+    what = T('map', { n: c.people.length }) + (c.prelim ? ' · ' + T('prelim', c.prelim) : '');
+    next = b('cup-go', T('go_'), T('goTip', { s: st.settings.tournament.goSeconds }), 'add') + b('cup-next', T('skip'), T('skipTip'));
+  } else if (c.phase === 'go') {
+    const left = Math.max(0, Math.ceil((c.goEndsAt - c.now - (Date.now() - gvView.at)) / 1000));
+    what = T('go', { s: left, swaps: c.swaps });
+    next = b('cup-next', T('endGo'), T('endGoTip'));
+  } else if (c.phase === 'done' && c.tie) {   // the prizes ran out inside a shared place
+    const x = c.tie;
+    what = x.playing || x.shown ? T('tieOn', x) : T('tieNeeded', { ...x, n: x.people.length, names: x.people.map(p => p.name).join(T('sep')) });
+    next = x.playing ? `<button class="btn" type="button" disabled>${esc(T('busy'))}</button>`
+      : b('cup-tie', x.shown ? T('tieNext', { k: x.shown + 1, n: x.rounds }) : T('tie'), T('tieTip'), 'add');
+  } else if (c.phase === 'done') {
+    what = T('done');
+  } else if (c.playing) {
+    what = T('playing', { k: c.playing.round + 1, n: c.total });
+    next = `<button class="btn" type="button" disabled>${esc(T('busy'))}</button>`;
+  } else if (c.prelimOn) {
+    what = T('prelimOn', c.prelim);
+    next = b('cup-next', T('skipPrelim'), T('skipPrelimTip'));
+  } else if (c.introducing) {
+    what = T('intro');
+    next = b('cup-next', T('skipIntro'));
+  } else {
+    what = T('played', { k: c.shown, n: c.total });
+    next = b('cup-next', c.shown === c.total - 1 ? T('final') : T('next', { k: c.shown + 1, n: c.total }), '', 'add');
+  }
+  const drop = c.phase === 'done' ? '' : gid === 'test'
+    ? b('cup-drop', T('testEnd'))
+    : `<button class="btn danger" type="button" data-gv="cup-drop" data-sure="${esc(T('dropSure'))}" title="${esc(T('dropTip'))}">${esc(T('drop'))}</button>`;
+  return `<div class="gv-sub gv-cup" data-cup="${esc(pid)}"><div class="al-row"><span class="gv-cup-state${c.tie && !c.tie.playing && !c.tie.shown ? ' warn' : ''}">${esc(what)}</span>`
+    + (here ? `<span class="chat-tag">${esc(t('dash.gv.onStream.cup'))}</span>` : b('cup-show', T('show'), T('showTip')))
+    + next + `<span class="bot-meta right"></span>${drop}</div></div>`;
 }
 
 // Two clicks for what can't be undone: the first turns the button into "Sure?"
@@ -5021,12 +5331,19 @@ function gvCard(g) {
   if (g.settleFailed) body += `<div class="reward-warn">${esc(t('dash.gv.settleFailed', { n: g.settleFailed }))}</div>`;
   if (g.state !== 'draft') {
     const tname = (id) => id === 'keyword' ? g.keyword.text : (g.tickets.find(x => x.id === id) || {}).name || '';
-    const rows = g.entries.slice().reverse().map(e => `<div data-entry="${esc(e.id)}"><span>${esc(e.name)}</span>`
+    const rows = gvSorted(g).map(e => `<div data-entry="${esc(e.id)}">`
+      + (over ? '' : `<input type="checkbox" data-gv-pick${gvView.picked.has(e.id) ? ' checked' : ''} aria-label="${esc(t('dash.gv.pickTip'))}">`) + `<span>${esc(e.name)}</span>`
       + (e.text ? `<span class="gv-text" title="${esc(e.text)}">${esc(t('dash.gv.entryText', { text: e.text }))}</span>` : '')
       + `<span class="bot-meta">${esc(tname(e.ticket))} · ${esc(clockTime(e.at))}</span>`
-      + (over ? '' : `<button class="chat-act" type="button" data-gv="refund" data-sure="${esc(t('dash.gv.refundSure'))}" title="${esc(t('dash.gv.refundTip'))}">${esc(t('dash.gv.refund'))}</button>`) + '</div>').join('');
+      + '</div>').join('');
+    // One ↩ for the ticked ones (not one per entry)
+    const picked = g.entries.filter(e => gvView.picked.has(e.id)).length;
+    const sortPick = `<label>${esc(t('dash.gv.sortBy'))} <select class="modes-input" data-gv-sort>${['time', 'name'].map(k => `<option value="${k}"${gvView.sort === k ? ' selected' : ''}>${esc(t('dash.gv.sort.' + k))}</option>`).join('')}</select></label>`;
+    const removeBar = `<div class="al-row gv-pickbar">${sortPick}` + (over ? '' : `<span class="bot-meta">${esc(t('dash.gv.pickHint'))}</span>`)
+      + (!over && picked ? `<button class="btn danger" type="button" data-gv="refund-picked" data-sure="${esc(t('dash.gv.refundPickedSure', { n: picked }))}" title="${esc(t('dash.gv.refundTip'))}">${esc(t('dash.gv.refundPicked', { n: picked }))}</button>`
+        + `<button class="btn" type="button" data-gv="unpick">${esc(t('dash.gv.unpick'))}</button>` : '') + '</div>';
     const refused = g.refused.slice().reverse().map(r => `<div><span>${esc(r.name)}</span><span class="bot-meta">${esc(tname(r.ticket))} · ${esc(t('dash.gv.refusedWhy.' + r.why))} · ${esc(clockTime(r.at))}</span></div>`).join('');
-    body += `<details data-gv-entries${gvView.open.has(g.id) ? ' open' : ''}><summary>${esc(t('dash.gv.entries', { n: g.entries.length }))}</summary><div class="gv-entries">${rows}</div>`
+    body += `<details data-gv-entries${gvView.open.has(g.id) ? ' open' : ''}><summary>${esc(t('dash.gv.entries', { n: g.entries.length }))}</summary>${removeBar}<div class="gv-entries">${rows}</div>`
       + (g.refusedCount ? `<details><summary>${esc(t('dash.gv.refused', { n: g.refusedCount }))}</summary><div class="gv-entries">${refused}</div></details>` : '') + '</details>';
   }
   return `<div class="bot-item gv-item${over ? ' off' : ''}" data-gid="${esc(g.id)}">`
@@ -5048,15 +5365,27 @@ function paintGiveaways() {
   const m = st.settings.myTickets;
   document.getElementById('gv-settings').innerHTML = `<label><input type="checkbox" data-gv-set="on"${m.on ? ' checked' : ''}> ${esc(t('dash.gv.myTicketsOn'))}</label>`
     + `<input class="modes-input" data-gv-set="name" maxlength="25" value="${esc(m.name)}"> <span class="bot-meta">${esc(t('dash.gv.myTicketsHint'))}</span>`;
+  const cs = st.settings.tournament;
+  const opts = (k, list, label) => list.map(x => `<option value="${x}"${cs[k] === x ? ' selected' : ''}>${esc(label(x))}</option>`).join('');
+  document.getElementById('gv-cup-settings').innerHTML = `<label title="${esc(t('dash.gv.cupGoTip'))}">${esc(t('dash.gv.cupGo'))} <input type="number" class="cooldown-input" data-gv-cup="goSeconds" min="30" max="600" value="${cs.goSeconds}"> ${esc(t('dash.gv.cupGoAfter'))}</label>`
+    + `<label>${esc(t('dash.gv.cupSwapCap'))} <input type="number" class="cooldown-input" data-gv-cup="swapCap" min="0" max="20" value="${cs.swapCap}"> ${esc(t('dash.gv.cupSwapCapAfter'))}</label>`
+    + `<label>${esc(t('dash.gv.cupPrevious'))} <select class="modes-input" data-gv-cup="previous">${opts('previous', ['join', 'out'], x => t('dash.gv.cupPrev.' + x))}</select></label>`;
+  document.getElementById('gv-test-cup').innerHTML = st.test ? `<div data-gid="test">${gvCup('test', 'test', st.test)}</div>` : '';
   const ov = st.settings.overlay;
   const url = `${location.origin}/overlay/giveaway.html`;
-  const soundPick = (k) => `<label>${esc(t('dash.gv.sound.' + k))} <select class="modes-input" data-gv-ov="${k}">`
+  // ⚙ each sound: its name, built in / none / a file in alert-media, and ▶ to hear it here (as the overlay would)
+  const soundRow = (k) => `<span>${esc(t('dash.gv.sound.' + k))}</span><select class="modes-input" data-gv-ov="${k}" aria-label="${esc(t('dash.gv.sound.' + k))}">`
     + [['@built-in', t('dash.gv.soundBuiltIn')], ['', t('dash.gv.soundNone')], ...st.soundFiles.map(f => [f, f])]
-      .map(([v, label]) => `<option value="${esc(v)}"${ov.sounds[k] === v ? ' selected' : ''}>${esc(label)}</option>`).join('') + '</select></label>';
+      .map(([v, label]) => `<option value="${esc(v)}"${ov.sounds[k] === v ? ' selected' : ''}>${esc(label)}</option>`).join('') + '</select>'
+    + `<button class="btn" type="button" data-gv-hear="${k}" title="${esc(t('dash.gv.hear'))}" aria-label="${esc(t('dash.gv.hear'))}"${ov.sounds[k] === '' ? ' disabled' : ''}>▶</button>`;
+  document.getElementById('gv-sounds').innerHTML = `<span>${esc(t('dash.gv.volume'))}</span>`
+    + `<input type="range" class="opacity-slider" min="0" max="100" step="5" data-gv-ov="volume" value="${ov.volume}" aria-label="${esc(t('dash.gv.volume'))}"><span></span>`
+    + ['tick', 'win', 'lucky'].map(soundRow).join('');
+  document.getElementById('gv-cup-sounds').innerHTML = `<strong class="gv-sounds-head" title="${esc(t('dash.gv.cupSoundsTip'))}">${esc(t('dash.gv.cupSounds'))}</strong>`
+    + st.cupSounds.map(soundRow).join('');
   document.getElementById('gv-overlay').innerHTML = `<code title="${esc(url)}">${esc(url)}</code> <button class="btn" type="button" data-url="${esc(url)}">${esc(t('dash.chat.overlayCopy'))}</button>`
-    + `<label title="${esc(t('dash.gv.volume'))}">🔊 <input type="range" class="opacity-slider" min="0" max="100" step="5" data-gv-ov="volume" value="${ov.volume}"></label>`
-    + ['tick', 'win', 'lucky'].map(soundPick).join('')
-    + ['reel', 'wheel', 'lucky'].map(k => `<button class="btn" type="button" data-gv-test="${k}" title="${esc(t('dash.gv.testTip'))}">${esc(t('dash.gv.test.' + k))}</button>`).join('')
+    + ['reel', 'wheel', 'lucky', 'tournament'].map(k => `<button class="btn" type="button" data-gv-test="${k}" title="${esc(t('dash.gv.testTip'))}">${esc(t('dash.gv.test.' + k))}</button>`).join('')
+    + `<label><input type="number" class="cooldown-input" data-gv-test-people min="2" max="128" value="${gvView.testPeople}"> ${esc(t('dash.gv.testPeople'))}</label>`
     + (st.stage.show === 'board' && !st.stage.id ? `<button class="btn add" type="button" data-gv-test="spin">${esc(t('dash.gv.test.spin'))}</button>` : '')
     + (st.stage.show !== 'none' ? `<button class="btn" type="button" data-gv-test="hide" title="${esc(t('dash.gv.hideTip'))}">${esc(t('dash.gv.hide'))}</button>` : '');
   const on = st.giveaways.filter(g => !['done', 'canceled'].includes(g.state)).reverse();
@@ -5067,11 +5396,14 @@ function paintGiveaways() {
   document.getElementById('gv-history').innerHTML = past.map(gvCard).join('');
 }
 
-// The reply check: "⏳ waiting" turns into "⌛ no answer yet" by itself
+// The reply check: "⏳ waiting" turns into "⌛ no answer yet" by itself (every 5 s); 🏆 Go for it! counts down (every second)
+let gvTicks = 0;
 setInterval(() => {
   if (currentTab !== 'giveaway' || !gvView.status || document.hidden) return;
-  if (gvView.status.giveaways.some(g => g.state === 'drawing' && g.replySeconds)) paintGiveaways();
-}, 5000);
+  const st = gvView.status;
+  const going = [st.test, ...st.giveaways.flatMap(g => Object.values(g.cups || {}))].some(c => c && c.phase === 'go');
+  if (going || (++gvTicks % 5 === 0 && st.giveaways.some(g => g.state === 'drawing' && g.replySeconds))) paintGiveaways();
+}, 1000);
 
 const gvUrl = (card, rest = '') => '/api/giveaways/' + encodeURIComponent(card.dataset.gid) + rest;
 async function gvDo(method, url, body) {
@@ -5088,9 +5420,38 @@ gvTab().addEventListener('toggle', (e) => {
 
 gvTab().addEventListener('change', async (e) => {
   const el = e.target;
+  if (el.matches('[data-gv-sort]')) {   // how the entries are listed: this dashboard only (remembered here)
+    gvView.sort = el.value;
+    try { localStorage.setItem('gv_sort', el.value); } catch (_) {}
+    el.blur();
+    paintGiveaways();
+    return;
+  }
+  if (el.matches('[data-gv-pick]')) {   // ticking entries for ↩: just here, until the button
+    const id = el.closest('[data-entry]').dataset.entry;
+    if (el.checked) gvView.picked.add(id); else gvView.picked.delete(id);
+    el.blur();
+    gvView.later = true;
+    paintGiveaways();
+    return;
+  }
+  gvView.saving++;
+  try { await gvChange(el); } finally { gvView.saving--; }
+});
+
+async function gvChange(el) {
   if (el.dataset.gvOv) {
     const k = el.dataset.gvOv;
     await gvDo('POST', '/api/giveaways/settings', { overlay: k === 'volume' ? { volume: Number(el.value) } : { sounds: { [k]: el.value } } });
+    return;
+  }
+  if (el.dataset.gvCup) {
+    const k = el.dataset.gvCup;
+    await gvDo('POST', '/api/giveaways/settings', { tournament: { [k]: el.type === 'number' ? Number(el.value) : el.value } });
+    return;
+  }
+  if (el.matches('[data-gv-test-people]')) {
+    gvView.testPeople = Math.min(128, Math.max(2, Math.round(Number(el.value)) || 16));
     return;
   }
   if (el.dataset.gvSet) {
@@ -5111,12 +5472,20 @@ gvTab().addEventListener('change', async (e) => {
   if (ticket) await gvDo('POST', gvUrl(card, '/tickets/' + encodeURIComponent(ticket.dataset.ticket)), { [f]: value });
   else if (prize) await gvDo('POST', gvUrl(card, '/prizes/' + encodeURIComponent(prize.dataset.prize)), { [f]: value });
   else if (keyword) await gvDo('POST', gvUrl(card), { keyword: { [f]: value } });
-  else if (f === 'closeAt') await gvDo('POST', gvUrl(card), { closeAt: el.value ? Date.parse(el.value) : null });
+  else if (f === 'closeAt') {
+    if (!el.value && el.validity.badInput) return;   // half typed (a date without its time): wait for the rest
+    const at = el.value ? Date.parse(el.value) : null;
+    const g = gvView.status.giveaways.find(x => x.id === card.dataset.gid);
+    if (g) g.closeAt = at;   // drawn as picked, even before the server answers
+    await gvDo('POST', gvUrl(card), { closeAt: at });
+  }
   else if (f === 'winnerText') await gvDo('POST', gvUrl(card), { texts: { winner: value } });
   else await gvDo('POST', gvUrl(card), { [f]: value });
-});
+}
 
 gvTab().addEventListener('click', async (e) => {
+  const hear = e.target.closest('[data-gv-hear]');
+  if (hear) { GiveawaySounds.play(hear.dataset.gvHear, gvView.status.settings.overlay); return; }
   const copy = e.target.closest('[data-url]');
   if (copy) {
     try { await navigator.clipboard.writeText(copy.dataset.url); showToast(t('dash.chat.overlayCopied')); } catch(_) { showToast(copy.dataset.url, true); }
@@ -5127,7 +5496,8 @@ gvTab().addEventListener('click', async (e) => {
     const k = test.dataset.gvTest;
     if (k === 'hide') await gvDo('POST', '/api/giveaways/stage', { show: 'none' });
     else if (k === 'spin') await gvDo('POST', '/api/giveaways/test', { spin: true });
-    else await gvDo('POST', '/api/giveaways/test', k === 'lucky' ? { game: 'reel', length: 'short', lucky: true } : { game: k });
+    else await gvDo('POST', '/api/giveaways/test', k === 'lucky' ? { game: 'reel', length: 'short', lucky: true }
+      : k === 'tournament' ? { game: k, people: gvView.testPeople } : { game: k });
     return;
   }
   const b = e.target.closest('[data-gv]');
@@ -5157,12 +5527,41 @@ gvTab().addEventListener('click', async (e) => {
     else if (['open', 'close', 'finish', 'cancel', 'delete-rewards', 'catch-up'].includes(act)) await gvDo('POST', gvUrl(card, '/' + act));
     else if (act === 'draw') {
       const out = await gvDo('POST', gvUrl(card, '/prizes/' + encodeURIComponent(b.closest('[data-prize]').dataset.prize) + '/draw'));
-      if (out && !out.round.lucky) showToast(t('dash.gv.drawn', { name: out.round.name }));
+      if (out && out.round && !out.round.lucky) showToast(t('dash.gv.drawn', { name: out.round.name }));   // 🏆 the start: no round yet
+      else if (out && !out.round && out.giveaway?.cups?.[b.closest('[data-prize]').dataset.prize]?.tie) showToast(t('dash.gv.cup.tieToast'));
+    } else if (act === 'dry') {   // 🧪 its own window (opened first: a pop-up must come straight from the click)
+      const pid = b.closest('[data-prize]').dataset.prize;
+      const q = new URLSearchParams({ g: card.dataset.gid, p: pid });
+      const win = window.open('/dashboard/giveaway-dry-run.html?' + q, 'giveaway-dry-run', 'popup,width=1120,height=780');
+      if (!win) showToast(t('dash.gv.dry.blocked'));
+      else if (await gvDo('POST', gvUrl(card, '/prizes/' + encodeURIComponent(pid) + '/dry'))) win.focus();
+    } else if (act.startsWith('cup-')) {
+      const pid = b.closest('[data-cup]').dataset.cup;
+      const url = gvUrl(card, '/prizes/' + encodeURIComponent(pid) + '/cup');
+      const stage = gvView.status.stage;
+      const shown = stage.show === 'cup' && stage.id === card.dataset.gid && stage.cup === pid;
+      if (act === 'cup-drop') await gvDo('DELETE', url);
+      else {
+        // what comes next is for the stream: this tournament goes up first (something else may be on)
+        if (!shown && !await gvDo('POST', '/api/giveaways/stage', { id: card.dataset.gid, show: 'cup', prize: pid })) return;
+        if (act !== 'cup-show') await gvDo('POST', url + ({ 'cup-go': '/go', 'cup-tie': '/tie' }[act] || '/next'));
+      }
     } else if (act === 'forfeit') await gvDo('POST', gvUrl(card, '/rounds/' + encodeURIComponent(b.closest('[data-round]').dataset.round) + '/forfeit'));
     else if (act === 'stage-panel') await gvDo('POST', '/api/giveaways/stage', { id: card.dataset.gid, show: 'panel' });
     else if (act === 'stage-summary') await gvDo('POST', '/api/giveaways/stage', { id: card.dataset.gid, show: 'summary' });
     else if (act === 'stage-next' || act === 'stage-hide') await gvDo('POST', '/api/giveaways/stage', { show: 'none' });
-    else if (act === 'refund') await gvDo('DELETE', gvUrl(card, '/entries/' + encodeURIComponent(b.closest('[data-entry]').dataset.entry)));
+    else if (act === 'unpick') { gvView.picked.clear(); paintGiveaways(); }
+    else if (act === 'refund-picked') {   // one at a time; each is refunded on Twitch
+      const g = gvView.status.giveaways.find(x => x.id === card.dataset.gid);
+      const ids = g.entries.filter(x => gvView.picked.has(x.id)).map(x => x.id);
+      let done = 0;
+      for (const id of ids) {
+        if (await botRequest('DELETE', gvUrl(card, '/entries/' + encodeURIComponent(id)))) done++;
+        gvView.picked.delete(id);
+      }
+      showToast(t('dash.gv.refundedN', { n: done }), done < ids.length);
+      loadGiveaways();
+    }
   } finally { if (b.isConnected) b.disabled = false; }
 });
 
@@ -5621,7 +6020,7 @@ const PERM_FEATURES = {
   'user:write:chat': 'chat', 'moderator:read:followers': 'followers', 'bits:read': 'bits',
   'moderator:manage:banned_users': 'mod', 'moderator:manage:shoutouts': 'mod', 'channel:manage:raids': 'mod', 'moderator:manage:chat_messages': 'mod',
   'channel:read:redemptions': 'rewards', 'channel:manage:redemptions': 'rewards', 'user:read:chat': 'chatRead',
-  'channel:read:subscriptions': 'giveaway', 'channel:read:vips': 'giveaway',
+  'channel:read:subscriptions': 'giveaway', 'channel:read:vips': 'giveaway', 'moderation:read': 'giveaway', 'user:read:follows': 'raidSuggest',
 };
 const permWarn = { missing: [], hidden: false };
 async function loadPermissions() {

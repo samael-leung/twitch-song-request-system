@@ -1,3 +1,7 @@
+# 整合分支更新（2026-12-14）
+
+合併上游 2026.12-2（5acb007）：淘汰賽抽獎、背景音樂／對戰音效、獨立預演、揪團建議與事件宣讀修正。保留雙向同步、永久配對、點歌者／KEY、獨立視窗開啟、Clip 立即取消暫停、舊 CLI 設定、修復 ZIP 與全部既有功能。所有依賴鎖定版本不變，lockfile 僅更新應用程式版本。
+
 # 整合分支更新（2026-12-08）
 
 合併上游 2026.12-1（44d1283），加入關鍵字／抽獎券抽獎、拉霸／輪盤畫面、VTube Studio 操作與換裝、LEIHU_GPU 顯示卡指定和情境點歌記錄排序。保留所有既有功能，包含雙向選歌與永久配對、點歌者／KEY、獨立視窗修正、即時取消 Clip 暫停、舊 CLI 設定及兩個 ZIP 修復工具。套件版本與安全鎖定不變；lockfile 僅同步應用程式版本。
@@ -26,6 +30,144 @@
 Versions are `YYYY.MM-W`: the year, the month (two digits) and which release weekend of that month it
 is, counted by its Saturday. A hotfix between weekends adds `.N` (`2026.11-1.1`). The version shows in
 the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action needed** before updating.
+
+---
+
+## 2026.12-2 — 2026-12-14
+
+### 繁體中文
+
+#### ⚠ 需要動手
+
+- **重新啟動**程式（關掉後再執行 `start.bat`／`start_zh.bat`），並重新整理控制台。
+- 想讓「🚀 揪團」的建議列出你追隨的頻道：控制台上方會出現權限提示，按「**重新授權 →**」，讓 Twitch 多給一項權限（讀取你追隨的頻道）。
+- 想給 🛡 管理員抽獎券：同樣按「**重新授權 →**」（讀取誰是管理員）。授權前管理員買的抽獎券會先等著，不會退還；授權後按「**↻ 再確認一次**」。
+
+#### 新功能
+
+- **🚀 揪團建議**：「💬 聊天室」上方的「**🚀 揪團**」可以輸入頻道名稱揪團，下面列出建議：現在有在直播的、你追隨的和以前揪團過你的頻道
+  （說明：[docs/tabs/chat_zh_TW.md](docs/tabs/chat_zh_TW.md#揪團和揪團建議)）。原本「🛡 管理」裡輸入名稱揪團的地方搬到這裡；點聊天室裡的名字一樣可以揪團。
+  - 揪團過你、你還沒揪回去的排最前面，其他的照你多久沒揪團給對方排。每張卡片寫著為什麼，例如「🔁 3 天前帶 25 人來揪團」。
+  - 按卡片上的「🚀 揪團」和平常一樣先確認，可以搭配片尾名單。
+  - 聊天室有好幾位觀眾在說晚安（晚安、掰掰、gn、おやすみ…）時，「🚀 揪團」會自己打開。只在控制台，不會自己揪團。
+
+- **🏆 淘汰賽**：抽獎獎品的第三種遊戲，一場淘汰賽決定這個獎品的所有得獎人
+  （說明：[docs/tabs/giveaway_zh_TW.md#-淘汰賽](docs/tabs/giveaway_zh_TW.md#-淘汰賽)）。
+  - 每場對戰的勝率看抽獎券張數（4 張對 1 張約 67%），開打前顯示在卡片上；張數少的贏了是「**爆冷！**」。拿到冠軍的機會大約等於抽獎券的比例。
+  - 同一輪被淘汰的人同名次（準決賽輸的兩人都是第 3 名）。名額卡在同一個名次時會提醒「**需要同分加賽**」，按「**▶ 同分加賽**」讓他們再打，直到分出誰得獎。
+  - 頭像外框顏色表示抽獎券多寡（灰 → 綠 → 藍 → 紫 → 橘紅），確切張數只在對戰卡上顯示。
+  - 「**▶ Go for it!**」：參賽者在聊天室打 `!換` 或 `!swap` 飛到隨機的位置（每張抽獎券一次，有上限；最後 10 秒換位會延長）。
+  - 超過 32 人（最多 128 人）：Go for it! 是一格一組的畫面，接著在直播上打「**預賽**」，一次 8 場，剩下 32 人進對戰表。
+  - 接著是「**🎴 選手介紹**」，然後每按一次「**▶ 下一輪**」就打一輪：每場對戰單獨放大，有連擊、會心一擊、閃過，偶爾是一刀定勝負的武士對決；
+    輸的人會被打飛、碎成玻璃、飛成星星、化成灰或被踩扁。
+  - 設定（分頁的「⚙ 設定」）：Go for it! 的秒數、換位上限、已中獎的人要不要參賽。「**▶ 測試 🏆 淘汰賽**」可以選人數（2–128）。
+  - **🎵 背景音樂**：每個淘汰賽獎品可以貼一個 YouTube 連結，整場淘汰賽重複播放，直到抽獎畫面隱藏；🔊 調音量。
+  - **新的對戰音效**：一般攻擊、會心一擊、正面對撞、決勝一擊、揮空各有自己的聲音，每次都有一點不同，不會聽起來像重播。
+    每一種對戰音效都可以在「**🏆 對戰音效**」換成 `alert-media` 裡的檔案或關掉（「⚙ 設定 → 🏆 淘汰賽」，每場淘汰賽都用這一組），按「▶」試聽。
+
+- **🧪 抽獎試跑**：獎品上的「**🧪 試跑**」會用目前的報名試抽這個獎項，只在另一個視窗顯示（開放期間也可以）
+  （說明：[docs/tabs/giveaway_zh_TW.md#-試跑](docs/tabs/giveaway_zh_TW.md#-試跑)）。
+  觀眾看不到、聊天室不會發話，活動也不會改變。🎰／🎡／🏆 都可以，按鈕在視窗下方。
+
+#### 改變
+
+- **🎭 情境點歌的設定搬到「🎵 點歌佇列 → ⚙ 設定」**（Anthropic API 金鑰、幫歌曲標記心情、花費）：它們都跟歌單有關。
+  「🎟️ 兌換」分頁裡 🎭 項目的「**⚙**」會打開它。
+- **🎁 抽獎的設定搬到分頁右上角的「⚙ 設定」**：`!我的抽獎券`、音量和音效、淘汰賽的設定和對戰音效。分頁上只留下抽獎本身和測試按鈕。
+- **🎁 抽獎多了「管理員」群組**：管理員不能當 VIP，現在可以給他們專屬的抽獎券，或在現有的抽獎券勾「管理員」。
+  抽獎開放期間也能改抽獎券的群組：隨時可以新增；要取消，只能在那個群組還沒有人買這張抽獎券的時候。
+- **🎁 直播畫面上的抽獎面板重新排列**（由上到下）：名稱和醒目的 ⏰ 截止時間、獎品、每種抽獎券（名稱、👥 誰可以買、每人最多幾張；不再顯示點數），
+  最後是目前的張數和人數（🎟️ 張數　👥 人數）。群組用短名稱：追隨・層一・層二・層三・VIP・劍鎚。
+
+#### 修正
+
+- **🎁 抽獎在聊天室的回覆變回中文**（買抽獎券、不能買的原因、`!我的抽獎券`、得獎、淘汰賽）：之前跟著疊加層語言，疊加層是英文時就變成英文。
+  現在有自己的「**聊天室語言**」（🎨 外觀與疊加層，預設繁體中文），🤖 機器人的 `$(uptime)`／`$(followage)` 也跟著它。
+- **🎁 抽獎的截止時間第一次選常常被清掉**：選好的時間還沒存，畫面就重畫了。現在會等它存好。
+- **🎁 參加名單不再每一筆都有「↩」**：勾選要移除的，再按一次「**↩ 移除 n 筆**」（抽獎券一樣會退還）。
+  也可以「**排序**」：兌換時間（新到舊）或名稱。
+- **切換控制台語言（EN／中文）時，「🎁 抽獎」和「🐯 虛擬形象」分頁要切到別的分頁再回來才會變**：現在立刻改變。
+  聊天室疊加層的設定、聊天室上方的提示、權限和唱歌模式的提醒也一樣。
+- **🎁 買抽獎券不再出現在聊天室的「要宣讀」**：控制台開著時才開放的抽獎，或已經刪掉獎勵的抽獎，買抽獎券之前還是會被標成要宣讀。
+- **💬 要宣讀：加上用在 Power-up 的小奇點**（放大表情符號、訊息特效、畫面慶祝）。之前只有在聊天室加油的小奇點會標示。
+- **💬 要宣讀：你自己的兌換不再標示**（例如測試獎勵時）。
+
+
+### English
+
+#### ⚠ Action needed
+
+- **Restart** the app (close it, run `start.bat` / `start_zh.bat` again) and refresh the dashboard.
+- For 🚀 Raid's suggestions to list the channels you follow: press **Authorize again →** in the permission notice at the top
+  of the dashboard, so Twitch gives one more permission (reading who you follow).
+- For 🛡 mod tickets in giveaways: **Authorize again →** too (reading who your mods are). Until then a mod's ticket waits
+  (it isn't refunded); press **↻ Check again** afterwards.
+
+#### What's new
+
+- **🚀 Raid suggestions**: **🚀 Raid** at the top of 💬 Chat takes a channel name, and below it suggests channels to raid
+  now: live ones you follow and live ones that raided you before ([docs/tabs/chat.md](docs/tabs/chat.md#raid-and-raid-suggestions)).
+  Raiding a typed name moved here from 🛡 Moderate; clicking a name in the chat still offers 🚀 Raid.
+  - Channels that raided you and haven't been raided back come first; the rest go by how long since you raided them.
+    Each card says why, e.g. "🔁 raided you 3 days ago with 25".
+  - A card's **🚀 Raid** asks first as usual, with the ending roll if you like.
+  - When several viewers say good night in chat (晚安, 掰掰, gn, おやすみ…), **🚀 Raid** opens by itself. Only on the
+    dashboard, and it never raids by itself.
+- **🏆 Tournament**: a third game for a giveaway prize; one tournament decides every winner of that prize
+  ([docs/tabs/giveaway.md#-tournament](docs/tabs/giveaway.md#-tournament)).
+  - Each fight is a chance by tickets (4 vs 1: about 67%), shown on the cards before it; fewer tickets winning is an
+    **Upset!**. The champion is about as likely as their share of the tickets.
+  - Everyone out in the same round shares a place (both semi-final losers are 3rd). When the prizes run out inside a
+    shared place, you're told **a tie breaker is needed**: **▶ Tie breaker** has them fight again until it's settled.
+  - Avatar outlines show who has more tickets (grey → green → blue → purple → orange-red); the exact count is on the fight card.
+  - **▶ Go for it!**: contestants type `!換` or `!swap` in chat to fly to a random place (one per ticket, up to a cap; a
+    late swap adds time).
+  - More than 32 people (up to 128): Go for it! is on a grid of pairs, then a **preliminary** plays on stream, 8 fights at
+    a time, until 32 are left for the map.
+  - Then **🎴 the players' intro**, and **▶ Next round** plays a round at a time: every fight zoomed in, with combos, crits and
+    dodges, now and then a one-slash samurai duel; the loser is knocked away, shattered, sent up to a star, crumbled to dust
+    or stomped flat.
+  - Settings (the tab's ⚙ Settings): Go for it!'s seconds, the swap cap, and whether earlier winners play. **▶ Test 🏆 tournament** takes a number
+    of people (2–128).
+  - **🎵 BGM**: a YouTube link on a tournament prize plays under the whole tournament, over and over, until the giveaway
+    overlay is hidden; 🔊 sets its volume.
+  - **New fight sounds**: a hit, a crit, a head-on clash, the final blow and a miss each have their own sound, a little
+    different every time so they don't sound like a loop. Every fight sound can be swapped for a file in `alert-media`
+    or turned off in **⚙ Settings → 🏆 Tournament** (one set for every tournament), with ▶ to listen.
+- **🧪 Giveaway dry run**: **🧪 Dry run** on a prize draws it with the entries as they are now, in a separate window only
+  (also while it's open; [docs/tabs/giveaway.md#-dry-run](docs/tabs/giveaway.md#-dry-run)). Viewers don't see it,
+  nothing is posted, and the giveaway stays as it is. Works for 🎰 / 🎡 / 🏆, with its buttons at the bottom of the window.
+
+#### Changed
+
+- **🎭 Mood request settings moved to 🎵 Song Queue → ⚙ Settings** (the Anthropic API key, tagging songs by mood, the
+  cost): they're about your song list. The 🎭 reward's **⚙** in 🎟️ Rewards opens them.
+- **🎁 Giveaway settings moved to the tab's ⚙ Settings** (top right): `!我的抽獎券`, the volume and sounds, the tournament's
+  settings and its fight sounds. The tab itself keeps the giveaways and the test buttons.
+- **🎁 Giveaways have a Mods group**: mods can't be VIPs, so now they can have their own tickets, or tick Mods on an existing
+  one. A ticket's groups can change while the giveaway is open too: a group can be added any time, and taken out only
+  while nobody in it has bought that ticket.
+- **🎁 The giveaway panel on stream is rearranged** (top to bottom): the name with a clear ⏰ closing time, the prizes, each
+  ticket (its name, 👥 who can buy it, how many per person; no longer the points), then the running total (🎟️ tickets 👥 people). Groups have short names there:
+  Follower·T1·T2·T3·VIP·Mod.
+
+#### Fixed
+
+- **🎁 Giveaway replies in chat are in Chinese again** (buying tickets, why one can't, `!我的抽獎券`, winners, the
+  tournament): they followed the overlay language, so an English overlay made them English. They now have their own
+  **Chat language** (🎨 Look & overlays, 繁體中文 by default), which the 🤖 bot's `$(uptime)` / `$(followage)` follow too.
+- **🎁 A giveaway's closing time no longer clears the first time you pick it**: the tab was drawn again before the time
+  was saved. It now waits for the save.
+- **🎁 No more ↩ on every entry**: tick the ones to remove, then one **↩ Remove n** (their tickets are still refunded).
+  Entries can also be **sorted**: newest first, or by name.
+- **Switching the dashboard language (EN / 中文) left 🎁 Giveaway and 🐯 Avatars in the old one** until you went to another
+  tab and back: they change at once now, as do the chat overlay settings, the banners above the chat, and the permission
+  and singing-mode notices.
+- **🎁 Ticket buys are no longer in 💬 Chat's To announce**: tickets of a giveaway opened while the dashboard was open,
+  or one whose rewards were deleted, were still marked to announce.
+- **💬 To announce: Bits on Power-ups are on it** (gigantified emotes, message effects, on-screen celebrations). Only
+  cheers were before.
+- **💬 To announce: your own redemptions are no longer on it** (e.g. testing a reward).
 
 ---
 

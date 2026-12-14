@@ -15,9 +15,10 @@ To show the chat on stream, see [Overlays → Chat on stream](../features/overla
 ## During a stream
 
 - **To announce:** what to thank or greet is highlighted in amber: subs, resubs and gifted subs (a gift of
-  several as one line), raids, cheers, new followers, watch streaks, channel-point redemptions, highlighted
+  several as one line), raids, cheers and Bits on Power-ups, new followers, watch streaks, channel-point redemptions, highlighted
   messages, first-time chatters, and each viewer's first message this stream (*first words this stream*).
-  Song requests (🎤, 🎲 and 🎭) and 🎁 giveaway tickets aren't on it: they go to the queue and to their giveaway.
+  Song requests (🎤, 🎲 and 🎭) and 🎁 giveaway tickets aren't on it: they go to the queue and to their giveaway. Nor are your own
+  redemptions (a test).
   - **✓** removes a highlight (on a redemption it's **✓ Announce**, apart from **✓ Done**). Pressed by mistake?
     Point at the row and click **✓ announced**.
   - **To announce: N ↓** jumps to the oldest one left; **✓ Mark all announced** clears them all.
@@ -38,18 +39,35 @@ To show the chat on stream, see [Overlays → Chat on stream](../features/overla
 
 ### Moderating, Shoutout, Raid, Pin
 
-Click a name for its menu; **🛡 Moderate** at the top opens it for any channel name.
+Click a name for its menu; **🛡 Moderate** at the top opens it for any channel name (raids are under **🚀 Raid** next to it, see below).
 
 - **👤 Only this viewer's messages**, **Timeout** (1m / 10m / 1h / 1d, or type a length), **✅ Unban / end
   timeout**, **🚫 Ban** (asks once more). The reason is optional.
 - **📣 Shoutout**: Twitch's own Shoutout plus one of their clips, like `!so`. Twitch allows it only while
   you're live, every 2 minutes (once an hour for the same channel); outside that the clip still plays.
-- **🚀 Raid**: shows whether that channel is live and how many viewers it has, then **🚀 Raid now** / **Not now**.
+- **🚀 Raid** (a name's menu, or **🚀 Raid** at the top): shows whether that channel is live and how many viewers it has, then **🚀 Raid now** / **Not now**.
   Twitch counts down 90 seconds (shown above the chat, with **Cancel raid**). With **🎬 With the ending roll**
   (the default) the `!endingtk` roll plays so the raid goes 10 seconds after it ends
   ([Clips and rolls](../features/clips-and-rolls.md#raid-with-the-ending-roll)).
   Use this button rather than Twitch's Raid Now or `/raid`, which the app can't follow.
 - **📌** (point at a message): pins it for 1, 5 or 30 minutes or until the stream ends; **Unpin** above the chat.
+
+### Raid and raid suggestions
+
+**🚀 Raid** at the top: type a channel name to raid, or pick one of the **Suggestions** below it. The suggestions are the
+channels you can raid now: live channels you follow, and live channels that raided you before.
+
+- **Order:** channels that raided you and haven't been raided back come first (the latest raid first); the rest go by
+  when you last raided them (never first). Your own channel and channels that refused your raid are left out.
+- **Each card:** viewers, how long they've been live, category and title, and why: "🔁 raided you N days ago with N",
+  "🚀 you raided them …", "⭐ following". **🚀 Raid** asks first (with **🎬 With the ending roll** if ticked). **↻** asks Twitch again.
+- **Chat saying good night:** when 3 or more viewers say good night within 2 minutes (晚安, 掰掰, 拜拜, gn, 88, おやすみ…),
+  **🚀 Raid** opens by itself, with who said it. Only while live, from 30 minutes in; after you close them they
+  don't open by themselves for 15 minutes. Only on the dashboard: nothing on stream or in chat, and never a raid by itself.
+- **The raids are kept** in `raids.json`: on the first start it reads the raids in the chat logs. Your own raids are
+  known only when made from the app (from this version on).
+- Listing the channels you follow needs one more Twitch permission: press **Authorize again →**. Until then only the
+  channels that raided you are listed.
 
 ## ⚙ Settings
 

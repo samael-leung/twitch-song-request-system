@@ -20,6 +20,8 @@ logs/
 ending-credits.json
 reward-takeovers.json
 stream-session.json
+raids.json
+raids.json.tmp
 stream-modes.json
 
 # Local sync repair and previous integration state

@@ -33,6 +33,7 @@ const registerThanks = require('./commands/thanks');
 const registerEndingThanks = require('./commands/ending-thanks');
 const endingCredits = require('./ending-credits');
 const endingRaid = require('./ending-raid');
+const raidSuggest = require('./raid-suggest');
 const redemptions = require('./redemptions');
 const firstChat = require('./first-chat');
 const chatSend = require('./chat-send');
@@ -168,7 +169,7 @@ songNotes.init(broadcastRaw);   // "last sung" notes for songs named in chat go 
 bot.init({
   send: text => chatSend.send(text),
   session: () => streamSession.get(),
-  language: () => overlayLanguage(),   // $(uptime) / $(followage) words: what viewers see
+  language: () => chatLanguage(),   // $(uptime) / $(followage) words: the chat language
   reserved: () => [...commandPrefixes(), ...giveaway.reserved()],   // and 🎁 !我的抽獎券, keywords
   token: () => require('./twitch').ensureFreshToken(),
 });
@@ -178,6 +179,7 @@ setChatHandler((event) => {
   handleChatEvent(event);
   giveaway.noteReply(event);
   giveaway.onChat(event);
+  raidSuggest.onChat(event);   // 🚀 chat saying good night opens the raid suggestions
   bot.onChat(event).catch(err => console.error('[bot] Could not answer a command:', err.message));
 });
 setModerationHandler(chatLog.onModeration);
@@ -186,6 +188,7 @@ setNoticeHandler((event) => {
   let rec = null;
   try { rec = chatLog.addNotice(event); } catch (err) { console.error('[chat-log] Could not log a chat notice:', err.message); }
   endingRaid.onRecord(rec);   // a raid coming in stops ours with the ending roll
+  raidSuggest.onRecord(rec);  // 🚀 kept for raid suggestions (raiding back)
 });
 setFollowHandler((event) => {
   try { chatLog.addFollow(event); } catch (err) { console.error('[chat-log] Could not log a follow:', err.message); }
@@ -222,6 +225,14 @@ streamSession.init((session) => {
 singCheck.init(msg => sendChat(msg));   // before modes.init: it tells sing-check the modes
 modes.init(msg => sendChat(msg));   // after mediaQueue.init: a mode may hold clips
 endingRaid.init(msg => sendChat(msg));
+// 🚀 Raid suggestions: our raids from chat-mod, the follows scope, the stream session for "good night"
+raidSuggest.init({
+  send: msg => sendChat(msg),
+  session: () => streamSession.get(),
+  helix: chatMod.helix,
+  canFollows: async () => (await chatMod.permissions()).follows,
+});
+chatMod.setRaidListener(raidSuggest.onRaid);
 outfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 vtubeStudio.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 vtsOutfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
@@ -237,9 +248,10 @@ giveaway.init({
   unfulfilled: (rewardId) => redemptions.unfulfilledOf(rewardId),
   say: (text) => chatSend.send(text),
   live: () => streamSession.get().live,
-  language: () => overlayLanguage(),
+  language: () => chatLanguage(),   // ticket replies, !我的抽獎券, winners: the chat language
   toDashboards: (msg) => sendChat(msg),
   toOverlays: (msg) => sendGiveaway(msg),
+  toPreview: (msg) => sendGiveawayPreview(msg),
   avatars: (ids) => require('./giveaway-check').avatarsOf(ids),
   soundFiles: () => alerts.files().filter(f => /\.(mp3|wav|ogg|m4a)$/i.test(f)),
 });
@@ -854,7 +866,7 @@ const PANEL_BG_ALPHA_DEFAULT = 0.92;
 const TEXT_BRIGHTNESS_DEFAULT = 1;
 const TEXT_BRIGHTNESS_MIN = 0.5;
 const TEXT_BRIGHTNESS_MAX = 2;
-const OVERLAY_LANGUAGES = ['en', 'zh-TW'];   // what viewers see on the overlay and clip player
+const OVERLAY_LANGUAGES = ['en', 'zh-TW'];   // what viewers see on the overlay and clip player (and in chat)
 
 // The on-stream chat (overlay/chat.html): how many messages it shows, text size (%), and what it
 // shows besides chat. Each is a .env value; a missing or broken one is its default.
@@ -883,6 +895,10 @@ function chatOverlaySettings() {
 function overlayLanguage() {
   return OVERLAY_LANGUAGES.includes(process.env.OVERLAY_LANGUAGE) ? process.env.OVERLAY_LANGUAGE : 'en';
 }
+// The app's own lines in chat (🎁 giveaway replies, the 🤖 bot's $(uptime) / $(followage) words): 中文 unless set
+function chatLanguage() {
+  return OVERLAY_LANGUAGES.includes(process.env.CHAT_LANGUAGE) ? process.env.CHAT_LANGUAGE : 'zh-TW';
+}
 
 app.get('/api/settings', (req, res) => {
   const rawDays = process.env.RANDOM_COOLDOWN_DAYS;
@@ -902,6 +918,7 @@ app.get('/api/settings', (req, res) => {
     leihuAutoStart: process.env.LEIHU_AUTOSTART === '1',
     songNotes: songNotes.enabled(),
     overlayLanguage: overlayLanguage(),
+    chatLanguage: chatLanguage(),
     chatOverlay: chatOverlaySettings(),
     randomPickMode: songTabs.pickMode(),
     shoutoutClips: require('./newest-clips').clipPool(),
@@ -971,6 +988,14 @@ app.post('/api/settings', async (req, res) => {
     updates.overlayLanguage = req.body.overlayLanguage;
     setupRouter.writeEnvValues({ OVERLAY_LANGUAGE: updates.overlayLanguage });
     broadcastSettings({ overlayLanguage: updates.overlayLanguage });
+  }
+
+  if (req.body.chatLanguage !== undefined) {
+    if (!OVERLAY_LANGUAGES.includes(req.body.chatLanguage)) {
+      return res.status(400).json({ error: `chatLanguage must be one of ${OVERLAY_LANGUAGES.join(', ')}` });
+    }
+    updates.chatLanguage = req.body.chatLanguage;
+    setupRouter.writeEnvValues({ CHAT_LANGUAGE: updates.chatLanguage });
   }
 
   if (req.body.chatOverlay && typeof req.body.chatOverlay === 'object') {
@@ -1053,7 +1078,7 @@ app.post('/api/chat/send', async (req, res) => {
     res.status(err.messageCode ? 400 : 500).json(errorBody(err));
   }
 });
-// Moderation buttons (chat-mod.js): GET → { can: { ban, shoutout, raid, pin }, pinned }. Each POST answers
+// Moderation buttons (chat-mod.js): GET → { can: { ban, shoutout, raid, pin, follows }, pinned }. Each POST answers
 // what Twitch did, or a translated refusal (400).
 function modRoute(fn) {
   return async (req, res) => {
@@ -1077,6 +1102,8 @@ app.post('/api/chat/mod/raid/cancel', modRoute(() => endingRaid.active() ? endin
 // Raid with the ending roll (ending-raid.js): GET → the channel and when the roll and the raid would go; POST starts it
 app.get('/api/chat/mod/raid/roll', modRoute((b, req) => endingRaid.plan(req.query.login)));
 app.post('/api/chat/mod/raid/roll', modRoute(b => endingRaid.start(b.login)));
+// 🚀 Raid suggestions (raid-suggest.js): ?fresh=1 asks Twitch again
+app.get('/api/raid-suggest', modRoute((b, req) => raidSuggest.suggestions({ fresh: req.query.fresh === '1' })));
 app.post('/api/chat/mod/pin', modRoute(b => chatMod.pin(b.id, b.seconds)));
 app.post('/api/chat/mod/unpin', modRoute(b => chatMod.unpin(b.id)));
 
@@ -1144,8 +1171,11 @@ app.get('/api/giveaways', (req, res) => res.json(giveaway.status()));
 app.post('/api/giveaways', gvRoute(b => giveaway.create(b)));
 app.post('/api/giveaways/settings', gvRoute(b => giveaway.updateSettings(b)));
 app.get('/api/giveaways/stage', (req, res) => res.json(giveaway.stageView()));
-app.post('/api/giveaways/stage', gvRoute(b => giveaway.setStage(b.id || null, String(b.show || 'none'))));
+app.post('/api/giveaways/stage', gvRoute(b => giveaway.setStage(b.id || null, String(b.show || 'none'), b.prize ? String(b.prize) : null)));
 app.post('/api/giveaways/test', gvRoute(b => giveaway.test(b)));
+app.get('/api/giveaways/dry', (req, res) => res.json(giveaway.dryStatus()));
+app.post('/api/giveaways/dry/step', gvRoute(b => giveaway.dryStep(b)));
+app.post('/api/giveaways/dry/stop', gvRoute(() => giveaway.dryStop()));
 app.post('/api/giveaways/:id', gvRoute((b, p) => giveaway.update(p.id, b)));
 app.delete('/api/giveaways/:id', gvRoute((b, p) => giveaway.remove(p.id)));
 for (const act of ['open', 'close', 'finish', 'cancel']) app.post(`/api/giveaways/:id/${act}`, gvRoute((b, p) => giveaway[act](p.id)));
@@ -1158,6 +1188,13 @@ app.post('/api/giveaways/:id/prizes', gvRoute((b, p) => giveaway.addPrize(p.id, 
 app.post('/api/giveaways/:id/prizes/:pid', gvRoute((b, p) => giveaway.updatePrize(p.id, p.pid, b)));
 app.delete('/api/giveaways/:id/prizes/:pid', gvRoute((b, p) => giveaway.removePrize(p.id, p.pid)));
 app.post('/api/giveaways/:id/prizes/:pid/draw', gvRoute((b, p) => giveaway.draw(p.id, p.pid)));
+app.post('/api/giveaways/:id/prizes/:pid/dry', gvRoute((b, p) => giveaway.dryStart(p.id, p.pid)));
+// 🏆 Tournament: start (the map on stream), ▶ Go for it!, ▶ Next round, ▶ Tie breaker, start over. The ▶ Test one is test/test.
+app.post('/api/giveaways/:id/prizes/:pid/cup', gvRoute((b, p) => giveaway.cupStart(p.id, p.pid)));
+app.post('/api/giveaways/:id/prizes/:pid/cup/go', gvRoute((b, p) => giveaway.cupGo(p.id, p.pid)));
+app.post('/api/giveaways/:id/prizes/:pid/cup/next', gvRoute((b, p) => giveaway.cupNext(p.id, p.pid)));
+app.post('/api/giveaways/:id/prizes/:pid/cup/tie', gvRoute((b, p) => giveaway.cupTie(p.id, p.pid)));
+app.delete('/api/giveaways/:id/prizes/:pid/cup', gvRoute((b, p) => giveaway.cupDrop(p.id, p.pid)));
 app.post('/api/giveaways/:id/rounds/:rid/forfeit', gvRoute((b, p) => giveaway.forfeit(p.id, p.rid)));
 app.delete('/api/giveaways/:id/entries/:eid', gvRoute((b, p) => giveaway.removeEntry(p.id, p.eid)));
 
@@ -1369,6 +1406,12 @@ function sendGiveaway(msg) {
   const str = JSON.stringify(msg);
   for (const client of wss.clients) if (client.wantsGiveaway && client.readyState === 1) client.send(str);
 }
+// 🧪 A giveaway dry run's preview window only (never the stream's overlay)
+function sendGiveawayPreview(msg) {
+  const str = JSON.stringify(msg);
+  for (const client of wss.clients) if (client.wantsGiveawayPreview && client.readyState === 1) client.send(str);
+}
+const countGiveawayPreviews = () => giveaway.previewWindows([...wss.clients].filter(c => c.wantsGiveawayPreview && c.readyState === 1).length);
 const countEffectOverlays = () => rewardEffects.setOverlays([...wss.clients].filter(c => c.wantsEffects && c.readyState === 1).length);
 
 function sendAlerts(msg) {
@@ -1389,11 +1432,15 @@ wss.on('connection', (ws, req) => {
       if (msg.type === 'chat-subscribe') ws.wantsChat = true;
       if (msg.type === 'alerts-subscribe') ws.wantsAlerts = true;
       if (msg.type === 'reward-effects-subscribe') { ws.wantsEffects = true; countEffectOverlays(); }
-      if (msg.type === 'giveaway-subscribe') { ws.wantsGiveaway = true; ws.send(JSON.stringify({ type: 'giveaway-stage', stage: giveaway.stageView() })); }
+      if (msg.type === 'giveaway-subscribe' && msg.preview) {   // 🧪 the dry run's preview window: its own stage
+        ws.wantsGiveawayPreview = true;
+        countGiveawayPreviews();
+        for (const m of giveaway.previewMessages()) ws.send(JSON.stringify(m));
+      } else if (msg.type === 'giveaway-subscribe') { ws.wantsGiveaway = true; ws.send(JSON.stringify({ type: 'giveaway-stage', stage: giveaway.stageView() })); }
       if (msg.type === 'reward-effect-ended') rewardEffects.ended(String(msg.id || ''));
     } catch {}
   });
-  ws.on('close', () => { if (ws.wantsEffects) countEffectOverlays(); });
+  ws.on('close', () => { if (ws.wantsEffects) countEffectOverlays(); if (ws.wantsGiveawayPreview) countGiveawayPreviews(); });
 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
@@ -1431,6 +1478,7 @@ async function start() {
     try { rewardEffects.fromRecord(msg.record); } catch (err) { console.error('[reward-effects] Could not start an effect:', err.message); }
   };
   await chatLog.init(sendChatAndAlert).catch(err => console.error('[chat-log] Could not read the chat log:', err.message));
+  await raidSuggest.seed(chatLog).catch(err => console.error('[raid-suggest] Could not read raids from the chat logs:', err.message));
   fs.mkdirSync(alerts.MEDIA_DIR, { recursive: true });
   leihu.start();
 

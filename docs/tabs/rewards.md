@@ -16,7 +16,8 @@ the app can mark its redemptions done or refund them.
   - **👕 Outfit (veadotube)**: you pick an outfit ([🐯 Avatars › 👕 veadotube](outfits.md#-veadotube)).
   - **👕 Outfit (VTube Studio)**: a cloth hotkey: the reward's own, your pick, or a 🎡 wheel ([🐯 Avatars › 🎥 VTube Studio](outfits.md#-outfits-in-vtube-studio)).
   - **🎭 Mood request**: Claude picks a song for the viewer's mood ([🎭 Mood requests](../features/mood-requests.md)).
-    It needs viewers to type too; the Anthropic API key and mood tags are set up below the list.
+    It needs viewers to type too. Its **⚙** opens the settings (Anthropic API key, mood tags) in
+    [🎵 Song Queue › ⚙ Settings](queue.md#-settings).
   - **🎁 Giveaway ticket**: set by its giveaway, not here; **⚙** opens it ([🎁 Giveaway](giveaway.md)).
   - or none.
 - **🎟️ Effect**: a sound or picture, on its own or on top of the main use (e.g. an outfit change with a sound).

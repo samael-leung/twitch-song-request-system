@@ -13,7 +13,7 @@ let fake;
 function setup({ live = true, groups = {} } = {}) {
   gv._reset();
   fake = {
-    stages: [], live, groups, rewards: [], paused: {}, settled: [], said: [], waiting: {}, failCheck: false, nextReward: 1,
+    stages: [], preview: [], live, groups, rewards: [], paused: {}, settled: [], said: [], waiting: {}, failCheck: false, nextReward: 1,
   };
   gv.init({
     groupsOf: async (userId, needed) => {
@@ -31,6 +31,7 @@ function setup({ live = true, groups = {} } = {}) {
     broadcasterId: () => 'me',
     toDashboards: () => {},
     toOverlays: (m) => fake.stages.push(m.stage),
+    toPreview: (m) => fake.preview.push(m),
     revealDelay: () => 0,   // the winner's line: at once here (on stream, after the game)
   });
 }
@@ -161,8 +162,11 @@ test('the draw: weighted by tickets, a winner\'s line in chat, 🍀 LUCKY for so
   assert.deepStrictEqual(get(g.id).prizes.map(p => p.won), [1, 1]);
   await gv.finish(g.id);
   assert.deepStrictEqual(fake.settled.map(([id, act]) => act), ['done', 'done', 'done', 'done', 'done'], 'every ticket: done');
+  const ids = gv.status().ticketRewards.sort();
+  assert.deepStrictEqual(ids, [all.rewardId, top.rewardId].sort(), 'the 💬 chat gets them, not to announce');
   await gv.deleteRewards(g.id);
   assert.deepStrictEqual(fake.rewards, []);
+  assert.deepStrictEqual(gv.ticketRewardIds().sort(), ids, 'deleted: their buys in the chat log are still not to announce');
 });
 
 test('weighted pick: a viewer with 3 tickets of 4 wins about 3 times in 4', () => {
@@ -348,4 +352,91 @@ test('👕 a VTube Studio cloth wheel plays on the overlay only while it shows n
   assert.strictEqual(gv.showWheel({ title: 'x', entries, winner: 'hk-a', ms: 6000 }), false, 'a giveaway on stream');
   gv.showWheel(null);
   assert.strictEqual(fake.stages.at(-1).show, 'panel', 'null leaves a giveaway alone');
+});
+
+
+test('mods: a group of their own; while open a ticket can gain groups, and lose one nobody in it has bought', async () => {
+  setup({ groups: { mia: ['mod'], ben: ['t3'], amy: ['follower'] } });
+  const { g, all, top } = await ticketGiveaway();
+  gv.onRedemption(redeem(top.rewardId, 1, 'mia'));   // T3／VIP: not for mods yet
+  await settle(g);
+  assert.deepStrictEqual(fake.settled.at(-1), ['red1', 'refund']);
+  assert.deepStrictEqual(gv.updateTicket(g.id, top.id, { groups: ['t3', 'vip', 'mod'] }).groups, ['t3', 'vip', 'mod'], 'added while open');
+  gv.onRedemption(redeem(top.rewardId, 2, 'mia'));
+  gv.onRedemption(redeem(top.rewardId, 3, 'ben'));
+  await settle(g);
+  assert.deepStrictEqual(get(g.id).entries.map(e => [e.name, e.groups]), [['MIA', ['mod']], ['BEN', ['t3']]]);
+  assert.deepStrictEqual(get(g.id).tickets[1].usedGroups, ['t3', 'mod']);
+  assert.throws(() => gv.updateTicket(g.id, top.id, { groups: ['vip', 'mod'] }), { messageCode: 'giveawayGroupUsed' }, 'a T3 sub has one');
+  assert.throws(() => gv.updateTicket(g.id, top.id, { groups: ['t3', 'vip'] }), { messageCode: 'giveawayGroupUsed' }, 'a mod has one');
+  assert.deepStrictEqual(gv.updateTicket(g.id, top.id, { groups: ['t3', 'mod'] }).groups, ['t3', 'mod'], 'no VIP bought it: VIP can go');
+  assert.throws(() => gv.updateTicket(g.id, top.id, { cost: 1 }), { messageCode: 'giveawayLocked' }, 'the rest stays locked');
+  // One still waiting to be checked (Twitch was out of reach): groups can only be added
+  fake.failCheck = true;
+  gv.onRedemption(redeem(all.rewardId, 4, 'amy'));
+  await settle(g);
+  assert.throws(() => gv.updateTicket(g.id, all.id, { groups: ['follower', 't1', 't2', 't3'] }), { messageCode: 'giveawayGroupWaiting' });
+  assert.ok(gv.updateTicket(g.id, all.id, { groups: ['follower', 't1', 't2', 't3', 'vip', 'mod'] }).groups.includes('mod'));
+  await gv.close(g.id);
+  assert.throws(() => gv.updateTicket(g.id, all.id, { groups: ['follower'] }), { messageCode: 'giveawayLocked' }, 'closed: locked');
+});
+
+test('a mod\'s badge puts them in the mod group (keyword)', async () => {
+  setup();
+  const g = gv.create({ name: '快抽', method: 'keyword' });
+  gv.update(g.id, { keyword: { text: '+1', groups: ['mod'] } });
+  gv.addPrize(g.id, { name: '貼圖', pool: ['mod'] });
+  await gv.open(g.id);
+  gv.onChat(chat('mia', '+1', [{ set_id: 'moderator', id: '1' }]));
+  gv.onChat(chat('vip', '+1', [{ set_id: 'vip', id: '1' }]));
+  await settle(g);
+  assert.deepStrictEqual(get(g.id).entries.map(e => [e.name, e.groups]), [['MIA', ['mod']]]);
+});
+
+test('🧪 dry run: one prize with the entries as they are, in the preview only; the giveaway, the stream and chat stay as they are', async () => {
+  setup({ groups: { amy: ['follower'], ben: ['t3'], cat: ['follower'] } });
+  const { g, all, top, a, b } = await ticketGiveaway();
+  for (let i = 1; i <= 3; i++) gv.onRedemption(redeem(all.rewardId, i, 'amy'));
+  gv.onRedemption(redeem(top.rewardId, 4, 'ben'));
+  gv.onRedemption(redeem(all.rewardId, 5, 'cat'));
+  await settle(g);
+  const before = JSON.stringify(get(g.id));
+  const file = fs.readFileSync(process.env.GIVEAWAYS_FILE, 'utf8');
+  const stages = fake.stages.length;
+  const said = fake.said.length;
+  const at = (n) => () => n;
+  const previewStage = () => fake.preview.filter(m => m.type === 'giveaway-stage').at(-1).stage;
+  const dry = () => fake.preview.filter(m => m.type === 'giveaway-dry').at(-1).dry;
+
+  // while it's still open: everyone who's in first, then each press draws one
+  const s = await gv.dryStart(g.id, a.id);
+  assert.deepStrictEqual([s.on, s.people, s.tickets, s.board, s.winners], [true, 3, 5, true, 2]);
+  assert.strictEqual(previewStage().show, 'board');
+  assert.deepStrictEqual(previewStage().board.people.map(p => p.name), ['AMY', 'BEN', 'CAT']);
+  await gv.dryStep({}, at(0));
+  assert.deepStrictEqual([previewStage().show, previewStage().round.name], ['round', 'AMY']);
+  await gv.dryStep({}, at(1));   // amy again: 🍀, as in the real draw
+  assert.deepStrictEqual(dry().drawn.map(r => [r.name, r.lucky]), [['AMY', false], ['AMY', true]]);
+  await gv.dryStep({}, at(3));
+  assert.deepStrictEqual([dry().won, dry().board], [2, false]);
+  await assert.rejects(gv.dryStep({}, at(0)), { messageCode: 'giveawayPrizeFull' });
+
+  assert.strictEqual(JSON.stringify(get(g.id)), before, 'the giveaway is as it was');
+  assert.strictEqual(fs.readFileSync(process.env.GIVEAWAYS_FILE, 'utf8'), file, 'nothing saved');
+  assert.strictEqual(fake.stages.length, stages, 'nothing on the stream’s overlay');
+  assert.strictEqual(gv.status().stage.show, 'panel');
+  assert.strictEqual(fake.said.length, said, 'nothing posted');
+
+  // after a real draw: its winner is 🍀 in a new dry run of another prize; the real one stays drawn
+  await gv.close(g.id);
+  await spin(g.id, b.id, at(0));   // ben wins B
+  await gv.dryStart(g.id, a.id);
+  await gv.dryStep({}, at(3));
+  assert.deepStrictEqual(dry().drawn.map(r => [r.name, r.lucky]), [['BEN', true]]);
+  assert.deepStrictEqual(get(g.id).prizes.map(p => p.won), [0, 1]);
+  assert.strictEqual(fake.stages.at(-1).round.name, 'BEN', 'the stream still shows the real winner');
+
+  gv.dryStop();
+  assert.deepStrictEqual([dry().on, previewStage().show], [false, 'none']);
+  await assert.rejects(gv.dryStep({}), { messageCode: 'giveawayNoDryRun' });
 });

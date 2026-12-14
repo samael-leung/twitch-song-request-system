@@ -10,7 +10,7 @@ Claude Opus 5.5) picks one song from your list and writes a line for chat, in �
 
 1. In [🎟️ Rewards](../tabs/rewards.md), set a reward's use to **🎭 Mood request** (or make one with **＋ New reward**).
    On Twitch, turn on **Require Viewer to Enter Text** for it, or Claude has no mood to go by.
-2. Below the list, enter your **Anthropic API key** (create one at console.anthropic.com). It uses your own Anthropic
+2. In [🎵 Song Queue › ⚙ Settings](../tabs/queue.md#-settings) (or the 🎭 reward's **⚙**), enter your **Anthropic API key** (create one at console.anthropic.com). It uses your own Anthropic
    account and is billed to it. The key is kept in `.env` and never shown again.
 3. **🏷 Tag songs by mood** (recommended): Claude reads each song's lyrics in Leihu Singsing (titles alone when there
    are none) and notes its moods, so picks fit better. Sent as one batch at half price, roughly US$1–3 for a few
@@ -57,7 +57,7 @@ to Anthropic; the lyrics are sent once when tagging. Nothing else from the app i
 ## When something goes wrong
 
 - **"Add your Anthropic API key first"** or **"Anthropic did not accept the API key"**: enter or replace the key
-  (🎟️ Rewards → 🎭 Mood requests).
+  (🎵 Song Queue → ⚙ Settings → 🎭 Mood requests).
 - **"Anthropic says too many requests right now"**: wait a minute, then press 🔁.
 - **"Claude would not answer this request"**: refuse it (✕), or 🔁.
 - **"There are no songs left to pick from"**: every song is queued, sung or offered already this stream; refuse it.

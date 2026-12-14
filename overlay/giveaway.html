@@ -9,7 +9,9 @@
      🎉 winner or 🍀 LUCKY card until the streamer presses Next, and the winners. Transparent when there's nothing.
      A 🎰 / 🎡 prize's first draw shows its board first (everyone who's in, by name; it scrolls when they don't fit),
      until the streamer presses ▶ Spin. A winner's ticket text (a ticket that asks for text) goes on their card.
+     A 🏆 tournament is its own stage ('cup', giveaway-games/tournament.js): the map, Go for it!, the fights.
      The game only acts out the winner the server picked; it always lands on it.
+     ?preview: 🧪 a dry run's preview (giveaway-dry-run.html): it shows only the dry run, never the stream's stage.
      Browser Source: width 1600, height 900, scaled to 50% where you like. Overlay theme and language
      (🎨 Look & overlays, or ?theme=). Sounds: built in, or files from alert-media (🎁 tab), evened out. -->
 <link rel="stylesheet" href="/shared/themes.css">
@@ -17,6 +19,7 @@
 <script src="/shared/i18n-viewer.js"></script>
 <script src="/shared/theme.js"></script>
 <script src="/shared/loudness.js"></script>
+<script src="/shared/giveaway-sounds.js"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root[data-surface="overlay"] { --panel-bg-alpha: 0.92; --bg-panel: rgba(var(--panel-rgb), var(--panel-bg-alpha)); }
@@ -32,21 +35,28 @@
 
   /* the open panel */
   #panel .panel { display: flex; flex-direction: column; gap: 18px; min-width: 900px; }
+  /* top to bottom: the name and its closing time, the prizes, how to enter (tickets: who, how many), the count */
   .p-title { font-family: var(--font-display); font-size: 64px; color: var(--title); line-height: 1.15; }
-  .p-how { font-size: 40px; color: var(--text); }
-  .p-how b { color: var(--accent); }
-  .p-tickets { display: flex; flex-wrap: wrap; gap: 12px; }
-  .chip { font-size: 32px; border: 2px solid var(--border); border-radius: 999px; padding: 6px 22px; background: rgba(var(--card-rgb), .6); }
-  .p-row { display: flex; align-items: baseline; gap: 28px; flex-wrap: wrap; }
-  .p-count { font-family: var(--font-display); font-size: 84px; color: var(--hot); line-height: 1; }
-  .p-close { font-size: 32px; color: var(--text-dim); }
-  .p-prizes { font-size: 34px; color: var(--text-strong); }
+  .p-close { font-size: 44px; font-weight: 700; color: var(--warn); margin-top: -8px; }
+  .p-close.over { color: var(--text-dim); font-weight: 400; }
+  .p-prizes { font-size: 40px; color: var(--text-strong); }
   .p-prizes span + span::before { content: ' · '; color: var(--text-dim); }
+  .p-how { font-size: 34px; color: var(--text); }
+  .p-how b { color: var(--accent); }
+  .p-tickets { display: flex; flex-direction: column; gap: 10px; }
+  .p-ticket { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 18px; font-size: 32px; border: 2px solid var(--border);
+    border-radius: 14px; padding: 8px 22px; background: rgba(var(--card-rgb), .6); }
+  .p-ticket b { color: var(--title); font-weight: 700; }
+  .p-ticket .who { color: var(--text-dim); }
+  .p-ticket .max { color: var(--accent); margin-left: auto; }
+  .p-count { font-family: var(--font-display); font-size: 84px; color: var(--hot); line-height: 1; white-space: pre; }   /* 🎟️ tickets   👥 people */
 
   /* a draw */
   .r-title { font-family: var(--font-display); font-size: 56px; color: var(--title); text-shadow: 0 0 8px rgba(var(--glow-rgb), calc(.35 * var(--glow-k))), 0 2px 4px rgba(0,0,0,.7); }
   .r-title small { display: block; font-size: 30px; color: var(--text-dim); text-align: center; }
   #game { position: relative; display: flex; align-items: center; justify-content: center; }
+  /* 🏆 the tournament's YouTube music: heard, not seen */
+  .bgm { position: absolute; left: 0; bottom: 0; width: 192px; height: 108px; border: 0; opacity: 0; pointer-events: none; }
 
   /* the winner / LUCKY card, over the game */
   #round.dim #game { opacity: .2; transition: opacity .4s; }
@@ -91,6 +101,10 @@
   .s-prize .w { color: var(--text-strong); display: flex; flex-wrap: wrap; gap: 6px 22px; }
   .s-prize.lucky .n { color: var(--good); }
 
+  /* 🏆 a tournament fills the screen: a backdrop (🎨 panel transparency) keeps it readable over any scene */
+  #cup { background: var(--bg-panel); display: block; animation: cupIn .5s ease-out both; }
+  #cup[hidden] { display: none; }
+  @keyframes cupIn { from { opacity: 0; } }
   #fx { position: absolute; inset: 0; pointer-events: none; }
 </style>
 </head>
@@ -100,6 +114,7 @@
 <div class="box" id="round" hidden><div class="r-title" id="r-title"></div><div id="game"></div></div>
 <div class="box" id="card" hidden></div>
 <div class="box" id="summary" hidden></div>
+<div class="box" id="cup" hidden></div>
 <canvas id="fx"></canvas>
 
 <script>
@@ -108,6 +123,7 @@ window.GiveawayGames = { list: {}, register(g) { this.list[g.id] = g; } };
 </script>
 <script src="/overlay/giveaway-games/reel.js"></script>
 <script src="/overlay/giveaway-games/wheel.js"></script>
+<script src="/overlay/giveaway-games/tournament.js"></script>
 <script>
 const t = I18N.t;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -116,33 +132,12 @@ let settings = { volume: 80, sounds: { tick: '@built-in', win: '@built-in', luck
 let token = 0;        // a new stage stops the game that's playing
 let shownRound = '';  // the round whose card is up (a resend of the same stage doesn't play it again)
 
-// ── Sounds: built-in ones made here, or a file from alert-media (evened out like the alerts') ──
-let actx = null;
-const ac = () => (actx = actx || new (window.AudioContext || window.webkitAudioContext)());
-function tone(freq, start, dur, type = 'sine', gain = 0.3) {
-  const c = ac(), o = c.createOscillator(), g = c.createGain();
-  o.type = type; o.frequency.value = freq;
-  const v = gain * settings.volume / 100;
-  g.gain.setValueAtTime(0, c.currentTime + start);
-  g.gain.linearRampToValueAtTime(v, c.currentTime + start + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + start + dur);
-  o.connect(g).connect(c.destination);
-  o.start(c.currentTime + start); o.stop(c.currentTime + start + dur + 0.05);
-}
-const BUILT_IN = {
-  tick: () => tone(1500, 0, 0.04, 'square', 0.12),
-  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.5, 'triangle', 0.35)),
-  lucky: () => [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, i * 0.08, 0.6, 'sine', 0.3)),
-};
+// ── Sounds: shared/giveaway-sounds.js (built in, or a file from alert-media, evened out like the alerts')
 let lastTick = 0;
 function sound(kind) {
-  const pick = settings.sounds[kind];
-  if (!pick) return;
+  if (window.previewMuted) return;   // 🧪 the dry run's window, sound off
   if (kind === 'tick') { const now = performance.now(); if (now - lastTick < 45) return; lastTick = now; }
-  try {
-    if (pick === '@built-in') BUILT_IN[kind]();
-    else { const s = Loudness.sound('/alert-media/' + encodeURIComponent(pick), settings.volume / 100); s.play(); }
-  } catch (_) {}
+  try { GiveawaySounds.play(kind, settings); } catch (_) {}
 }
 
 // A seeded random (the game's decoration: where the wheel starts, which names fill the reel)
@@ -150,6 +145,71 @@ function seeded(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6D2B79F5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 }
+
+// ── 🏆 A tournament's music (its prize's YouTube link): looped under it until the overlay shows something else ──
+// It starts muted (autoplay is always allowed then) and comes up to its volume once the player is ready.
+const Bgm = (() => {
+  let frame = null, id = '', vol = 0, now = 0, ready = false, fade = null, hello = null;
+  const send = (f, func, args = []) => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*'); } catch (_) {} };
+  const level = () => (window.previewMuted ? 0 : vol);
+  function fadeTo(target, ms, done) {
+    clearInterval(fade);
+    const f = frame, from = now, t0 = performance.now();
+    fade = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      now = Math.round(from + (target - from) * k);
+      send(f, 'setVolume', [now]);
+      if (k >= 1) { clearInterval(fade); fade = null; if (done) done(); }
+    }, 100);
+  }
+  function drop() {
+    clearInterval(fade); clearInterval(hello);
+    if (frame) frame.remove();
+    frame = null; id = ''; now = 0; ready = false;
+  }
+  window.addEventListener('message', (e) => {
+    if (!frame || e.source !== frame.contentWindow) return;
+    let d;
+    try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (_) { return; }
+    if (ready || !d || !['onReady', 'initialDelivery', 'infoDelivery'].includes(d.event)) return;
+    ready = true;
+    clearInterval(hello);
+    now = 0;
+    send(frame, 'setVolume', [0]);
+    send(frame, 'unMute');
+    send(frame, 'playVideo');
+    fadeTo(level(), 1500);
+  });
+  function set(b) {
+    if (!b) {
+      if (!frame) return;
+      const f = frame;
+      fadeTo(0, 1200, () => { if (frame === f) drop(); });
+      return;
+    }
+    if (frame && b.id === id) {   // the same music: only its volume
+      vol = b.volume;
+      if (ready) fadeTo(level(), 400);
+      return;
+    }
+    drop();
+    id = b.id; vol = b.volume;
+    frame = document.createElement('iframe');
+    frame.className = 'bgm';
+    frame.allow = 'autoplay; encrypted-media';
+    frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&loop=1&playlist=${encodeURIComponent(id)}&controls=0&playsinline=1&enablejsapi=1`;
+    const f = frame;
+    f.onload = () => {   // the player answers once it hears "listening"
+      let n = 0;
+      clearInterval(hello);
+      hello = setInterval(() => { if (frame !== f || ready || ++n > 80) return clearInterval(hello); f.contentWindow.postMessage('{"event":"listening"}', '*'); }, 250);
+    };
+    document.body.appendChild(f);
+  }
+  return { set, mute: () => { if (frame && ready) fadeTo(level(), 300); } };
+})();
+// 🧪 the dry run's window turns its sound on and off
+window.setPreviewMuted = (m) => { window.previewMuted = !!m; Bgm.mute(); };
 
 // ── Confetti ──
 const fx = $('fx');
@@ -178,14 +238,15 @@ function confetti(lucky) {
 }
 let fxRun = 0;
 
-const BOXES = ['panel', 'board', 'round', 'card', 'summary'];
+const BOXES = ['panel', 'board', 'round', 'card', 'summary', 'cup'];
 function only(id) {
   for (const x of BOXES) $(x).hidden = x !== id && !(id === 'card' && x === 'round');
   if (id !== 'board') shownBoard = '';
+  if (id !== 'cup') GiveawayCup.stop();
   $('round').classList.toggle('dim', id === 'card');   // the game fades behind the card
   if (id !== 'card') { fxRun++; fx.getContext('2d').clearRect(0, 0, fx.width, fx.height); }   // confetti only with its card
 }
-function hideAll() { shownBoard = ''; for (const x of BOXES) $(x).hidden = true; fxRun++; fx.getContext('2d').clearRect(0, 0, fx.width, fx.height); }
+function hideAll() { GiveawayCup.stop(); shownBoard = ''; for (const x of BOXES) $(x).hidden = true; fxRun++; fx.getContext('2d').clearRect(0, 0, fx.width, fx.height); }
 
 const clock = (ms) => new Date(ms).toLocaleString(I18N.getLang(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -194,11 +255,19 @@ function showPanel(p) {
     ? esc(t('giveawayOverlay.enterKeyword', { keyword: '\u0000' })).replace('\u0000', `<b>${esc(p.keyword)}</b>`)
     : esc(t('giveawayOverlay.enterTickets'));
   const fresh = $('panel').hidden;
-  $('panel').innerHTML = `<div class="panel${fresh ? ' enter-in' : ''}"><div class="p-title">🎁 ${esc(p.name)}</div><div class="p-how">${how}</div>`
-    + (p.method === 'tickets' ? `<div class="p-tickets">${p.tickets.map(x => `<span class="chip">🎟️ ${esc(t('giveawayOverlay.ticket', { name: x.name, cost: x.cost }))}</span>`).join('')}</div>` : '')
-    + `<div class="p-row"><span class="p-count">${esc(t('giveawayOverlay.count', { entries: p.entries, people: p.people }))}</span>`
-    + `<span class="p-close">${p.state === 'open' ? (p.closeAt ? esc(t('giveawayOverlay.closes', { time: clock(p.closeAt) })) : '') : esc(t('giveawayOverlay.closed'))}</span></div>`
-    + `<div class="p-prizes">🏆 ${p.prizes.map(x => `<span>${esc(t('giveawayOverlay.prize', x))}</span>`).join('')}</div></div>`;
+  // Short names: 追隨・層一・層二・層三・VIP・劍鎚 (Follower·T1·T2·T3·VIP·Mod)
+  const groups = (list) => ['follower', 't1', 't2', 't3', 'vip', 'mod'].filter(g => (list || []).includes(g))
+    .map(g => t('giveawayOverlay.group.' + g)).join(t('giveawayOverlay.groupSep'));
+  const close = p.state !== 'open' ? `<div class="p-close over">${esc(t('giveawayOverlay.closed'))}</div>`
+    : p.closeAt ? `<div class="p-close">⏰ ${esc(t('giveawayOverlay.closes', { time: clock(p.closeAt) }))}</div>` : '';
+  const tickets = p.method === 'tickets'
+    ? `<div class="p-tickets">${p.tickets.map(x => `<div class="p-ticket"><b>🎟️ ${esc(x.name)}</b>`
+      + `<span class="who">👥 ${esc(groups(x.groups))}</span><span class="max">${esc(t('giveawayOverlay.limit', { n: x.limit }))}</span></div>`).join('')}</div>`
+    : (p.groups && p.groups.length ? `<div class="p-ticket"><span class="who">👥 ${esc(groups(p.groups))}</span></div>` : '');
+  $('panel').innerHTML = `<div class="panel${fresh ? ' enter-in' : ''}"><div class="p-title">🎁 ${esc(p.name)}</div>${close}`
+    + `<div class="p-prizes">🏆 ${p.prizes.map(x => `<span>${esc(t('giveawayOverlay.prize', x))}</span>`).join('')}</div>`
+    + `<div class="p-how">${how}</div>${tickets}`
+    + `<div class="p-count">${esc(t('giveawayOverlay.count', { entries: p.entries, people: p.people }))}</div></div>`;
   only('panel');
 }
 
@@ -250,7 +319,7 @@ function showCard(r) {
     : `<div class="panel card pop"><div class="tag">🎉</div>${avatarHtml(r)}<div class="who">${esc(r.name)}</div>`
       + `<div class="what">${esc(t('giveawayOverlay.won'))} <b>${esc(r.prize)}</b></div>`
       + (r.text ? `<div class="say">💬 ${esc(r.text)}</div>` : '')
-      + '</div>';
+      + (r.place ? `<div class="what">🏆 ${esc(t('giveawayOverlay.cupPlace', { n: r.place }))}</div>` : '') + '</div>';
   only('card');
   sound(r.lucky ? 'lucky' : 'win');
   confetti(r.lucky);
@@ -259,8 +328,8 @@ function showCard(r) {
 async function playRound(r) {
   const my = ++token;
   $('r-title').innerHTML = `${r.cloth ? '👕' : '🎁'} ${esc(r.prize)}<small>${esc(r.giveaway)}</small>`;
-  // opened late (a reload, a scene switch): straight to the card
-  if (Date.now() - r.startedAt > r.ms + 1500) { showCard(r); return; }
+  // opened late (a reload, a scene switch), or 🏆 the next in line after a forfeit: straight to the card
+  if (r.game === 'tournament' || Date.now() - r.startedAt > r.ms + 1500) { showCard(r); return; }
   const game = GiveawayGames.list[r.game] || GiveawayGames.list.reel;
   const box = $('game');
   box.innerHTML = '';
@@ -283,6 +352,8 @@ function showSummary(s) {
 
 function onStage(st) {
   if (st.settings) settings = st.settings;
+  // 🏆 its music: on the map, the fights and its winner's card; anything else (or nothing) fades it out
+  Bgm.set(st.show === 'cup' && st.cup ? st.cup.bgm : st.show === 'round' && st.round && st.round.game === 'tournament' ? st.round.bgm : null);
   if (st.show === 'round' && st.round) {
     if (st.round.id + ':' + st.round.startedAt === shownRound && !$('card').hidden) return;   // the same card, sent again
     playRound(st.round);
@@ -290,6 +361,11 @@ function onStage(st) {
   }
   token++;
   shownRound = '';
+  if (st.show === 'cup' && st.cup) {
+    if ($('cup').hidden) only('cup');
+    GiveawayCup.show($('cup'), st.cup, { sound, confetti: () => confetti(false), alive: () => true });
+    return;
+  }
   if (st.show === 'board' && st.board) showBoard(st.board);
   else if (st.show === 'panel' && st.panel) showPanel(st.panel);
   else if (st.show === 'summary' && st.summary) showSummary(st.summary);
@@ -303,10 +379,12 @@ function applySettings({ panelBgAlpha, textBrightness, overlayLanguage, overlayT
   if (textBrightness != null) document.documentElement.style.setProperty('--text-brightness', textBrightness);
 }
 
+const PREVIEW = new URLSearchParams(location.search).has('preview');   // 🧪 a dry run's preview window
+if (PREVIEW) document.documentElement.style.colorScheme = 'normal';   // as its window's frame: see-through there too
 let ws, reconnectTimer;
 function connect() {
   ws = new WebSocket(`ws://${location.host}`);
-  ws.onopen = () => { clearTimeout(reconnectTimer); ws.send(JSON.stringify({ type: 'giveaway-subscribe' })); };
+  ws.onopen = () => { clearTimeout(reconnectTimer); ws.send(JSON.stringify({ type: 'giveaway-subscribe', preview: PREVIEW })); };
   ws.onclose = () => { reconnectTimer = setTimeout(connect, 3000); };
   ws.onmessage = (m) => {
     try {
