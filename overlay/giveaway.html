@@ -351,6 +351,7 @@ function showSummary(s) {
 }
 
 function onStage(st) {
+  drawn = true;
   if (st.settings) settings = st.settings;
   // 🏆 its music: on the map, the fights and its winner's card; anything else (or nothing) fades it out
   Bgm.set(st.show === 'cup' && st.cup ? st.cup.bgm : st.show === 'round' && st.round && st.round.game === 'tournament' ? st.round.bgm : null);
@@ -384,7 +385,13 @@ if (PREVIEW) document.documentElement.style.colorScheme = 'normal';   // as its 
 let ws, reconnectTimer;
 function connect() {
   ws = new WebSocket(`ws://${location.host}`);
-  ws.onopen = () => { clearTimeout(reconnectTimer); ws.send(JSON.stringify({ type: 'giveaway-subscribe', preview: PREVIEW })); };
+  // The language first, then the stage: OBS reloads the source on a scene switch (a mode change), and a stage drawn
+  // before the language arrived stayed in English. Asked again on every reconnect (the app may have restarted).
+  ws.onopen = async () => {
+    clearTimeout(reconnectTimer);
+    await loadSettings();
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'giveaway-subscribe', preview: PREVIEW }));
+  };
   ws.onclose = () => { reconnectTimer = setTimeout(connect, 3000); };
   ws.onmessage = (m) => {
     try {
@@ -395,8 +402,15 @@ function connect() {
   };
 }
 
+function loadSettings() {
+  return fetch('/api/settings').then(r => r.json()).then(applySettings).catch(() => {});
+}
+
 I18N.setLang('en', { save: false, tagPage: false });
-fetch('/api/settings').then(r => r.json()).then(applySettings).catch(() => {});
+// The overlay language changed with something on screen: drawn again from the start in the new language
+// (the stage is timed by the server, so it picks up where it is)
+let drawn = false;
+I18N.onChange(() => { if (drawn) location.reload(); });
 connect();
 </script>
 </body>

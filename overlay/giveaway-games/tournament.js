@@ -39,7 +39,7 @@
     @keyframes cupPulse { to { scale: 1.08; } }
 
     .cup-map { position: absolute; inset: 0; transition: opacity .35s; }
-    .cup-map.dim { opacity: .18; }
+    .cup-map.dim, .cup-grid.dim { opacity: .18; }
     .cup-lines { position: absolute; inset: 0; overflow: visible; }
     .cup-lines path { fill: none; stroke: var(--border); stroke-width: 4; stroke-linejoin: round; }
     .cup-lines path.bye { display: none; }
@@ -47,6 +47,18 @@
     /* the players’ intro: big cards going by, right to left */
     .cup-intro { position: absolute; left: 0; right: 0; top: 165px; bottom: 20px; overflow: hidden; transition: opacity .4s; }
     .cup-intro.out { opacity: 0; }
+    /* the entry roll on Start: everyone and their tickets, rolling up like end credits, over the darkened map */
+    .cup-roll { position: absolute; left: 0; right: 0; top: 150px; bottom: 0; overflow: hidden; transition: opacity .4s;
+      background: linear-gradient(rgba(var(--card-rgb), .0), rgba(var(--card-rgb), .94) 60px);
+      -webkit-mask-image: linear-gradient(transparent, #000 70px, #000 calc(100% - 70px), transparent); }
+    .cup-roll.out { opacity: 0; }
+    .cr-cols { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: center; gap: 40px; will-change: transform; }
+    .cr-col { display: flex; flex-direction: column; gap: 10px; width: var(--cw); }
+    .cr-row { display: flex; align-items: center; gap: 14px; height: 50px; min-width: 0; }
+    .cr-row .nm { flex: 1; min-width: 0; font-size: 28px; font-weight: 700; color: var(--text-strong); white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; text-shadow: 0 2px 4px rgba(0,0,0,.9); }
+    .cr-row .tk { flex: none; font-family: var(--font-display); font-size: 30px; color: var(--hot); }
+    .cr-row .tk small { font-family: var(--font-body); font-size: 20px; color: var(--text-dim); margin-left: 4px; }
     .ci-strip { position: absolute; left: 0; top: 0; bottom: 0; display: flex; gap: 24px; align-items: center; will-change: transform; }
     .ci { flex: none; width: 360px; height: 500px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 10px;
       padding: 30px 22px; border-radius: 22px; background: rgba(var(--card-rgb), .96); border: 3px solid var(--border);
@@ -104,10 +116,12 @@
     .cup { --t0: #9aa3ad; --t1: #4cc96a; --t2: #3d8bff; --t3: #a35cff; --t4: #ff6a2b; }
     .hd.t0 { border-color: var(--t0); } .hd.t1 { border-color: var(--t1); } .hd.t2 { border-color: var(--t2); }
     .hd.t3 { border-color: var(--t3); } .hd.t4 { border-color: var(--t4); }
-    /* during Go for it!: which outline has more tickets */
+    /* on the map and the grid (Go for it!) the heads are small: a thick outline, so the colour reads */
+    .cf .hd, .pp .hd { box-sizing: border-box; border-width: max(5px, calc(var(--s) * .11)); }
+    /* on the map / grid before and during Go for it!: which outline has more tickets */
     .cup-legend { display: inline-flex; align-items: center; gap: 12px; margin-top: 10px; padding: 6px 20px; border-radius: 999px;
       background: rgba(var(--card-rgb), .85); border: 2px solid var(--border); font-size: 26px; color: var(--text-dim); }
-    .cup-legend i { width: 26px; height: 26px; border-radius: 50%; border: 5px solid; box-sizing: border-box; }
+    .cup-legend i { width: 30px; height: 30px; border-radius: 50%; border: 8px solid; box-sizing: border-box; }
     .hd.idle { animation: hdBob 1s ease-in-out infinite alternate; }
     @keyframes hdBob { to { translate: 0 calc(var(--s) * -.04); } }
     .hd.hurt { animation: hdHurt .3s ease-out; }
@@ -189,7 +203,6 @@
     .pc.dim { opacity: .5; }
     .pc-vs { height: 0; border-top: 2px dashed var(--border); opacity: .6; }
     .pp { display: flex; align-items: center; gap: 6px; min-width: 0; height: var(--row); transition: opacity .4s, filter .4s; }
-    .pp .hd { border-width: 3px; }
     .pp-info { display: flex; flex-direction: column; justify-content: center; min-width: 0; flex: 1; line-height: 1.1; }
     .pp-name { color: var(--text-strong); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
     .cup-grid.one .pp-info { flex-direction: row; align-items: center; gap: 6px; }
@@ -286,6 +299,7 @@
   const gridOn = v => !!v.prelimShow || (['map', 'go'].includes(v.phase) && v.size > 32 && !v.tieFor);
   function build(v) {
     introFor = ''; introEl = null;   // built anew: an intro under way starts again where it is
+    rollFor = ''; rollEl = null;
     mode = gridOn(v) ? 'grid' : 'map';
     box.innerHTML = `<style>${CSS}</style><div class="cup">`
       + (mode === 'grid' ? '<div class="cup-grid"></div>'
@@ -377,7 +391,9 @@
   function header(v) {
     const head = root.querySelector('.cup-head');
     let status = '';
-    if (v.phase === 'map') {
+    if (v.phase === 'map' && v.rolling) {
+      status = `<b>${esc(t('cupRoll', { n: v.people.length }))}</b>`;
+    } else if (v.phase === 'map') {
       status = `${esc(t('cupPeople', { n: v.people.length }))}${v.prelim ? `<span class="chip">${esc(t('cupPrelim', v.prelim))}</span>` : ''} · ${esc(t('cupReady'))}`;
     } else if (v.phase === 'go') {
       const words = ['!換', '!swap'].map(w => `<b>${w}</b>`).join(esc(t('cupOr')));
@@ -391,7 +407,7 @@
     } else status = `<b>${esc(t('cupChampion'))}</b>`;
     if (v.tieFor) status = `<span class="chip">${esc(t('cupTieOn', { n: v.tieFor.place }))}</span> ${status}`;
     head.innerHTML = `<div class="cup-title">🏆 ${esc(v.prize)}<small>${esc(v.giveaway)}</small></div><div class="cup-status">${status}</div>`
-      + (v.phase === 'go' ? legend() : '');
+      + (v.phase === 'go' || (v.phase === 'map' && !v.rolling) ? legend() : '');   // from the map on, before Go for it! too
     clearInterval(clockTimer);
     root.querySelector('.cup-clock')?.remove();
     if (v.phase === 'go') {
@@ -513,9 +529,24 @@
       else if (x < .5 && slot >= 480) kind = 'combo';
       moves.push({ t: .3 + (ko - .3 - .04) * i / n + r() * .02, by, kind });
     }
+    // Who strikes first is a fair coin, whoever wins: viewers read the first blow as a tell (it was the loser's 80% of
+    // the time). The side the story doesn't favour opens lightly (a miss or a small hit), then the type plays out.
+    const opener = rng(seed + '|first')() < .5 ? 'W' : 'L';
+    let first = moves.find(m => m.kind !== 'pause');
+    if (!first) { first = moves[0]; first.kind = 'tackle'; }
+    if (type === 'comeback' && opener === 'W' && moves.length === 1) {   // one move only: the winner's miss goes before it
+      moves.unshift({ by: 'W', kind: 'miss' });
+      first = moves[0];
+      moves.forEach((m, i) => { m.t = .3 + (ko - .34) * i / moves.length + r() * .02; });
+    } else if (first.kind !== 'clash' && first.by !== opener) {
+      first.by = opener;
+      if (type === 'comeback' || type === 'oneSided') first.kind = r() < .5 ? 'miss' : 'tackle';
+    }
     const landsFor = (m, who) => m.kind === 'clash' || (m.by === who && ['tackle', 'crit', 'combo'].includes(m.kind));
-    if (type === 'seesaw' && n > 1 && !moves.some(m => landsFor(m, 'L'))) Object.assign(moves[0], { by: 'L', kind: 'tackle' });
-    if (type === 'comeback' && !moves.some(m => landsFor(m, 'L'))) Object.assign(moves[0], { by: 'L', kind: 'crit' });
+    // the loser must land one: on a later move, so the first strike stays the coin's
+    const later = () => moves.find(m => m !== first && m.kind !== 'pause') || moves.find(m => m !== first) || (first.by === 'L' ? first : null);
+    if (type === 'seesaw' && n > 1 && !moves.some(m => landsFor(m, 'L'))) Object.assign(later() || {}, { by: 'L', kind: 'tackle' });
+    if (type === 'comeback' && !moves.some(m => landsFor(m, 'L'))) Object.assign(later() || {}, { by: 'L', kind: 'crit' });
     const weight = (m) => m.kind === 'crit' ? 2.3 : m.kind === 'combo' ? 1.6 : .8 + r() * .5;
     const share = (who, total, key) => {
       const hits = moves.filter(m => landsFor(m, who));
@@ -991,6 +1022,50 @@
     if (view && view.id === v.id && !view.playing) settle(view);
   }
 
+  // ── The entry roll on Start: everyone with their tickets, most first, rolling up; then the map ──
+  let rollFor = '', rollEl = null;
+  function roll(v) {
+    const R = v.roll, my = run;
+    rollFor = v.id + ':' + R.at;
+    const people = [...v.people].sort((a, b) => b.tickets - a.tickets || String(a.name).localeCompare(String(b.name)));
+    const el = document.createElement('div');
+    el.className = 'cup-roll';
+    const cols = document.createElement('div');
+    cols.className = 'cr-cols';
+    cols.style.setProperty('--cw', Math.min(440, Math.floor((W - 80 - (R.cols - 1) * 40) / R.cols)) + 'px');
+    for (let c = 0; c < R.cols; c++) {   // most first, across each line: left, right, left, right…
+      const col = document.createElement('div');
+      col.className = 'cr-col';
+      for (const p of people.filter((_, i) => i % R.cols === c)) {
+        const row = document.createElement('div');
+        row.className = 'cr-row';
+        row.append(head(p, 42));
+        row.insertAdjacentHTML('beforeend', `<span class="nm">${esc(p.name)}${p.lucky ? ' 🍀' : ''}</span>`
+          + `<span class="tk">${p.tickets}<small>${esc(t('cupRollTickets'))}</small></span>`);
+        col.append(row);
+      }
+      cols.append(col);
+    }
+    el.append(cols);
+    root.append(el);
+    rollEl = el;
+    root.querySelector('.cup-map, .cup-grid')?.classList.add('dim');
+    const viewH = H - 150;
+    const anim = cols.animate([{ transform: `translateY(${viewH}px)` }, { transform: `translateY(${-cols.scrollHeight}px)` }],
+      { duration: R.ms, easing: 'linear', fill: 'forwards' });
+    anim.currentTime = Math.max(0, Math.min(R.ms, serverNow() - R.at));   // opened mid-way: where it is now
+    anim.finished.then(() => { if (my === run && rollEl === el) endRoll(); }, () => {});
+  }
+
+  function endRoll() {
+    const el = rollEl;
+    rollEl = null;
+    if (!el) return;
+    el.classList.add('out');
+    root?.querySelector('.cup-map, .cup-grid')?.classList.remove('dim');
+    setTimeout(() => el.remove(), 400);
+  }
+
   // ── The players’ intro: everyone on the map in turn, as big cards going by; then the map shows what it showed ──
   let introFor = '', introEl = null;
   function intro(v) {
@@ -1315,6 +1390,8 @@
       if (key !== playingKey) { playingKey = key; playPrelim(v); }
       return;
     }
+    if (v.roll && rollFor !== v.id + ':' + v.roll.at) roll(v);
+    else if (!v.rolling && rollEl) endRoll();   // over, or Go for it! / skipped
     if (v.intro && introFor !== v.id) intro(v);
     else if (!v.introducing && introEl) endIntro();   // over, or skipped
     if (v.playing && v.playing.matches) {
@@ -1336,7 +1413,7 @@
     run++;
     acting = false;
     clearInterval(clockTimer);
-    cupId = null; view = null; root = null; introFor = ''; introEl = null; mode = '';
+    cupId = null; view = null; root = null; introFor = ''; introEl = null; rollFor = ''; rollEl = null; mode = '';
     chips.clear(); gridRows.clear(); gridKey = '';
     if (box) box.innerHTML = '';
   }

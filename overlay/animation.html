@@ -161,12 +161,12 @@ document.body.classList.add('layout-' + layout);
 
 // Each kind's colour is one of the theme's (shared/themes.css)
 const LOOK = {
-  follow: { icon: '💜', tag: 'NEW FOLLOWER', color: 'var(--info)' },
-  sub:    { icon: '⭐', tag: 'SUBSCRIBER',   color: 'var(--accent)' },
-  gift:   { icon: '🎁', tag: 'GIFT SUB',     color: 'var(--vip)' },
-  cheer:  { icon: '💎', tag: 'CHEER',        color: 'var(--warn)' },
-  raid:   { icon: '🚀', tag: 'RAID',         color: 'var(--good)' },
-  redeem: { icon: '🎟️', tag: 'REWARD',       color: 'var(--accent)' },
+  follow: { icon: '💜', color: 'var(--info)' },
+  sub:    { icon: '⭐', color: 'var(--accent)' },
+  gift:   { icon: '🎁', color: 'var(--vip)' },
+  cheer:  { icon: '💎', color: 'var(--warn)' },
+  raid:   { icon: '🚀', color: 'var(--good)' },
+  redeem: { icon: '🎟️', color: 'var(--accent)' },
 };
 const VIDEO = /\.(mp4|webm)$/i;
 const SHOW_SECONDS = 5;   // "when its sound ends" with nothing to hear
@@ -198,6 +198,12 @@ function sizeBody() {
 addEventListener('resize', sizeBody);
 
 // ── Words ──
+
+// The small line above the name, in the overlay language
+function tagOf(kind, big) {
+  const tag = t('alerts.tag.' + (LOOK[kind] ? kind : 'redeem'));
+  return big ? t('alerts.big', { tag }) : tag;
+}
 
 // The headline in the overlay language, the name in the kind's colour
 function headline(e) {
@@ -295,7 +301,7 @@ function cardEl(p, still) {
   let words = '';
   if (s.words === 'alert' || s.words === 'alertBig') {
     const msg = messageHtml(e);
-    words = `<div class="words"><div class="tag"><span class="dot"></span>${esc(s.words === 'alertBig' ? 'BIG ' + lk.tag : lk.tag)}</div>`
+    words = `<div class="words"><div class="tag"><span class="dot"></span>${esc(tagOf(e.kind, s.words === 'alertBig'))}</div>`
       + `<div class="headline">${headline(e)}</div>${msg ? `<div class="message">${msg}</div>` : ''}</div>`;
   } else if (s.words === 'name' && e.name) {
     words = `<div class="words"><div class="headline"><span class="name">${esc(e.name)}</span> ${esc(e.reward || '')}</div>`
@@ -430,6 +436,7 @@ function show(p, still, hidden = false) {
 }
 
 function onState(p) {
+  drawn = true;
   setLook(p.look);
   if (TRANSITIONS.includes(p.transition)) transition = p.transition;
   frame = p.frame !== false;
@@ -459,7 +466,13 @@ function applySettings({ panelBgAlpha, textBrightness, overlayLanguage, overlayT
 
 function connect() {
   ws = new WebSocket(`ws://${location.host}`);
-  ws.onopen = () => { clearTimeout(reconnectTimer); ws.send(JSON.stringify({ type: 'anim-subscribe', machine: MACHINE })); };
+  // The language first, then the state: OBS reloads the source on a scene switch (a mode change), and an alert drawn
+  // before the language arrived stayed in English. Asked again on every reconnect (the app may have restarted).
+  ws.onopen = async () => {
+    clearTimeout(reconnectTimer);
+    await loadSettings();
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'anim-subscribe', machine: MACHINE }));
+  };
   ws.onclose = () => { reconnectTimer = setTimeout(connect, 3000); };
   ws.onmessage = (m) => {
     try {
@@ -472,9 +485,15 @@ function connect() {
   };
 }
 
+function loadSettings() {
+  return fetch('/api/settings').then(r => r.json()).then(applySettings).catch(() => {});
+}
+
 I18N.setLang('en', { save: false, tagPage: false });
 setLook(params.get('look') === 'card' ? 'card' : 'scene');
-fetch('/api/settings').then(r => r.json()).then(applySettings).catch(() => {});
+// The overlay language changed with something on screen: drawn again in the new language (the app sends it back as it is)
+let drawn = false;
+I18N.onChange(() => { if (drawn) location.reload(); });
 connect();
 </script>
 </body>

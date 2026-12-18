@@ -105,6 +105,8 @@ vtuber-song-queue/
 │                          field (the "closing time cleared on first pick" bug); entries are ticked (gvView.picked)
 │                          and removed by one ↩ Remove n (DELETE per entry), no per-row button; sorted newest first or
 │                          by name (gvSorted: zh-Hant collation, then ticket kind, then time; localStorage gv_sort)
+│                          Danger buttons confirm in the button: data-sure (+ data-sure2 = one more click; ⏹ Close takes
+│                          three, it can't reopen); a click within 500 ms of the last step is ignored, 4 s resets it
 │                          🧪 Dry run (dryStart / dryStep / dryStop): one prize on a structuredClone of the giveaway
 │                          (id 'dry', that prize's rounds dropped), run { test: true, dry: true } for 🏆 (runOf('dry'));
 │                          putStage(run, s) sends a dry run's stage only to preview sockets (deps.toPreview,
@@ -127,14 +129,20 @@ vtuber-song-queue/
 │                          the champion ends up about as likely as their ticket share), build (the whole field;
 │                          over 32 a 64/128 map), prelim (at lock(): its early rounds become the preliminary, the rest the
 │                          map of 32), swaps, play, known (who is out), places (out in the same round shares one; more tickets first), untilClear (a tie breaker's rounds). giveaway.js
-│                          runs it: cupStart / cupGo (Go for it! on the whole field: the overlay shows a grid of pairs
+│                          runs it: cupStart (first the entry roll: cup.roll { at, ms, cols } by ROLL, everyone and their
+│                          tickets rolling up like end credits; rollEnded by timer, cupGo / cupNext end it) /
+│                          cupGo (Go for it! on the whole field: the overlay shows a grid of pairs
 │                          over 32) / cupNext (the preliminary on stream first: prelimShow, PRE timing, 8 fights a batch,
 │                          ▶ skips it; then the players' intro) / cupTie (a shared place across the
 │                          prizes fights again) / cupDrop, timers resumed after a restart; the overlay is overlay/giveaway-games/tournament.js
+│                          (its scriptOf acts each fight out: who strikes first is a seeded fair coin, so the first blow
+│                          is no tell; a test in giveaway-cup.test.js cuts scriptOf out of the file and checks it)
 │   ├── giveaway-check.js  🎁 A viewer's groups from Helix (followers, subscriptions, vips, moderators — moderation:read), cached 5 min; avatarsOf
 │                          (overlay/giveaway.html: panel, draw, card, winners — giveaway-subscribe; games in
 │                          overlay/giveaway-games/*.js register { id, maxPeople, play(box, round, ctx) } and must
-│                          land on round.winner; they set box.dataset.landed for tests)
+│                          land on round.winner; they set box.dataset.landed for tests). It fetches /api/settings (the
+│                          language) before giveaway-subscribe on every connect, and reloads if the language changes
+│                          after it drew a stage (OBS reloads it on a scene switch; drawn in English it stayed so)
 │   ├── mood.js            🎭 情境點歌: Claude (Opus 5.5, @anthropic-ai/sdk, ANTHROPIC_API_KEY) picks a song for a viewer's
 │                          mood (MOOD_REWARDS); waits in Pending Review (entry.mood) until the streamer sends it (queued +
 │                          line posted), 🔁 / ✕; mood tags from Leihu lyrics via a Message Batch, mood-tags.json; logPick → mood-picks.jsonl (lines
@@ -179,7 +187,8 @@ vtuber-song-queue/
 ├── overlay/index.html     OBS Browser Source — song queue, in the overlay theme (Neon: cyberpunk dark/neon)
 ├── overlay/chat.html      OBS Browser Source — the chat on stream (?style=panel | bubble | list | row)
 ├── overlay/animation.html OBS Browser Source — one 🎞️ animation (?m=<id>): scene look 1920×1080, or alert card
-│                          (?layout=vertical 800×600 | horizontal 1600×300); alerts.html / reward-effects.html open it
+│                          (?layout=vertical 800×600 | horizontal 1600×300); alerts.html / reward-effects.html open it.
+│                          Like giveaway.html: /api/settings before anim-subscribe, reload on a language change once drawn
 ├── overlay/break.html     OBS Browser Source — "休息中 / ON BREAK" card; ?card=opening "準備中 / STARTING SOON" (?min=N / ?at=HH:MM count down)
 ├── dashboard/index.html   Streamer control panel — tabs (Song Queue: 2×2 panels, drag/drop, history, manual add; Leihu; Chat), ⚙ per tab
 ├── dashboard/links.html   YouTube link finder review page

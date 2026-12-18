@@ -5543,7 +5543,7 @@ function gvCup(gid, pid, c) {
   const T = (k, p) => t('dash.gv.cup.' + k, p);
   let what, next = '';
   if (c.phase === 'map') {
-    what = T('map', { n: c.people.length }) + (c.prelim ? ' · ' + T('prelim', c.prelim) : '');
+    what = (c.rolling ? T('roll', { n: c.people.length }) : T('map', { n: c.people.length })) + (c.prelim ? ' · ' + T('prelim', c.prelim) : '');
     next = b('cup-go', T('go_'), T('goTip', { s: st.settings.tournament.goSeconds }), 'add') + b('cup-next', T('skip'), T('skipTip'));
   } else if (c.phase === 'go') {
     const left = Math.max(0, Math.ceil((c.goEndsAt - c.now - (Date.now() - gvView.at)) / 1000));
@@ -5585,7 +5585,7 @@ function gvCard(g) {
   const over = ['done', 'canceled'].includes(g.state);
   const actions = {
     draft: `<button class="btn add" type="button" data-gv="open" title="${esc(t('dash.gv.openTip'))}">${esc(t('dash.gv.open'))}</button>` + gvSure('remove', 'dash.gv.remove', 'dash.gv.removeSure'),
-    open: `<button class="btn" type="button" data-gv="close">${esc(t('dash.gv.close'))}</button>` + gvSure('cancel', 'dash.gv.cancel', 'dash.gv.cancelSure', 'dash.gv.cancelTip'),
+    open: `<button class="btn" type="button" data-gv="close" data-sure="${esc(t('dash.gv.closeSure'))}" data-sure2="${esc(t('dash.gv.closeSure2'))}" title="${esc(t('dash.gv.closeTip'))}">${esc(t('dash.gv.close'))}</button>` + gvSure('cancel', 'dash.gv.cancel', 'dash.gv.cancelSure', 'dash.gv.cancelTip'),
     closed: `<button class="btn" type="button" data-gv="finish" title="${esc(t('dash.gv.finishTip'))}">${esc(t('dash.gv.finish'))}</button>` + gvSure('cancel', 'dash.gv.cancel', 'dash.gv.cancelSure', 'dash.gv.cancelTip'),
     done: '', canceled: '',
   };
@@ -5795,13 +5795,19 @@ gvTab().addEventListener('click', async (e) => {
   }
   const b = e.target.closest('[data-gv]');
   if (!b) return;
-  if (b.dataset.sure && !b.dataset.armed) {   // first click: "Sure?"
-    b.dataset.armed = '1';
-    b.dataset.was = b.textContent;
-    b.textContent = b.dataset.sure;
-    setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = b.dataset.was; } }, 4000);
+  const sure = [b.dataset.sure, b.dataset.sure2].filter(Boolean);   // each "Sure?" step takes one more click
+  const armed = +(b.dataset.armed || 0);
+  if (armed < sure.length) {
+    if (armed && Date.now() - b._sureAt < 500) return;   // a double click doesn't skip a step
+    if (!armed) b.dataset.was = b.textContent;
+    b.dataset.armed = armed + 1;
+    b._sureAt = Date.now();
+    b.textContent = sure[armed];
+    clearTimeout(b._sureT);
+    b._sureT = setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = b.dataset.was; } }, 4000);
     return;
   }
+  if (sure.length && Date.now() - b._sureAt < 500) return;
   const act = b.dataset.gv;
   if (act === 'new') {
     const out = await gvDo('POST', '/api/giveaways', { method: b.dataset.method, name: t('dash.gv.newName') + ' ' + (gvView.status.giveaways.length + 1) });

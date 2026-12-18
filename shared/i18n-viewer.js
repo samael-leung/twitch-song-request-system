@@ -53,6 +53,9 @@
       cheer: ({ name, bits }) => `${name} cheered ${bits} bit${bits === 1 ? '' : 's'}!`,
       giftOne: '{name} gifted a sub!',
       redeem: '{name} redeemed {reward}!',
+      // The small line above an alert's name (🎞️ overlay/animation.html); big: the alertBig words
+      tag: { follow: 'NEW FOLLOWER', sub: 'SUBSCRIBER', gift: 'GIFT SUB', cheer: 'CHEER', raid: 'RAID', redeem: 'REWARD' },
+      big: 'BIG {tag}',
     },
     // 🤖 Chat bot's variables (server/bot.js): $(uptime), $(followage)
     bot: {
@@ -144,6 +147,8 @@
       cupChance: 'chance to win',
       cupTicketsLegend: 'Number of tickets',
       cupIntro: 'Meet the players',
+      cupRoll: 'Who\u2019s in: {n} people. Find your name!',
+      cupRollTickets: 'tickets',
     },
   },
   'zh-TW': {
@@ -190,6 +195,8 @@
       cheer: ({ name, bits }) => `${name} 送出了 ${bits} 小奇點！`,
       giftOne: '{name} 送出了一份訂閱！',
       redeem: '{name} 兌換了「{reward}」！',
+      tag: { follow: '新追隨者', sub: '訂閱', gift: '贈送訂閱', cheer: '小奇點', raid: '揪團', redeem: '兌換' },
+      big: '超級{tag}',
     },
     bot: {
       offline: '現在沒有在直播',
@@ -276,6 +283,8 @@
       cupChance: '勝率',
       cupTicketsLegend: '抽獎券數量',
       cupIntro: '選手介紹',
+      cupRoll: '參賽名單：{n} 人，找找你的名字！',
+      cupRollTickets: '張',
     },
   },
 });

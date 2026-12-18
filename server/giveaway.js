@@ -69,7 +69,15 @@ const GO_MIN = 30;              // Go for it! at least this long: viewers see th
 const BYES_MS = 1500;           // a round's byes move on before its first fight
 const TIE_LEAD_MS = 2000;       // 🏆 a tie breaker's map shows this long before its first round
 const BGM_VOLUME = 30;          // 🏆 a tournament's YouTube music: its volume until changed (0–100)
-const INTRO = { prelim: [800, 25000, 25000], plain: [400, 6000, 12000] };   // 🏆 the players' intro: per card, at least, at most (ms)
+const INTRO = { prelim: [800, 25000, 25000], plain: [400, 6000, 12000] };
+// 🏆 the entry roll on Start, before the map: everyone with their tickets, rolling up like end credits.
+// Up to 32 in one column, more in up to 4; each line takes ROLL.line ms, plus the time to cross the screen
+const ROLL = { line: 450, base: 6000, perCol: 32 };
+const rollCols = n => Math.min(4, Math.max(1, Math.ceil(n / ROLL.perCol)));
+function rollOf(n, at) {
+  const cols = rollCols(n);
+  return { at, ms: ROLL.base + Math.ceil(n / cols) * ROLL.line, cols, done: false };
+}   // 🏆 the players' intro: per card, at least, at most (ms)
 // 🏆 The preliminary on stream: a moment first, then 8 fights at a time (a batch each), a pause between its rounds, a moment after
 const PRE = { lead: 1500, batch: 8, batchMs: 3000, gap: 2000, tail: 1500 };
 const BOTS = new Set(['nightbot', 'streamelements', 'moobot', 'fossabot', 'wizebot', 'streamlabs', 'soundalerts',
@@ -102,7 +110,7 @@ const askedMine = new Map();    // viewer id → when they last asked for their 
 function blank() {
   return {
     nextId: 1, giveaways: [],
-    settings: { myTickets: { on: true, name: '!我的抽獎券' }, tournament: { goSeconds: 60, swapCap: 3, previous: 'join' }, overlay: { volume: 80, sounds: Object.fromEntries(SOUNDS.map(k => [k, BUILT_IN])) } },
+    settings: { myTickets: { on: true, name: '!我的抽獎券' }, tournament: { goSeconds: 60, swapCap: 2, previous: 'join' }, overlay: { volume: 80, sounds: Object.fromEntries(SOUNDS.map(k => [k, BUILT_IN])) } },
   };
 }
 
@@ -869,7 +877,8 @@ function schedule(run) {
   const c = run.cup;
   let at = null;
   let fn = null;
-  if (c.phase === 'go' && !c.warned && c.goEndsAt - now() > LATE_MS) { at = c.goEndsAt - LATE_MS; fn = () => goSoon(run); }
+  if (c.phase === 'map' && c.roll && !c.roll.done) { at = c.roll.at + c.roll.ms; fn = () => rollEnded(run); }
+  else if (c.phase === 'go' && !c.warned && c.goEndsAt - now() > LATE_MS) { at = c.goEndsAt - LATE_MS; fn = () => goSoon(run); }
   else if (c.phase === 'go') { at = c.goEndsAt; fn = () => goEnded(run); }
   else if (c.playing) { at = c.playing.endsAt; fn = () => roundShown(run); }
   else if (c.phase === 'fight' && c.prelimShow && !c.prelimShow.done) { at = c.prelimShow.at + c.prelimShow.ms; fn = () => prelimEnded(run); }
@@ -931,6 +940,7 @@ async function newCup(run, pool, rand) {
     id: run.test ? 'test' + now() : newId('c'), phase: 'map', at: now(), people, ...map,
     of: pool.reduce((n, p) => n + p.tickets, 0), goEndsAt: null, goLimitAt: null, swaps: [],
     rounds: null, shown: 0, playing: null, places: null, tie: null, ties: [],
+    roll: rollOf(people.length, now()),   // the entry roll first: everyone can check they're in
   };
 }
 
@@ -951,6 +961,7 @@ async function cupStart(id, prizeId, rand = crypto.randomInt) {
     g.cups[prize.id] = run.cup;
     g.state = 'drawing';
     changed();
+    schedule(run);   // the entry roll's end
     const c = run.cup;
     console.log(`[giveaway] 🏆 "${prize.name}": ${c.people.length} people${c.prelim ? ` (${c.prelim.to} on the map)` : ''}, a map of ${c.size}`);
   }
@@ -963,6 +974,7 @@ function cupGo(id, prizeId) {
   const run = runOf(id, prizeId);
   const c = cupNeeded(run);
   if (c.phase !== 'map') throw bad('Go for it! is only before the first fight.', {}, 'giveawayCupStarted');
+  if (c.roll) c.roll.done = true;   // pressed during the entry roll: it ends
   c.phase = 'go';
   c.goEndsAt = now() + data.settings.tournament.goSeconds * 1000;
   c.goLimitAt = c.goEndsAt + EXTEND_MAX_MS;
@@ -1036,6 +1048,14 @@ function prelimEnded(run) {
 }
 
 // The players' intro is over: what the preliminary showed goes on the map
+// The entry roll is over: the map
+function rollEnded(run) {
+  const c = run.cup;
+  if (!c.roll || c.roll.done) return;
+  c.roll.done = true;
+  touch(run);
+}
+
 function introEnded(run) {
   const c = run.cup;
   if (!c.intro || c.intro.done) return;
@@ -1312,6 +1332,7 @@ function cupView(run, full) {
   }
   const { out } = Cup.known(c, c.shown);
   const introducing = !!c.intro && !c.intro.done;
+  const rolling = c.phase === 'map' && !!c.roll && !c.roll.done;
   const prelimOn = !!c.prelimShow && !c.prelimShow.done;   // the preliminary on stream (the overlay gets it in v.prelimShow)
   const people = c.people.filter(p => out.get(p.userId) !== 'pre').map(p => ({
     id: p.userId, name: p.name, avatar: p.avatar, tickets: p.tickets, swaps: p.swaps, lucky: p.lucky,
@@ -1323,7 +1344,7 @@ function cupView(run, full) {
     prelim: c.prelim ? { from: c.prelim.from, to: c.prelim.to } : c.size > Cup.MAX ? { from: c.people.length, to: Cup.MAX } : null, now: now(), goEndsAt: c.goEndsAt, goLimitAt: c.goLimitAt,
     swaps: c.swaps.length, lastSwap: c.swaps[c.swaps.length - 1] || null,
     rounds: (c.rounds || []).slice(0, c.shown).map(r => r.matches.map(m => ({ a: m.a, b: m.b, winner: m.winner }))),
-    shown: c.shown, total: Math.log2(c.size), introducing,
+    shown: c.shown, total: Math.log2(c.size), introducing, rolling,
     playing: c.playing ? { round: c.playing.round, startedAt: c.playing.startedAt, endsAt: c.playing.endsAt, ms: c.playing.ms, byesMs: c.playing.byesMs } : null,
     results: c.phase === 'done'
       ? [...g.rounds.filter(r => r.cup === c.id).map(r => ({ id: r.userId, name: r.name, avatar: r.avatar || '', place: r.place, lucky: r.lucky, forfeit: r.forfeit })),
@@ -1335,6 +1356,7 @@ function cupView(run, full) {
     } : null,
   };
   if (full && introducing) v.intro = introOf(c);
+  if (full && rolling) v.roll = { at: c.roll.at, ms: c.roll.ms, cols: c.roll.cols };
   if (full && prelimOn) v.prelimShow = prelimViewOf(c);
   if (full && c.playing) v.playing.matches = c.rounds[c.playing.round].matches.map(m => ({ a: m.a, b: m.b, winner: m.winner, fight: m.fight }));
   return v;
@@ -1397,6 +1419,7 @@ async function testCup({ length = 'normal', people = 20 } = {}) {
   g.cups.test = run.cup;
   testRun = run;
   showCup(run);
+  schedule(run);   // the entry roll's end
   return { ok: true };
 }
 
@@ -1555,6 +1578,7 @@ async function dryStart(id, prizeId, rand = crypto.randomInt) {
     g.cups[prize.id] = run.cup;
     dry.run = run;
     showCup(run);
+    schedule(run);   // the entry roll's end
   } else {
     const pics = pool.length <= BOARD_AVATARS ? await avatarsOf(pool.map(x => x.userId)) : {};
     putStage({ dry: true }, {
