@@ -13,6 +13,13 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 ### 繁體中文
 
+#### ⚠ 需要動手
+
+- **重新啟動**程式（關掉後再執行 `start.bat`／`start_zh.bat`），並重新整理控制台。
+  「🔔 通知」和「🎟️ 兌換特效」的設定會在啟動時自動搬到新的 🎞️ 動畫。
+- 在 OBS 裡**重新整理**抽獎、通知和兌換特效的瀏覽器來源（網址不用改）。
+- 想讓淘汰賽的換位次數最多 2 次：在「🎁 抽獎」的淘汰賽設定把「**換位：每張抽獎券一次，最多**」改成 2（已經在用的會保留原本的 3）。
+
 #### 新功能
 
 - **🏆 淘汰賽開始前的參賽名單**：按「🏆 開始淘汰賽」後，先像片尾名單一樣捲過所有參賽者和他們的抽獎券張數（多的在前），
@@ -46,7 +53,7 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 - **🏆 淘汰賽換位置時，頭像外框看不清楚**：地圖和大表格上的外框加粗，一眼就看得出抽獎券多寡的顏色；
   顏色的順序（橘 > 紫 > …）在按 Go for it! 之前就會顯示。
-- **🏆 換位次數一開始最多 2 次**（原本 3 次），Go for it! 才不會拖太久。已經設定過的不會變，可以在設定裡改。
+- **🏆 換位次數的預設改成最多 2 次**（原本 3 次），Go for it! 才不會拖太久。只影響新安裝；已經在用的請看上面的「⚠ 需要動手」。
 - **🏆 先出手的人大多會輸**（觀眾發現的）：以前約 8 成的對戰是輸的人先出手，一看就知道結果。現在誰先出手是一半一半；
   一擊必殺不變。結果本來就是公平抽出的，只有動畫會洩漏。
 - **換模式（例如唱歌 → 聊天）後，🎁 抽獎畫面和 🎞️ 動畫的提醒有時變成另一種語言**：現在一定照「直播畫面語言」，
@@ -54,6 +61,14 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 - **🎁 「⏹ 截止」太容易誤按**：截止後不能再開放，所以現在要按三下（「確定截止？」→「真的要截止？」）。
 
 ### English
+
+#### ⚠ Action needed
+
+- **Restart** the app (close it, then run `start.bat` / `start_zh.bat`) and refresh the dashboard. 🔔 Alerts and
+  🎟️ Reward effects settings move over to the new 🎞️ Animations on start.
+- In OBS, **refresh** the giveaway, alerts and reward effects browser sources (their addresses stay the same).
+- For at most 2 swaps in tournaments: in 🎁 Giveaway's tournament settings, set **Swaps: one per ticket, at most** to 2
+  (an app already in use keeps its 3).
 
 #### What's new
 
@@ -95,8 +110,8 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 - **🏆 Tournament: the ticket outline was hard to see while swapping**: on the map and the big grid the outline is now
   thicker, so its colour (how many tickets) reads at a glance; the colour order (orange > purple > …) shows before
   Go for it! too.
-- **🏆 Swaps are capped at 2 at first** (was 3), so Go for it! doesn't drag on. A cap you already set stays; change it
-  in the settings.
+- **🏆 Swaps are capped at 2 by default** (was 3), so Go for it! doesn't drag on. This is for new installs; an app
+  already in use keeps its setting (see **⚠ Action needed** above).
 - **🏆 The first to attack usually lost** (found by viewers): in about 8 of 10 fights the loser struck first, which gave the
   result away. Now who strikes first is 50/50; one-hit kills are unchanged. The results were always drawn fairly; only
   the animation gave them away.
