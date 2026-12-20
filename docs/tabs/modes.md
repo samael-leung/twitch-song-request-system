@@ -43,7 +43,7 @@ until you click. Needs Leihu 1.4.3+.
   - a **chat message** posted when switching to the mode;
   - **⏸ Hold clips**: clips from `!so`, `!watch`, `!tk` and `!endingtk` wait (up to 10) until the next mode;
     one already playing finishes;
-  - **🎟️ Pause reward effects** ([🔔 Alerts](alerts.md#reward-effects));
+  - **🎟️ Pause reward effects**: reward effects and every animation set to follow modes wait ([🔔 Alerts](alerts.md#points-and-waiting));
   - **🎤 For singing**: the singing reminder above counts this mode as singing (ticked by default on modes that hold clips);
   - a dashboard tab to open.
 

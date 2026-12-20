@@ -43,6 +43,7 @@ const singCheck = require('./sing-check');
 const outfits = require('./outfits');
 const vtubeStudio = require('./vtube-studio');
 const vtsOutfits = require('./vts-outfits');
+const animations = require('./animations');
 const alerts = require('./alerts');
 const rewardEffects = require('./reward-effects');
 const streamApp = require('./stream-app');
@@ -88,21 +89,15 @@ app.use('/overlay', express.static(path.join(__dirname, '..', 'overlay')));
 app.use('/dashboard', express.static(path.join(__dirname, '..', 'dashboard')));
 app.use('/setup', express.static(path.join(__dirname, '..', 'setup')));
 app.use('/clip-player', express.static(path.join(__dirname, '..', 'clip-player')));
-app.use('/alert-media', express.static(alerts.MEDIA_DIR));   // the alerts' pictures and sounds (alerts.js)
+app.use('/alert-media', express.static(animations.MEDIA_DIR));   // the animations' pictures and sounds (animations.js)
 app.use('/shared', express.static(path.join(__dirname, '..', 'shared')));   // language helper + strings
 app.use('/docs', express.static(path.join(__dirname, '..', 'docs')));       // starter guide, song list template
 
 // ── Setup detection: redirect to wizard if not configured ─────────────────────
+// Setup is done once Twitch is (setup-state.js); song requests (the 點歌 reward, the sheet) are optional
+const setupState = require('./setup-state');
 function isSetupComplete() {
-  const required = [
-    'TWITCH_CLIENT_ID',
-    'TWITCH_BROADCASTER_ID',
-    'TWITCH_USER_ACCESS_TOKEN',
-    'GOOGLE_SHEET_ID',
-    'SHEET_SONG_COLUMN',
-  ];
-  if (!required.every(k => process.env[k] && !process.env[k].includes('your_'))) return false;
-  return !!(process.env.TWITCH_REWARD_ID && !process.env.TWITCH_REWARD_ID.includes('your_'));
+  return setupState.twitchReady();
 }
 
 app.get('/', (req, res) => {
@@ -117,6 +112,7 @@ app.get('/', (req, res) => {
 // first time configuration becomes complete — either at boot, or mid-run
 // when the setup wizard finishes writing .env. Without this, finishing the
 // wizard would leave the dashboard open with no song list until restart.
+// A song sheet set up later (song requests are optional) is read as soon as it's saved.
 //
 // initHistory() is called every time (it's a cheap no-op once initialized)
 // rather than gated behind the one-time flag below: HISTORY_SHEET_ID comes
@@ -124,10 +120,18 @@ app.get('/', (req, res) => {
 // complete after the required fields already triggered this function — so
 // it may not exist yet on the first pass and needs a later retry.
 let coreServicesStarted = false;
+let sheetLoaded = null;   // the sheet and columns the song list was last read with
 async function activateServiceIfReady() {
   if (!isSetupComplete()) return;
+  openDeferredStreamWindow();   // The launcher may have opened setup before Twitch was ready.
+  const sheetKey = [process.env.GOOGLE_SHEET_ID, process.env.SHEET_SONG_COLUMN, process.env.SHEET_ARTIST_COLUMN, process.env.SHEET_KEY_COLUMN].join('|');
+  if (coreServicesStarted && sheetKey !== sheetLoaded && setupState.sheetReady()) {
+    sheetLoaded = sheetKey;
+    require('./sheets').fetchSongs().catch(err => console.error('[sheets] Could not read the song sheet:', err.message));
+  }
   if (!coreServicesStarted) {
     coreServicesStarted = true;
+    sheetLoaded = sheetKey;
     console.log('\n[setup] Configuration complete — starting song queue services...\n');
     await startAutoRefresh();
     // EXCLUDED_TABS (before 2026.11-4) → the practice tab and each reward's tabs, once
@@ -236,8 +240,12 @@ chatMod.setRaidListener(raidSuggest.onRaid);
 outfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 vtubeStudio.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 vtsOutfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
+// 🎞️ Animations: a reward no animation can use from where it is now is paused on Twitch (app-made rewards only)
 alerts.init(msg => sendAlerts(msg));
 rewardEffects.init({ toOverlays: msg => sendEffects(msg), toDashboards: msg => sendChat(msg) });
+animations.init({ preserveLegacy: true, send: msg => sendAnimation(msg), toDashboards: msg => sendChat(msg),
+  setPaused: (rewardId, paused) => redemptions.setRewardPaused(rewardId, paused),
+  appRewards: async () => new Map([...(await redemptions.manageableRewards())].filter(([id]) => !rewardEffects.hasEffect(id))) });
 // 🎁 Giveaways: tickets checked with giveaway-check.js, settled and paused through redemptions.js, lines posted as you
 giveaway.init({
   groupsOf: (userId, needed) => require('./giveaway-check').groupsOf(userId, needed),
@@ -253,7 +261,7 @@ giveaway.init({
   toOverlays: (msg) => sendGiveaway(msg),
   toPreview: (msg) => sendGiveawayPreview(msg),
   avatars: (ids) => require('./giveaway-check').avatarsOf(ids),
-  soundFiles: () => alerts.files().filter(f => /\.(mp3|wav|ogg|m4a)$/i.test(f)),
+  soundFiles: () => animations.files().filter(f => /\.(mp3|wav|ogg|m4a)$/i.test(f)),
 });
 
 // Returns the matching random-reward config object if the given rewardId is
@@ -711,12 +719,33 @@ app.post('/api/open-in-browser', (req, res) => {
   }
 });
 
+let deferredStreamWindow = null;
+function openDeferredStreamWindow() {
+  if (!deferredStreamWindow || !server.listening || !isSetupComplete()) return false;
+  const pending = deferredStreamWindow;
+  deferredStreamWindow = null;   // Config changes can be reentrant; open exactly once.
+  const lang = ['en', 'zh-TW'].includes(pending.lang) ? `&lang=${pending.lang}` : '';
+  const tab = pending.tab === 'queue' ? '' : '#leihu';
+  try {
+    streamWindow.open(`http://localhost:${server.address().port}/dashboard?window=stream${lang}${tab}`);
+    return true;
+  } catch (err) {
+    deferredStreamWindow = pending;
+    console.error('[stream-window] Could not open the dashboard after setup:', err.message);
+    return false;
+  }
+}
 app.post('/api/stream-window', (req, res) => {
-  if (!isSetupComplete()) return res.status(409).json({ error: 'setup is not complete' });
+  if (!isSetupComplete()) {
+    deferredStreamWindow = { lang: req.body.lang, tab: req.body.tab };
+    console.log('[stream-window] Waiting for setup; the dashboard window will open when Twitch is ready');
+    return res.status(409).json({ error: 'setup is not complete', deferred: true });
+  }
   const lang = ['en', 'zh-TW'].includes(req.body.lang) ? `&lang=${req.body.lang}` : '';
   const tab = req.body.tab === 'queue' ? '' : '#leihu';
   try {
     res.json(streamWindow.open(`http://localhost:${server.address().port}/dashboard?window=stream${lang}${tab}`));
+    deferredStreamWindow = null;
   } catch (err) {
     console.error('[stream-window] Could not open the dashboard window:', err.message);
     res.status(400).json(errorBody(err));
@@ -1303,6 +1332,24 @@ app.post('/api/reward-effects/test', (req, res) => {
     res.status(err.messageCode ? 400 : 500).json(errorBody(err));
   }
 });
+
+// 🎞️ Animations (server/animations.js): machines (alerts and reward effects are two of them), the alert-media files;
+// test a state, replay a recent one, skip, clear the waiting ones
+const animRoute = (fn) => (req, res) => {
+  try {
+    res.json(fn(req.body || {}));
+  } catch (err) {
+    res.status(err.messageCode ? 400 : 500).json(errorBody(err));
+  }
+};
+app.get('/api/animations', (req, res) => res.json(animations.status()));
+app.post('/api/animations/settings', animRoute(b => animations.settings(b)));
+app.post('/api/animations/machine', animRoute(b => animations.saveMachine(b)));
+app.post('/api/animations/delete', animRoute(b => animations.deleteMachine(String(b.id || ''))));
+app.post('/api/animations/test', animRoute(b => ({ ok: true, shown: animations.test(String(b.id || ''), String(b.state || '')) })));
+app.post('/api/animations/replay', animRoute(b => ({ ok: !!animations.replay(String(b.id || ''), String(b.recent || '')) })));
+app.post('/api/animations/skip', animRoute(b => animations.skip(String(b.id || ''))));
+app.post('/api/animations/clear', animRoute(b => animations.clear(String(b.id || ''))));
 // '@reward': the reward's icon on Twitch, fetched once (Twitch's image server only) and kept
 const rewardIcons = new Map();   // icon URL → { type, body }
 let rewardIconUrls = new Map();  // reward ID → icon URL, from the latest rewards list
@@ -1313,7 +1360,7 @@ async function rewardIconUrl(id, fresh = false) {
   }
   return rewardIconUrls.get(id) || '';
 }
-app.get('/api/reward-effects/icon/:id', async (req, res) => {
+app.get(['/api/animations/icon/:id', '/api/reward-effects/icon/:id'], async (req, res) => {
   try {
     const url = await rewardIconUrl(req.params.id);
     if (!/^https:\/\/static-cdn\.jtvnw\.net\//.test(url)) return res.status(404).end();
@@ -1324,10 +1371,11 @@ app.get('/api/reward-effects/icon/:id', async (req, res) => {
     const icon = rewardIcons.get(url);
     res.set('Content-Type', icon.type).set('Cache-Control', 'no-cache').send(icon.body);
   } catch (err) {
-    console.error('[reward-effects] Could not get a reward icon:', err.message);
+    console.error('[animations] Could not get a reward icon:', err.message);
     res.status(404).end();
   }
 });
+
 app.post('/api/reward-effects/skip', (req, res) => { rewardEffects.skip(); res.json(rewardEffects.status()); });
 app.post('/api/reward-effects/clear', (req, res) => { rewardEffects.clear(); res.json(rewardEffects.status()); });
 
@@ -1337,7 +1385,7 @@ app.get('/api/rewards', async (req, res) => {
   try {
     const list = await redemptions.listRewards();
     rewardIconUrls = new Map(list.rewards.map(r => [r.id, r.icon]));   // a changed icon on Twitch: the new one from now
-    res.json({ ...list, rewards: list.rewards.map(r => ({ ...r, effect: rewardEffects.hasEffect(r.id) })) });
+    res.json({ ...list, rewards: list.rewards.map(r => ({ ...r, effect: animations.hasEffect(r.id) || rewardEffects.hasEffect(r.id), animationEffect: animations.hasEffect(r.id), legacyEffect: rewardEffects.hasEffect(r.id), machines: animations.machinesFor(r.id) })) });
   } catch (err) {
     res.status(500).json(errorBody(err));
   }
@@ -1358,7 +1406,8 @@ app.post('/api/rewards/use', (req, res) => {
 app.post('/api/rewards/effect', (req, res) => {
   try {
     const { id, title, on } = req.body || {};
-    res.json(on ? rewardEffects.attach(String(id || ''), title) : rewardEffects.detach(String(id || '')));
+    const engine = req.body.engine === 'animation' ? animations : rewardEffects;
+    res.json(on ? engine.attach(String(id || ''), title) : engine.detach(String(id || '')));
   } catch (err) {
     res.status(err.messageCode ? 400 : 500).json(errorBody(err));
   }
@@ -1395,12 +1444,18 @@ function sendChat(msg) {
   }
 }
 
-// Alerts go to the alert overlays (overlay/alerts.html) and the dashboards (their list of the latest)
-// Reward effects go to the reward-effects overlays (overlay/reward-effects.html)
+// An animation machine's states go to its overlays (overlay/animation.html?m=); dashboards get the machines' status
+function sendAnimation(msg) {
+  const str = JSON.stringify(msg);
+  for (const client of wss.clients) {
+    if (client.animMachine === msg.machine && client.readyState === 1) client.send(str);
+  }
+}
 function sendEffects(msg) {
   const str = JSON.stringify(msg);
   for (const client of wss.clients) if (client.wantsEffects && client.readyState === 1) client.send(str);
 }
+
 // 🎁 Giveaway draws go to the giveaway overlays (overlay/giveaway.html)
 function sendGiveaway(msg) {
   const str = JSON.stringify(msg);
@@ -1412,6 +1467,8 @@ function sendGiveawayPreview(msg) {
   for (const client of wss.clients) if (client.wantsGiveawayPreview && client.readyState === 1) client.send(str);
 }
 const countGiveawayPreviews = () => giveaway.previewWindows([...wss.clients].filter(c => c.wantsGiveawayPreview && c.readyState === 1).length);
+const countAnimOverlays = (id) => animations.setOverlays(id, [...wss.clients].filter(c => c.animMachine === id && c.readyState === 1).length);
+
 const countEffectOverlays = () => rewardEffects.setOverlays([...wss.clients].filter(c => c.wantsEffects && c.readyState === 1).length);
 
 function sendAlerts(msg) {
@@ -1420,6 +1477,7 @@ function sendAlerts(msg) {
     if ((client.wantsAlerts || client.wantsChat) && client.readyState === 1) client.send(str);
   }
 }
+
 
 // ── WebSocket (overlay + clip-player + dashboard) ────────────────────────────
 wss.on('connection', (ws, req) => {
@@ -1432,15 +1490,21 @@ wss.on('connection', (ws, req) => {
       if (msg.type === 'chat-subscribe') ws.wantsChat = true;
       if (msg.type === 'alerts-subscribe') ws.wantsAlerts = true;
       if (msg.type === 'reward-effects-subscribe') { ws.wantsEffects = true; countEffectOverlays(); }
+      if (msg.type === 'reward-effect-ended') rewardEffects.ended(String(msg.id || ''));
+      if (msg.type === 'anim-subscribe' && typeof msg.machine === 'string') {
+        ws.animMachine = msg.machine;
+        const now = countAnimOverlays(msg.machine);   // what it shows now
+        if (now) ws.send(JSON.stringify(now));
+      }
       if (msg.type === 'giveaway-subscribe' && msg.preview) {   // 🧪 the dry run's preview window: its own stage
         ws.wantsGiveawayPreview = true;
         countGiveawayPreviews();
         for (const m of giveaway.previewMessages()) ws.send(JSON.stringify(m));
       } else if (msg.type === 'giveaway-subscribe') { ws.wantsGiveaway = true; ws.send(JSON.stringify({ type: 'giveaway-stage', stage: giveaway.stageView() })); }
-      if (msg.type === 'reward-effect-ended') rewardEffects.ended(String(msg.id || ''));
+      if (msg.type === 'anim-ended') animations.ended(String(msg.machine || ''), String(msg.run || ''));
     } catch {}
   });
-  ws.on('close', () => { if (ws.wantsEffects) countEffectOverlays(); if (ws.wantsGiveawayPreview) countGiveawayPreviews(); });
+  ws.on('close', () => { if (ws.wantsEffects) countEffectOverlays(); if (ws.animMachine) countAnimOverlays(ws.animMachine); if (ws.wantsGiveawayPreview) countGiveawayPreviews(); });
 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
@@ -1470,16 +1534,17 @@ async function start() {
   }
 
   generateSponsorVoice();
-  // Every new chat-log record may be an alert (a follow, sub, gift, cheer, raid, chosen redemption)
+  // Every new chat-log record may move an animation (a follow, sub, gift, cheer, raid, a reward it uses)
   const sendChatAndAlert = (msg) => {
     sendChat(msg);
     if (msg.type !== 'chat') return;
     try { alerts.fromRecord(msg.record); } catch (err) { console.error('[alerts] Could not make an alert:', err.message); }
     try { rewardEffects.fromRecord(msg.record); } catch (err) { console.error('[reward-effects] Could not start an effect:', err.message); }
+    try { animations.fromRecord(msg.record, { legacyReward: msg.record.kind === 'redeem' && rewardEffects.hasEffect(msg.record.rewardId) }); } catch (err) { console.error('[animations] Could not move a machine:', err.message); }
   };
   await chatLog.init(sendChatAndAlert).catch(err => console.error('[chat-log] Could not read the chat log:', err.message));
   await raidSuggest.seed(chatLog).catch(err => console.error('[raid-suggest] Could not read raids from the chat logs:', err.message));
-  fs.mkdirSync(alerts.MEDIA_DIR, { recursive: true });
+  fs.mkdirSync(animations.MEDIA_DIR, { recursive: true });
   leihu.start();
 
   server.listen(PORT, () => {
@@ -1492,6 +1557,7 @@ async function start() {
       console.log(`   Setup:      http://localhost:${listeningPort}/setup`);
     }
     console.log('');
+    openDeferredStreamWindow();
   });
 }
 

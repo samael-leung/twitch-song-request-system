@@ -37,6 +37,7 @@
 - 每一種都可以設定開關、最低門檻、顯示多久，以及 `alert-media` 資料夾裡的圖片、GIF、影片和音效（沒有的話用內建的提示音）；全部共用一個預設音效，也可以各自選。每個音效檔會自動調成一樣大聲。
 - 到達一定數量就顯示**大型通知**（例如 50 人以上的揪團）；一次送出多份訂閱只顯示一則。
 - 「**▶ 測試**」只顯示在直播畫面上，不會發到 Twitch。
+- 通知和 🎟️ 兌換特效都是 🎞️ **動畫**：一次顯示一張圖（PNG、GIF、影片），有人兌換、追隨、訂閱…或過了幾秒就換下一張。也可以自己做，例如兌換「餵老虎」→ 吃東西 → 3 秒後吃飽了。
 
 <img src="docs/images/alerts-zh.png" width="640" alt="直播畫面上的通知：圖在上和圖在左">
 
@@ -118,8 +119,9 @@ VTube Studio：在控制台按快捷鍵、開關表情、換模型；兌換特�
 | 歌單 | `http://localhost:3000/overlay/index.html` | 960×1470，在場景裡縮小到 50%（480×735） |
 | Clip 播放器 | `http://localhost:3000/clip-player/index.html` | 1920×1080 |
 | 聊天室 | `http://localhost:3000/overlay/chat.html?style=panel`（或 `bubble`、`list`、`row` 橫向一排） | 例如 960×1080（`row`：3840×200），縮小到 50% |
-| 通知 | `http://localhost:3000/overlay/alerts.html?layout=vertical`（或 `horizontal` 圖在左） | 800×600（`horizontal`：1600×300），縮小到 50% |
-| 兌換特效 | `http://localhost:3000/overlay/reward-effects.html` | 1920×1080，蓋住整個場景 |
+| 通知 | `http://localhost:3000/overlay/animation.html?m=alerts&layout=vertical`（或 `horizontal` 圖在左） | 800×600（`horizontal`：1600×300），縮小到 50% |
+| 兌換特效 | `http://localhost:3000/overlay/animation.html?m=effects` | 1920×1080，蓋住整個場景 |
+| 自己做的動畫 | 「🔔 通知」分頁 → ⚙ | 1920×1080，蓋住整個場景 |
 | 休息中卡片 | `http://localhost:3000/overlay/break.html` | 960×260，縮小到 50% |
 | 準備中卡片 | `http://localhost:3000/overlay/break.html?card=opening` | 960×260，縮小到 50% |
 
@@ -151,6 +153,14 @@ body { background-color: rgba(0, 0, 0, 0) !important; margin: 0px auto; overflow
 [MIT](LICENSE)。雷虎練唱台（Leihu Singsing）是另一個軟體，有它自己的授權。
 
 
+## 整合版 2026.12-3（2026-12-20）
+
+合併上游動畫狀態機、只需 Twitch 的初次設定、稍後補讀點歌試算表、淘汰賽與顯示層語言修正。**原有通知、兌換錄音、依序／同時播放、音量、VTube Studio 特效與原本的 OBS／Streamlabs 網址全部保留**，在「🔔 通知 → 原有通知與兌換錄音」展開設定並可加入新的原有特效。新動畫另有編輯器及 `/overlay/animation.html?m=...` 網址；新建立的內建動畫範本先關閉，避免重複播放或誤退原錄音兌換。改用新動畫時，可自行啟用並停用對應的原有特效。
+
+修復獨立視窗的另一個啟動情況：啟動腳本請求開窗時若尚未完成設定，先開精靈並記住語言／分頁；Twitch 設定完成後自動補開一次，使用實際連接埠。重複寫入設定不會重複開窗；手動開窗會清除待開請求，找不到瀏覽器時保留重試並記錄原因。先前 `listeningPort` 修復仍保留。請使用 `start_zh.bat`／`start.bat` 啟動；原本的命令列設定與修復 ZIP 均保留。
+
+驗證：323 項 Node 測試全數通過，包含設定完成後補開、語言／分頁、重試與去重、原錄音設定完整保留、新動畫不誤暫停／退還原兌換。Flask／Node／Chromium 實測雙向選歌與點歌者、舊設定與分頁、新舊錄音的實際 WAV 播放與結束回報、新動畫建立／儲存／顯示層，沒有頁面程式錯誤。前版 220 個 UI ID 與所有具名前端函式保留。Windows 瀏覽器程序邊界以模擬測試；實際 Windows 彈窗與直播軟體仍需實機確認。此次練唱台上游未更新，沿用 2.4.3，不需重裝或重新分軌。
+
 ## 點歌系統獨立視窗修復（2026-11-25）
 
 若啟動後沒有獨立 Chrome／Edge 控制台，也沒有 `[stream-window] Opened the dashboard in its own window` 記錄，本分支已修正開視窗 API 引用作用域外 `listeningPort` 的錯誤。ZIP 安裝可套用 [Stream-Window-Fix.zip](repair/Stream-Window-Fix.zip)：先關閉點歌系統，解壓縮後執行 `Install.cmd` 並指定點歌專案資料夾，再雙擊專案的 `start_zh.bat`。修復包只修改已知錯誤運算式，備份原檔、保留其他自訂程式與所有設定；未完成初次設定時仍開安裝精靈。直接執行 `npm start` 僅啟動伺服器，獨立視窗由 Windows 啟動腳本呼叫。
@@ -163,7 +173,7 @@ body { background-color: rgba(0, 0, 0, 0) !important; margin: 0px auto; overflow
 
 ## 雷虎練唱台雙向同步
 
-本分支以 [sheng7337/twitch-song-request-system](https://github.com/sheng7337/twitch-song-request-system) 的 2026.12-2（`5acb007`）為上游，保留原生雷虎整合、聊天室、模式切換與佇列保存，再加入練唱台 1.6.9 使用的 `/api/integrations/leihu/selection`。修復畫面的同步 404 不需要重裝練唱台或安裝 ngrok；已下載原作者 ZIP 者可直接套用相容修復包。兩個整合 repo 都只更新 `leihu-song-request-sync` 分支。部署與修復方式見 [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md)。
+本分支以 [sheng7337/twitch-song-request-system](https://github.com/sheng7337/twitch-song-request-system) 的 2026.12-3（`a8ac555`）為上游，保留原生雷虎整合、聊天室、模式切換與佇列保存，再加入練唱台 1.6.9 使用的 `/api/integrations/leihu/selection`。修復畫面的同步 404 不需要重裝練唱台或安裝 ngrok；已下載原作者 ZIP 者可直接套用相容修復包。兩個整合 repo 都只更新 `leihu-song-request-sync` 分支。部署與修復方式見 [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md)。
 
 本次合併新增聊天室顯示層、主題／字體、造型切換、片尾揪團、提醒、兌換特效、記錄檔與斷線恢復，保留原本的同步、配對、佇列、Clip 即時恢復及命令列設定精靈（`setup*.bat` / `setup*.ps1`）。
 

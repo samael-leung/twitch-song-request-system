@@ -51,7 +51,7 @@ Press **＋ 💬 Keyword giveaway** or **＋ 🎟️ Ticket giveaway**, then:
    Viewers can check their tickets with `!我的抽獎券` (the name can be changed at the top of the tab).
    A ticket's **limit** and **groups** can still change: a group can be added any time, and taken out only while nobody in
    it has bought that ticket (its box is greyed out once someone has).
-3. **⏹ Close entries** (or the closing time). The pools are fixed now.
+3. **⏹ Close entries** (or the closing time). The pools are fixed now. A closed giveaway can't reopen, so the button takes three clicks ("Close entries?" → "Really?").
 4. **🎲 Draw** on a prize. For 🎰 / 🎡, its first draw puts **everyone who's in** on stream (by name, with their tickets;
    it scrolls when they don't fit), so viewers see they're in. Press **▶ Spin** when you're ready: the overlay plays its
    game and shows the winner; the 🎉 line goes to chat once it's shown. Later draws of that prize spin at once.
@@ -99,10 +99,14 @@ winner of its prize.
 - **Bigger pools:** the map holds up to 32. With more people (up to 128), Go for it! is on all of them, shown as a grid of
   pairs, and then the preliminary plays on stream on that grid, 8 fights at a time, until 32 are left for the map.
 - **Ticket colours:** each avatar's outline shows how many tickets they have compared with the others, from grey (fewest)
-  through green, blue and purple to orange-red (most). The exact count only shows on the fight card.
+  through green, blue and purple to orange-red (most). From the map on (before Go for it! too), a line under the title
+  shows the order. The exact counts show in the 📜 Who's in roll and on the fight card.
 
 Running it, after **⏹ Close entries**:
-1. **🏆 Start the tournament** on the prize: the map goes on stream (with more than 32, the grid of pairs).
+1. **🏆 Start the tournament** on the prize: first a **📜 Who's in** roll goes up the screen like end credits:
+   everyone in the tournament with their tickets, most first, so each viewer can check they're in (about 10–20 s;
+   more than 32 people use 2–4 columns). Then the map (with more than 32, the grid of pairs). ▶ Go for it! during the
+   roll ends it.
 2. **▶ Go for it!:** for the set time, contestants type `!換` or `!swap` in chat to jump to a random place: one swap per
    ticket, up to the cap (🔄 on the map shows what's left). A swap in the last 10 s adds 5 s, up to 30 s. Chat is told when
    it opens and at 10 s left. Whoever swaps flies across to their new place. **⏭ Skip to the fights** goes on without it.
@@ -136,7 +140,7 @@ Some videos can't be played outside YouTube, and copyrighted music can get your 
 - **🔊 Sounds on stream:** the volume, and the sounds (spinning, winner, 🍀 LUCKY): built in, none, or a file from
   `alert-media`. **▶** next to a sound plays it here (not on stream).
 - **🏆 Tournament:**
-  - **Go for it!** how many seconds (30–600) and **Swaps: one per ticket, at most** N.
+  - **Go for it!** how many seconds (30–600) and **Swaps: one per ticket, at most** N (2 at first, so Go for it! doesn't drag on).
   - **Earlier winners of this giveaway:** *play too* (🍀, skipped if they place) or *stay out*.
   - **Fight sounds:** hit, crit, head-on clash, final blow, miss · knocked away, the samurai slash, and the finishers
     (cracks, shatter, star, dust, stomp). Each is built in, none, or a file from `alert-media`, with **▶** to listen;

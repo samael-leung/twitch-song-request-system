@@ -59,6 +59,14 @@ async function manageableIds(force = false) {
   return manageable.ids;
 }
 
+// The rewards this app created, fresh from Twitch: id → { paused }. 🎞️ Animations pause the ones no animation can
+// use from where it is (animations.js); a reward paused by hand stays the streamer's. Throws if Twitch can't be asked.
+async function manageableRewards() {
+  const { data } = await axios.get(API, { ...await helix(), params: { broadcaster_id: broadcaster(), only_manageable_rewards: true } });
+  manageable = { ids: new Set(data.data.map(r => r.id)), at: Date.now() };
+  return new Map(data.data.map(r => [r.id, { paused: !!r.is_paused }]));
+}
+
 async function channelLogin() {
   if (channel) return channel;
   try {
@@ -272,6 +280,7 @@ async function finishTakeover(id) {
   }
   const values = require('./reward-uses').moved(id, t.copyId);
   if (Object.keys(values).length) require('./setup-routes').writeEnvValues(values);   // here, so tests of this module don't load setup
+  require('./animations').moveReward(id, t.copyId);
   require('./reward-effects').moveReward(id, t.copyId);
   takeovers[id] = { ...t, done: true, doneAt: Date.now() };
   saveTakeovers(takeovers);
@@ -355,5 +364,5 @@ function songRewardIds() {
 module.exports = {
   manageableIds, channelLogin, setStatus, settle, listRewards, newRewardBody, createReward,
   startTakeover, finishTakeover, cancelTakeover, onRewardRemoved, originalsOf, songRewardIds, copyOf, tempTitle,
-  missedSince, missedFrom, setRewardPaused, deleteReward, unfulfilledOf,
+  missedSince, missedFrom, setRewardPaused, deleteReward, unfulfilledOf, manageableRewards,
 };

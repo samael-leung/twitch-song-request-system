@@ -41,6 +41,7 @@ theme and language.
   `alert-media` folder (or a built-in chime); one default sound for all, unless a kind picks its own. Every sound file is evened out to the same loudness.
 - A **big version** from an amount up (e.g. raids from 50 viewers); a gift of several subs is one alert.
 - **▶ Test** shows on stream only — nothing goes to Twitch.
+- Alerts and 🎟️ reward effects are 🎞️ **animations**: one picture at a time (PNG, GIF, video) that changes when someone redeems, follows, subs… or after a few seconds. Make your own too, e.g. redeem "Feed" → eating → full 3 seconds later.
 
 <img src="docs/images/alerts-en.png" width="640" alt="Alerts on stream: picture above and picture on the left">
 
@@ -126,8 +127,9 @@ and adjustable text sizes that keep the layout. The dashboard works on a phone t
 | Song list | `http://localhost:3000/overlay/index.html` | 960×1470, scaled to 50% in your scene (480×735) |
 | Clip player | `http://localhost:3000/clip-player/index.html` | 1920×1080 |
 | Chat | `http://localhost:3000/overlay/chat.html?style=panel` (or `bubble`, `list`, `row` for one line) | e.g. 960×1080 (`row`: 3840×200), scaled to 50% |
-| Alerts | `http://localhost:3000/overlay/alerts.html?layout=vertical` (or `horizontal`, picture on the left) | 800×600 (`horizontal`: 1600×300), scaled to 50% |
-| Reward effects | `http://localhost:3000/overlay/reward-effects.html` | 1920×1080, over the whole scene |
+| Alerts | `http://localhost:3000/overlay/animation.html?m=alerts&layout=vertical` (or `horizontal`, picture on the left) | 800×600 (`horizontal`: 1600×300), scaled to 50% |
+| Reward effects | `http://localhost:3000/overlay/animation.html?m=effects` | 1920×1080, over the whole scene |
+| Your own animations | 🔔 Alerts tab → ⚙ | 1920×1080, over the whole scene |
 | On break card | `http://localhost:3000/overlay/break.html` | 960×260, scaled to 50% |
 | Starting soon card | `http://localhost:3000/overlay/break.html?card=opening` | 960×260, scaled to 50% |
 
@@ -161,10 +163,14 @@ is picked at random each time. Restart to pick up new ones. With none there, the
 
 ## Integration branch
 
-This branch merges upstream 2026.12-2 (`5acb007`) and retains bidirectional Leihu selection, saved links, requester and queue state, secure dependencies, the legacy CLI setup wizard, and the active-mode Clip hold fix. Turning off Hold clips on the active mode immediately resumes held `!so` clips without reapplying scenes or sending chat. Only `leihu-song-request-sync` is updated. See [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md).
+This branch merges upstream 2026.12-3 (`a8ac555`) and retains bidirectional Leihu selection, saved links, requester and queue state, secure dependencies, the legacy CLI setup wizard, and the active-mode Clip hold fix. Turning off Hold clips on the active mode immediately resumes held `!so` clips without reapplying scenes or sending chat. Only `leihu-song-request-sync` is updated. See [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md).
 
 2026-11-29: merged upstream 2026.11-4 and per-tab help. Bot commands/timers, reward roles and mood requests, the prompter, clip loudness and newest-clip selection coexist with all custom integrations and the independent-window fix. Help links target this integration branch.
 
 2026-12-08: merged upstream 2026.12-1 with keyword/ticket giveaways, reel/wheel overlays, VTube Studio controls/outfits, LEIHU_GPU selection and ordered mood logs. All previous integrations, bidirectional selection, persistent links, requester/key preservation, independent-window and immediate Clip-unhold fixes, legacy CLI setup and repair ZIPs remain. Restart and refresh after updating; subscriber/VIP ticket giveaways require the additional Twitch permissions described above.
 
 2026-12-14: merged upstream 2026.12-2 with tournament giveaways, per-prize BGM, fight sounds, isolated dry-run previews, raid suggestions and announcement fixes. All custom selection/linking, requester/key preservation, independent-window and Clip-unhold fixes, legacy CLI setup and repair ZIPs remain. Restart and refresh; reauthorize when prompted for followed-channel suggestions or moderator tickets.
+
+## Integration 2026.12-3 (2026-12-20)
+
+Merged upstream animation state machines, Twitch-only setup, late sheet loading, tournament and overlay-language fixes. Original alerts, recorded reward sounds, together/queue playback, VTube Studio effects, their files and overlay URLs remain in the expandable original-alerts section. Fresh built-in animation templates start off to prevent duplicate playback or refunds; custom animations remain available. Setup now remembers the launcher's pending window request and opens it once Twitch setup completes, preserving its language/tab and actual listening port. All 323 tests and browser integration checks passed; actual Windows process launch still needs on-device confirmation. Leihu stays at integration 2.4.3.

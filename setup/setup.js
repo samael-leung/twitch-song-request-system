@@ -1,9 +1,12 @@
 // setup.js — web setup wizard logic
 
+// Twitch (app + login) is required; then song requests (點歌) are a choice: set up now, or skip to the end,
+// which lists the other features with links to their tabs and how-to pages
 const STEPS = [
   'welcome',
   'twitch-app',
   'twitch-auth',
+  'songs-choice',
   'rewards',
   'google-creds',
   'song-sheet',
@@ -58,18 +61,25 @@ async function init() {
     if (status.displayName) state.displayName = status.displayName;
     if (status.serviceEmail) state.serviceEmail = status.serviceEmail;
     if (status.broadcasterId) state.broadcasterId = status.broadcasterId;
-    // Determine starting step based on what's already configured
-    if (status.configured.twitch && status.configured.rewards && status.configured.sheets) {
+    const c = status.configured;
+    state.songs = !!c.songs;
+    // Determine starting step based on what's already configured. ?songs=1 (the dashboard's 「設定點歌」):
+    // straight into song requests, at the first part not done yet
+    const songStart = !c.rewards ? 'rewards' : !c.sheets ? 'google-creds' : 'rewards';
+    if (c.twitch && new URLSearchParams(location.search).get('songs') === '1') {
+      currentStep = STEPS.indexOf(songStart);
+    } else if (c.twitch && c.rewards && c.sheets) {
       currentStep = STEPS.indexOf('done');
-    } else if (status.configured.twitch && status.configured.rewards) {
+    } else if (c.twitch && c.rewards) {
       currentStep = STEPS.indexOf('google-creds');
-    } else if (status.configured.twitch) {
-      currentStep = STEPS.indexOf('rewards');
+    } else if (c.twitch) {
+      currentStep = STEPS.indexOf('songs-choice');   // song requests are optional
     }
     // ?reauth=1 (dashboard → Chat settings): authorize again for a permission added later
     if (status.configured.twitch && status.clientId && new URLSearchParams(location.search).get('reauth') === '1') {
       state.clientId = status.clientId;
       state.reauth = true;
+      state.permissionsOnly = true;   // after the login: straight to the end
       currentStep = STEPS.indexOf('twitch-auth');
     } else if (!status.configured.twitch && status.clientId) {
       // Twitch app already registered (Client ID known) but the user
@@ -124,7 +134,8 @@ function renderStepDots() {
   const nextBtn = document.getElementById('btn-next');
   backBtn.textContent = T().back;
   nextBtn.textContent = T().next;
-  backBtn.style.display = currentStep > 0 && currentStep < STEPS.length - 1 ? 'block' : 'none';
+  // No ← on the 點歌 choice: going back would mean logging in to Twitch again
+  backBtn.style.display = currentStep > 0 && currentStep < STEPS.length - 1 && STEPS[currentStep] !== 'songs-choice' ? 'block' : 'none';
   nextBtn.style.display = 'none'; // each step controls its own next button
 }
 
@@ -137,6 +148,7 @@ function renderStep() {
     'welcome':        renderWelcome,
     'twitch-app':     renderTwitchApp,
     'twitch-auth':    renderTwitchAuth,
+    'songs-choice':   renderSongsChoice,
     'rewards':        renderRewards,
     'google-creds':   renderGoogleCreds,
     'song-sheet':     renderSongSheet,
@@ -287,7 +299,8 @@ async function pollDeviceAuth(interval) {
     document.getElementById('auth-waiting').style.display = 'none';
     document.getElementById('auth-done').style.display = 'block';
     document.getElementById('auth-name').innerHTML = t.connectedAs(res.displayName);
-    setTimeout(state.reauth ? () => goToStep('done') : goNext, 1500);
+    // After a login for new permissions, or with song requests already set up: the end; otherwise the 點歌 choice
+    setTimeout(() => goToStep(state.permissionsOnly || state.songs ? 'done' : 'songs-choice'), 1500);
   } else if (res.status === 'expired') {
     clearInterval(deviceTimerInterval);
     alert(t.codeExpired);
@@ -300,6 +313,25 @@ async function pollDeviceAuth(interval) {
     // pending — keep polling
     devicePollTimer = setTimeout(() => pollDeviceAuth(interval), interval * 1000);
   }
+}
+
+// ── Song requests or not ──────────────────────────────────────────────────────
+// 點歌 needs a Google account and a song sheet; everything else works without it, so it can wait
+function renderSongsChoice(el) {
+  const t = T().songsChoice;
+  el.innerHTML = `
+    <div class="step-title">${t.title}</div>
+    <div class="step-subtitle">${t.subtitle}</div>
+    <div class="info-box">
+      <div class="info-label">${t.whatTitle}</div>
+      <ol class="steps-list">${t.what.map(s => `<li>${s}</li>`).join('')}</ol>
+    </div>
+    <div class="info-box green">${t.skipNote}</div>
+    <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:8px;">
+      <button class="btn btn-primary" id="songs-yes" onclick="goToStep('rewards')">${t.setupBtn}</button>
+      <button class="btn btn-ghost" id="songs-skip" onclick="goToStep('done')">${t.skipBtn}</button>
+    </div>
+  `;
 }
 
 // ── Step 4: Rewards ───────────────────────────────────────────────────────────
@@ -988,8 +1020,45 @@ function switchTab(tabId, clickedTab) {
 }
 
 // ── Step 9: Done ──────────────────────────────────────────────────────────────
+// The other features, each with its dashboard tab (null: none of its own) and how-to page (docs/<doc>.md)
+const FEATURES = [
+  { key: 'leihu', tab: 'leihu', doc: 'tabs/leihu' },
+  { key: 'chat', tab: 'chat', doc: 'tabs/chat' },
+  { key: 'bot', tab: 'bot', doc: 'tabs/bot' },
+  { key: 'alerts', tab: 'alerts', doc: 'tabs/alerts' },
+  { key: 'rewards', tab: 'rewards', doc: 'tabs/rewards' },
+  { key: 'giveaway', tab: 'giveaway', doc: 'tabs/giveaway' },
+  { key: 'outfits', tab: 'outfits', doc: 'tabs/outfits' },
+  { key: 'modes', tab: 'modes', doc: 'tabs/modes' },
+  { key: 'mood', tab: null, doc: 'features/mood-requests' },
+  { key: 'clips', tab: null, doc: 'features/clips-and-rolls' },
+  { key: 'overlays', tab: null, doc: 'features/overlays' },
+];
+let appVersion = '';
+
+// A how-to page on GitHub, at this copy's release tag (as the dashboard's ❓), in the wizard's language
+function docUrl(doc) {
+  const ref = /^\d{4}\.\d{2}-\d+$/.test(appVersion) ? 'v' + appVersion : 'master';
+  return `https://github.com/sheng7337/twitch-song-request-system/blob/${ref}/docs/${doc}${getLang() === 'en' ? '' : '_zh_TW'}.md`;
+}
+
 function renderDone(el) {
   const t = T().done;
+  const lang = `?lang=${encodeURIComponent(getLang())}`;
+  const songs = state.songs
+    ? `<span class="check">✓</span><span class="label">${t.songRequests}</span><span class="value">${t.songsSet}</span>`
+    : `<span class="check skip">–</span><span class="label">${t.songRequests}</span>`
+      + `<span class="value">${t.songsSkipped} <button class="btn btn-ghost btn-small" onclick="goToStep('rewards')">${t.songsSetupBtn}</button></span>`;
+  const features = FEATURES.map(f => {
+    const ft = t.features[f.key];
+    return `<div class="feature-row">
+        <div class="feature-text"><strong>${ft.name}</strong><span>${ft.what}</span></div>
+        <div class="feature-links">
+          ${f.tab ? `<a class="btn btn-ghost btn-small" href="/dashboard${lang}#${f.tab}">${t.openTab}</a>` : ''}
+          <a class="btn btn-ghost btn-small" href="${docUrl(f.doc)}" target="_blank" rel="noopener">${t.howTo}</a>
+        </div>
+      </div>`;
+  }).join('');
   el.innerHTML = `
     <div class="done-icon">🎉</div>
     <div class="step-title" style="text-align:center">${t.title}</div>
@@ -1000,28 +1069,32 @@ function renderDone(el) {
       <div class="summary-item">
         <span class="check">✓</span>
         <span class="label">${t.twitchAccount}</span>
-        <span class="value">${state.displayName || t.connectedFallback}</span>
+        <span class="value">${esc(state.displayName || t.connectedFallback)}</span>
       </div>
-      <div class="summary-item">
-        <span class="check">✓</span>
-        <span class="label">${t.channelPointsRewards}</span>
-        <span class="value">點歌券 + 隨機點歌券</span>
-      </div>
-      <div class="summary-item">
-        <span class="check">✓</span>
-        <span class="label">${t.songListSheet}</span>
-        <span class="value">${state.songCol || t.configuredFallback}</span>
-      </div>
+      <div class="summary-item" id="done-songs">${songs}</div>
     </div>
     <div class="info-box green">
       <div class="info-label">${t.everyStreamTitle}</div>
       ${t.everyStreamBody}
     </div>
-    <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:20px;">
-      <a class="btn btn-green" href="/dashboard">${t.openDashboard}</a>
+    <div style="display:flex; gap:12px; flex-wrap:wrap; margin:20px 0 28px;">
+      <a class="btn btn-green" href="/dashboard${lang}">${t.openDashboard}</a>
       <button class="btn btn-ghost" onclick="goToStep('twitch-app')">${t.rerunSetup}</button>
     </div>
+    <div class="info-label">${t.featuresTitle}</div>
+    <div class="step-subtitle" style="margin-bottom:12px">${t.featuresSubtitle}</div>
+    <div class="feature-list">${features}</div>
   `;
+  // What's set up now (song requests may have just been done), and the version for the how-to links
+  Promise.all([api('GET', '/setup/api/status').catch(() => null), fetch('/api/version').then(r => r.json()).catch(() => null)])
+    .then(([status, v]) => {
+      const songsNow = !!(status && status.configured && status.configured.songs);
+      const version = (v && v.version) || '';
+      if (songsNow === state.songs && version === appVersion) return;
+      state.songs = songsNow;
+      appVersion = version;
+      if (STEPS[currentStep] === 'done') renderDone(document.getElementById('wizard-body'));
+    });
 }
 
 // ── Utilities ─────────────────────────────────────────────────────────────────

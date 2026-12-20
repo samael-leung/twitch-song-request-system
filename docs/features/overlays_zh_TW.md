@@ -10,8 +10,9 @@ EN／中文旁邊的「**🎨 外觀與疊加層**」，可以按「**複製**�
 | 歌單顯示層 | `/overlay/index.html` | 960 × 1470，縮小到 50% | 見下面 |
 | Clip Player | `/clip-player/index.html` | 1920 × 1080，全螢幕、最上層 | 見下面 |
 | 直播畫面上的聊天室 | `/overlay/chat.html?style=…` | 例如 960 × 1080，縮小到 50% | 見下面 |
-| 通知 | `/overlay/alerts.html?layout=…` | 800 × 600 或 1600 × 300，縮小到 50% | 「[🔔 通知](../tabs/alerts_zh_TW.md)」 |
-| 兌換特效 | `/overlay/reward-effects.html` | 1920 × 1080，全螢幕、最上層 | 「[🔔 通知](../tabs/alerts_zh_TW.md#兌換特效)」 |
+| 通知 | `/overlay/animation.html?m=alerts&layout=…` | 800 × 600 或 1600 × 300，縮小到 50% | 「[🔔 通知](../tabs/alerts_zh_TW.md)」 |
+| 兌換特效 | `/overlay/animation.html?m=effects` | 1920 × 1080，全螢幕、最上層 | 「[🔔 通知](../tabs/alerts_zh_TW.md#兌換特效)」 |
+| 自己做的動畫 | `/overlay/animation.html?m=…`（「🔔 通知」→ ⚙） | 1920 × 1080，全螢幕、最上層 | 「[🔔 通知](../tabs/alerts_zh_TW.md#第一次設定)」 |
 | 🎁 抽獎 | `/overlay/giveaway.html` | 1600 × 900，縮小到 50% | 「[🎁 抽獎](../tabs/giveaway_zh_TW.md#第一次設定)」 |
 | 休息中／準備中卡片 | `/overlay/break.html`（`?card=opening`） | 960 × 260，縮小到 50% | 見下面 |
 | 提詞機（平板，不是 OBS） | `/prompter` | | 「[🎤 雷虎練唱台](../tabs/leihu_zh_TW.md#-提詞機在平板上看歌詞和聊天室)」 |

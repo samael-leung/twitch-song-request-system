@@ -50,7 +50,7 @@ and the next song comes up.
 |---|---|
 | A **Windows** PC | The one you stream from |
 | A **Twitch account** with **Channel Points** | In the [Creator Dashboard](https://dashboard.twitch.tv) → Viewer Rewards → Channel Points, you can manage rewards |
-| A **Google account** | Your song list lives in Google Sheets. Use a **personal Gmail**: work or school accounts are often restricted |
+| A **Google account** | **For song requests only**: your song list lives in Google Sheets. Use a **personal Gmail**: work or school accounts are often restricted |
 | **OBS** or **Streamlabs** | What you already stream with |
 | Your phone | For Twitch two-factor authentication |
 
@@ -99,6 +99,10 @@ The folder should contain `start.bat`, `setup` and so on.
 
 Your song list is a **Google Sheet**. The system reads it every 5 minutes, so songs you add later show
 up without restarting anything.
+
+> Only want chat, alerts, giveaways, Leihu and the like, **no song requests**? Skip this chapter, and choose
+> **Skip for now** when the wizard asks "Set up song requests?". To add song requests later, press **Set up song
+> requests** in the dashboard's 🎵 Song Queue tab.
 
 ### 6-1. Start from the template
 
@@ -171,14 +175,24 @@ Every wizard step explains itself. These are the places people get stuck:
 You'll get a short code: enter it at **twitch.tv/activate** and click **Authorize**. The browser must be
 **signed in to the Twitch account you stream on**, not an alt.
 
-### Step 3 — Channel Points rewards
+With Twitch connected, setup is done: chat, alerts, giveaways, the bot and the rest work from here.
+
+### Set up song requests?
+
+![Set up song requests?](images/wizard-songs-choice-en.png)
+
+- **Set up song requests**: go on with "Song requests 1–6" below (you need the list from [chapter 6](#6-make-your-song-list))
+- **Skip for now**: straight to [the last page](#the-last-page--everything-else). Come back any time with **Set up
+  song requests** in the dashboard's 🎵 Song Queue tab
+
+### Song requests 1 — Channel Points rewards
 
 Choose **Create a new reward... (recommended)**, give it a name and a cost (e.g. Song Request 500,
 Random Song 300). You can change the cost on Twitch later.
 
-### Step 4 — Google account access
+### Song requests 2 — Google account access
 
-![Step 4](images/wizard-google-en.png)
+![Song requests 2](images/wizard-google-en.png)
 
 Here you create a "service account" in Google Cloud: a small account for programs, which only reads
 your song list. It looks technical, but it's just clicks, and it's **free**:
@@ -192,9 +206,9 @@ your song list. It looks technical, but it's just clicks, and it's **free**:
 
 > That .json file works like a key: **don't send it to anyone** or put it online.
 
-### Step 5 — Your song list
+### Song requests 3 — Your song list
 
-![Step 5](images/wizard-song-sheet-en.png)
+![Song requests 3](images/wizard-song-sheet-en.png)
 
 1. Go back to the Google Sheet from [chapter 6](#6-make-your-song-list)
 2. Click **Share** (top right) → paste the email the wizard shows (it ends in `iam.gserviceaccount.com`) → **Viewer**
@@ -202,24 +216,31 @@ your song list. It looks technical, but it's just clicks, and it's **free**:
 4. Copy the sheet's address (the whole URL in the address bar), paste it in the wizard → **Load Sheet**
 5. The wizard shows the first rows: **click which column is the title and which is the artist** (key is optional)
 
-### Steps 6 and 7 — optional
+### Song requests 4 and 5 — optional
 
 - **Tab-specific random rewards**: add one if you want e.g. "Random Japanese song" drawing from one tab only
 - **Request history**: records how often each song is requested and by whom, so the dashboard shows
   "last requested N days ago". Recommended: make a new blank sheet at [sheets.new](https://sheets.new) and share
   it with the same email, **as Editor this time**
 
-### Step 8 — Add to OBS
+### Song requests 6 — Add to OBS
 
 See the next chapter.
+
+### The last page — everything else
+
+It lists what's set up (with **Set up song requests** next to them if you skipped), and every other feature:
+Leihu, chat, the bot, alerts, rewards, giveaways, avatars, modes, mood requests, clips and rolls, and what's on
+stream. Each has **Open tab** and **How-to**: set them up when you want them; none needs the others.
 
 ---
 
 ## 8. Add it to OBS
 
-![Step 8](images/wizard-obs-en.png)
+![Song requests 6](images/wizard-obs-en.png)
 
-You add **two** Browser sources:
+You add **two** Browser sources (with song requests skipped, only ② the clip player). For the other overlays
+(alerts, giveaways, chat…), see [Overlays](features/overlays.md).
 
 **① Song list overlay** (what viewers see)
 
@@ -326,10 +347,10 @@ Then double-click `start.bat` as usual.
 | The wizard says the Client ID is invalid | Copy it again from your app's **Manage** page, with no extra spaces |
 | The authorization code expired | Click the button in the wizard again; finish within 30 minutes |
 | Google says **key creation is disabled** | You're on a work or school account its admin restricts. Start over with a **personal Gmail** |
-| The wizard says "Access denied" | The sheet isn't shared with the service account's email yet: see [Step 5](#step-5--your-song-list) |
+| The wizard says "Access denied" | The sheet isn't shared with the service account's email yet: see [Song requests 3](#song-requests-3--your-song-list) |
 | The wizard says it's an Excel file | Redo it with **Import** ([6-1](#6-1-start-from-the-template)), or in the sheet choose **File → Save as Google Sheets** |
 | The wizard says the Google Sheets API isn't switched on | In Google Cloud search "Google Sheets API" → **Enable**, wait a minute, try again |
-| Step 3 shows no rewards and can't create one | Your channel doesn't have Channel Points yet: see [chapter 2](#2-what-you-need) |
+| Song requests 1 shows no rewards and can't create one | Your channel doesn't have Channel Points yet: see [chapter 2](#2-what-you-need) |
 | The overlay in OBS is empty or doesn't update | Is the black window open? Double-click the source in OBS → **Refresh cache of current page** |
 | A viewer redeemed but nothing shows up | Is the black window open? Did they redeem the reward you picked in the wizard? |
 | Requests keep landing in Pending Review | The song may not be in your list, or the title is very different. Add it to the sheet; it's picked up within 5 minutes |

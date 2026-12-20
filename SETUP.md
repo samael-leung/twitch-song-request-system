@@ -47,12 +47,15 @@ at `http://localhost:3000/setup`. It walks you through everything in plain langu
 no terminal commands, no manual `.env` editing:
 
 1. Create a small Twitch app and paste in its Client ID
-2. Connect your Twitch account (enter a short code at twitch.tv/activate — no copy-pasting tokens)
-3. Create the 🎵 Song Request and 🎲 Random Song Channel Points rewards automatically
-4. Upload your Google **service account** key and pick your song-list sheet from a live preview
-5. (Optional) Create random-song rewards limited to one sheet tab (e.g. a random 日語 song)
-6. (Optional) Connect a history sheet to track requesters and request dates
-7. Add the OBS overlay and clip player to your scene
+2. Connect your Twitch account (enter a short code at twitch.tv/activate — no copy-pasting tokens).
+   That's all that's required: setup is done, and chat, alerts, giveaways and the rest work.
+3. **Set up song requests?** Yes, or skip for now (later: **Set up song requests** in the 🎵 Song Queue tab):
+   1. Create the 🎵 Song Request and 🎲 Random Song Channel Points rewards automatically
+   2. Upload your Google **service account** key and pick your song-list sheet from a live preview
+   3. (Optional) Create random-song rewards limited to one sheet tab (e.g. a random 日語 song)
+   4. (Optional) Connect a history sheet to track requesters and request dates
+   5. Add the song overlay and clip player to your scene
+4. The last page lists every other feature, with its dashboard tab and how-to page
 
 The wizard validates each step as you go and explains exactly what to do and why.
 If you're interrupted partway through, it picks up where you left off.
@@ -106,8 +109,9 @@ sizes: [Overlays](docs/features/overlays.md).
 | Song list | `/overlay/index.html` | 960 × 1470, scaled to 50% |
 | Clip player (`!so`, `!watch`, `!tk`, `!endingtk`) | `/clip-player/index.html` | 1920 × 1080, on top |
 | Chat on stream (optional) | `/overlay/chat.html?style=panel` (`bubble`, `list`, `row`) | e.g. 960 × 1080, scaled to 50% |
-| Alerts (optional) | `/overlay/alerts.html?layout=vertical` (or `horizontal`) | 800 × 600 (1600 × 300), scaled to 50% |
-| Reward effects (optional) | `/overlay/reward-effects.html` | 1920 × 1080, on top |
+| Alerts (optional) | `/overlay/animation.html?m=alerts&layout=vertical` (or `horizontal`) | 800 × 600 (1600 × 300), scaled to 50% |
+| Reward effects (optional) | `/overlay/animation.html?m=effects` | 1920 × 1080, on top |
+| Your own animations (optional) | 🔔 Alerts tab → ⚙ | 1920 × 1080, on top |
 | 🎁 Giveaway (optional) | `/overlay/giveaway.html` | 1600 × 900, scaled to 50% |
 | On break / Starting soon (optional) | `/overlay/break.html` (`?card=opening`) | 960 × 260, scaled to 50% |
 
@@ -175,9 +179,10 @@ vtuber-song-queue/
 ├── reward-takeovers.json     ← rewards handed over to the app (🎟️ Rewards tab)
 ├── stream-session.json       ← when the stream last went live (Chat tab, what to announce)
 ├── stream-modes.json         ← 🎛 modes
-├── alerts.json               ← 🔔 alert settings
-├── reward-effects.json       ← 🎟️ reward effects
-├── alert-media/              ← your alert and reward-effect pictures and sounds
+├── animations.json           ← 🎞️ animations: 🔔 alerts, 🎟️ reward effects and your own
+├── alerts.json               ← 🔔 alert settings before 2026.12-3 (read once, kept)
+├── reward-effects.json       ← 🎟️ reward effects before 2026.12-3 (read once, kept)
+├── alert-media/              ← your animations' pictures and sounds
 ├── bot.json                  ← 🤖 bot commands and timers
 ├── mood-tags.json            ← 🎭 songs' mood tags and the running cost
 ├── mood-picks.jsonl          ← 🎭 the pick log (viewers' words: don't share it)

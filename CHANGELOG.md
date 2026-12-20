@@ -1,3 +1,7 @@
+# 整合分支更新（2026-12-20）
+
+合併上游 2026.12-3（a8ac555），保留全部既有功能並加入新動畫系統；原有通知／兌換錄音、播放佇列與同時播放、舊網址與設定檔完整保留。新內建動畫範本預設關閉，避免重複播放、誤暫停或誤退原錄音兌換。修復啟動時先進設定精靈、完成設定後未補開獨立視窗：記住開窗請求，完成後以原語言／分頁及實際連接埠補開一次。雙向同步、配對、點歌者／KEY、Clip 取消暫停修正、舊 CLI 與修復 ZIP 保留。323 項測試及新舊音訊瀏覽器檢查通過，依賴鎖定版本不變。
+
 # 整合分支更新（2026-12-14）
 
 合併上游 2026.12-2（5acb007）：淘汰賽抽獎、背景音樂／對戰音效、獨立預演、揪團建議與事件宣讀修正。保留雙向同步、永久配對、點歌者／KEY、獨立視窗開啟、Clip 立即取消暫停、舊 CLI 設定、修復 ZIP 與全部既有功能。所有依賴鎖定版本不變，lockfile 僅更新應用程式版本。
@@ -30,6 +34,120 @@
 Versions are `YYYY.MM-W`: the year, the month (two digits) and which release weekend of that month it
 is, counted by its Saturday. A hotfix between weekends adds `.N` (`2026.11-1.1`). The version shows in
 the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action needed** before updating.
+
+---
+
+## 2026.12-3 — 2026-12-19
+
+### 繁體中文
+
+#### ⚠ 需要動手
+
+- **重新啟動**程式（關掉後再執行 `start.bat`／`start_zh.bat`），並重新整理控制台。
+  「🔔 通知」和「🎟️ 兌換特效」的設定會在啟動時自動搬到新的 🎞️ 動畫。
+- 在 OBS 裡**重新整理**抽獎、通知和兌換特效的瀏覽器來源（網址不用改）。
+- 想讓淘汰賽的換位次數最多 2 次：在「🎁 抽獎」的淘汰賽設定把「**換位：每張抽獎券一次，最多**」改成 2（已經在用的會保留原本的 3）。
+
+#### 新功能
+
+- **🏆 淘汰賽開始前的參賽名單**：按「🏆 開始淘汰賽」後，先像片尾名單一樣捲過所有參賽者和他們的抽獎券張數（多的在前），
+  讓觀眾確認自己有在裡面，然後才出現對戰表。超過 32 人會分欄，所以最多大約 20 秒；名單捲動時按「▶ Go for it!」會直接結束名單
+  （說明：[docs/tabs/giveaway_zh_TW.md](docs/tabs/giveaway_zh_TW.md#-淘汰賽)）。
+- **安裝精靈：點歌變成選用**：只有連接 Twitch 是必要的，接著精靈會問「**要設定點歌嗎？**」，可以「先跳過」。
+  只想用聊天室、通知、抽獎、雷虎練唱台這些功能，不需要 Google 帳號和歌單
+  （說明：[docs/STARTER_GUIDE_zh_TW.md](docs/STARTER_GUIDE_zh_TW.md#7-執行安裝精靈)）。
+  - 跳過點歌的話，「🎵 點歌佇列」上方會寫「**點歌還沒設定**」，按「**設定點歌 →**」就從點歌的部分繼續。
+  - 最後一頁列出其他每個功能，各有「**打開分頁**」和「**使用說明**」。
+  - 精靈的說明也更新了：Twitch 授權列出所有權限，點歌的步驟改叫「點歌 1～6」。
+- **🎞️ 動畫**：在「🔔 通知」分頁自己做動畫：在直播畫面上顯示圖片（PNG、GIF 或影片，可以加音效和文字），
+  觀眾兌換頻道點數、追隨、訂閱、贈訂、送小奇點、揪團，或經過幾秒後，就切換成另一個畫面。例如兌換「餵老虎」→ 吃東西
+  → 3 秒後吃飽了 → 兌換「摸摸頭」→ 回到待機。每個動畫有自己的 OBS 來源；編輯時會畫出狀態流程圖
+  （說明：[docs/tabs/alerts_zh_TW.md](docs/tabs/alerts_zh_TW.md)）。
+  - 每個動畫可以選**轉場**：彈出、淡入淡出、往上滑入，或「無」（直接切換，適合同一張圖的不同畫格）。
+    顯示方式可以是全畫面或通知卡片；卡片可以關掉外框和背景，只顯示圖片和文字。
+  - 目前的狀態沒有符合的切換條件時，兌換會退還點數；畫面還在播放時進來的會排隊等候。
+  - **目前沒有動畫用得到的兌換項目會在 Twitch 上暫停**，觀眾不會白花點數；用得到時自動開啟（只限點歌系統建立、只有動畫在用的項目，
+    你自己暫停的項目不會被打開）。
+  - 「🔔 通知」和「🎟️ 兌換特效」現在是內建的兩個動畫（結構固定），設定會自動搬過去（`alerts.json` 和
+    `reward-effects.json` 不會被改）。OBS 裡的來源不用改：舊的網址仍然可以用。
+  - 「🔔 通知」分頁變短了：每個動畫一行，「✎ 編輯」在那一行下面展開；網址和素材資料夾移到「⚙ 設定」。
+
+#### 改變
+
+- **兌換特效拿掉了「同時兩個」的設定**：一次播一個，新的兌換排隊等候，輪到它時再播（原本設成「一起播放」或「跳過新的」的，
+  都改成依序播放）。
+
+#### 修正
+
+- **🏆 淘汰賽換位置時，頭像外框看不清楚**：地圖和大表格上的外框加粗，一眼就看得出抽獎券多寡的顏色；
+  顏色的順序（橘 > 紫 > …）在按 Go for it! 之前就會顯示。
+- **🏆 換位次數的預設改成最多 2 次**（原本 3 次），Go for it! 才不會拖太久。只影響新安裝；已經在用的請看上面的「⚠ 需要動手」。
+- **🏆 先出手的人大多會輸**（觀眾發現的）：以前約 8 成的對戰是輸的人先出手，一看就知道結果。現在誰先出手是一半一半；
+  一擊必殺不變。結果本來就是公平抽出的，只有動畫會洩漏。
+- **換模式（例如唱歌 → 聊天）後，🎁 抽獎畫面和 🎞️ 動畫的提醒有時變成另一種語言**：現在一定照「直播畫面語言」，
+  中途改語言也會馬上換。提醒名字上方的小字（新追隨者、訂閱、揪團⋯）也跟著語言了。
+- **🎁 「⏹ 截止」太容易誤按**：截止後不能再開放，所以現在要按三下（「確定截止？」→「真的要截止？」）。
+
+### English
+
+#### ⚠ Action needed
+
+- **Restart** the app (close it, then run `start.bat` / `start_zh.bat`) and refresh the dashboard. 🔔 Alerts and
+  🎟️ Reward effects settings move over to the new 🎞️ Animations on start.
+- In OBS, **refresh** the giveaway, alerts and reward effects browser sources (their addresses stay the same).
+- For at most 2 swaps in tournaments: in 🎁 Giveaway's tournament settings, set **Swaps: one per ticket, at most** to 2
+  (an app already in use keeps its 3).
+
+#### What's new
+
+- **🏆 Who's in, before the tournament**: 🏆 Start first rolls everyone in the tournament and their tickets up the
+  screen like end credits (most first), so viewers can check they're in; then the map. More than 32 people use
+  columns, so it takes about 20 s at most; ▶ Go for it! during the roll ends it
+  ([docs/tabs/giveaway.md](docs/tabs/giveaway.md#-tournament)).
+- **Setup wizard: song requests are optional**: only connecting Twitch is required; then the wizard asks
+  **Set up song requests?**, and you can skip it. For chat, alerts, giveaways or Leihu alone, no Google account or
+  song list is needed ([docs/STARTER_GUIDE.md](docs/STARTER_GUIDE.md#7-run-the-setup-wizard)).
+  - With song requests skipped, the 🎵 Song Queue tab says **Song requests aren't set up yet**: **Set up song
+    requests →** goes on from the song part.
+  - The last page lists every other feature, each with **Open tab** and **How-to**.
+  - The wizard's text is up to date too: the Twitch step lists every permission, and the song steps are now
+    "Song requests 1–6".
+- **🎞️ Animations**: make your own moving pictures in the 🔔 Alerts tab: one picture at a time (PNG, GIF or video,
+  with a sound and words if you like) that changes when someone redeems a channel-point reward, follows / subs /
+  gifts / cheers / raids, or after a few seconds. E.g. redeem "Feed" → eating → full 3 seconds later → redeem "Pet" →
+  idle again. Each one has its own OBS source; the editor draws it as boxes and arrows
+  ([docs/tabs/alerts.md](docs/tabs/alerts.md)).
+  - Each one picks its **transition**: pop, fade, slide up, or none (an instant swap, for frames of one picture).
+    It shows over the whole scene or as an alert card; a card can turn off its outline and background, leaving just the
+    picture and words.
+  - A redemption with no way on from the state showing is refunded; one that comes while a state is still playing waits.
+  - **A reward no animation can use right now is paused on Twitch**, so viewers don't spend points for nothing; it comes
+    back on when one can (rewards the app made and only animations use; one you paused yourself stays paused).
+  - 🔔 Alerts and 🎟️ Reward effects are animations now too, and your settings move over by themselves (`alerts.json`
+    and `reward-effects.json` are left as they were). OBS sources don't need changing: the old addresses still work.
+  - 🔔 Alerts and 🎟️ Reward effects are the two built-in ones and keep their shape (no states to add or remove).
+  - The 🔔 Alerts tab is shorter: one line per animation, **✎ Edit** opens it under its line; addresses and the folder are in ⚙.
+
+#### Changed
+
+- **Reward effects lost the "Two at once" setting**: one at a time, and a new redemption waits its turn (ones set to
+  "play together" or "skip the new one" now play one after the other).
+
+#### Fixed
+
+- **🏆 Tournament: the ticket outline was hard to see while swapping**: on the map and the big grid the outline is now
+  thicker, so its colour (how many tickets) reads at a glance; the colour order (orange > purple > …) shows before
+  Go for it! too.
+- **🏆 Swaps are capped at 2 by default** (was 3), so Go for it! doesn't drag on. This is for new installs; an app
+  already in use keeps its setting (see **⚠ Action needed** above).
+- **🏆 The first to attack usually lost** (found by viewers): in about 8 of 10 fights the loser struck first, which gave the
+  result away. Now who strikes first is 50/50; one-hit kills are unchanged. The results were always drawn fairly; only
+  the animation gave them away.
+- **After a mode change (e.g. sing → chat), the 🎁 giveaway overlay and 🎞️ animation alerts could switch to the other
+  language**: they now always follow the overlay language, and change at once when you change it. The small line above
+  an alert's name (NEW FOLLOWER, SUBSCRIBER, RAID…) follows the language too.
+- **🎁 "⏹ Close entries" was easy to click by mistake**: a closed giveaway can't reopen, so it now takes three clicks
+  ("Close entries?" → "Really?").
 
 ---
 

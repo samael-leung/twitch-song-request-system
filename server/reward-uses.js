@@ -2,7 +2,7 @@
 // What each channel-point reward is for (the 🎟️ Rewards tab): one main use — 🎤 song request
 // (TWITCH_REWARD_ID, exactly one), 🎲 random song (TWITCH_RANDOM_REWARDS, each with the sheet tabs it
 // draws from), 👕 outfit in veadotube (OUTFIT_REWARDS) or in VTube Studio (VTS_OUTFIT_REWARDS, vts-outfits.js) or
-// 🎭 情境點歌 (MOOD_REWARDS, mood.js) — or none. A 🎟️ reward effect (reward-effects.js) can be
+// 🎭 情境點歌 (MOOD_REWARDS, mood.js) — or none. A 🎟️ reward effect (animations.js) can be
 // added to any reward, with a main use or without. The main use alone marks a redemption done or
 // refunds it; without one, the effect does.
 //

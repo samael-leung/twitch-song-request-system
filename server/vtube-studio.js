@@ -5,7 +5,7 @@
 // with it the app connects again by itself whenever VTS is running (tried every few seconds). A token VTS no
 // longer takes (access revoked in VTS) is dropped: ▶ Connect asks again.
 //
-// What it does, for the 🐯 Avatars tab (its VTube Studio page) and the 🎟 reward effects (reward-effects.js):
+// What it does, for the 🐯 Avatars tab (its VTube Studio page) and the 🎞️ animations (animations.js):
 // the current model's hotkeys (press one), its expressions (on / off), the models (load one). The lists are
 // read again when VTS says a model loaded or a hotkey was pressed, and now and then (expressions that turn
 // themselves off, hotkeys edited in VTS).

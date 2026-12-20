@@ -1,5 +1,5 @@
-// shared/loudness.js — every sound file plays at the same loudness: the overlays (alerts.html,
-// reward-effects.html) measure a file the first time it plays (EBU R128 / ITU BS.1770, the way
+// shared/loudness.js — every sound file plays at the same loudness: the overlays (animation.html,
+// giveaway.html) measure a file the first time it plays (EBU R128 / ITU BS.1770, the way
 // ffmpeg's loudnorm does) and bring it to TARGET; a quiet file with sharp peaks goes through a short
 // look-ahead limiter, so it can be raised without clipping. The streamer's volume slider is on top.
 // The files themselves are not changed. The maths runs in Node too (test/loudness.test.js).

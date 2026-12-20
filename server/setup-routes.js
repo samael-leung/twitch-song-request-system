@@ -9,6 +9,7 @@ const path = require('path');
 const { google } = require('googleapis');
 const { ensureFreshToken, reconnect: reconnectTwitch } = require('./twitch');
 const { message } = require('./messages');
+const setupState = require('./setup-state');
 
 const ENV_PATH = path.join(__dirname, '..', '.env');
 const PROGRESS_PATH = path.join(__dirname, '..', 'setup-progress.json');
@@ -92,6 +93,7 @@ router.get('/status', (req, res) => {
     configured: {
       twitch: !!(env.TWITCH_CLIENT_ID && env.TWITCH_USER_ACCESS_TOKEN && env.TWITCH_BROADCASTER_ID),
       rewards: !!(env.TWITCH_REWARD_ID && env.TWITCH_RANDOM_REWARDS),
+      songs: setupState.songsReady(env),   // 點歌 is set up: the reward and the sheet (optional since 2026.12-3)
       sheets: !!(env.GOOGLE_SHEET_ID && env.SHEET_SONG_COLUMN),
       history: !!env.HISTORY_SHEET_ID,
     },

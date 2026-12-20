@@ -54,6 +54,7 @@ vtuber-song-queue/
 │   ├── clip-level.js      Clips' talking level (median ebur128 short-term, silence out) on /api/clip-stream's buffer → X-Clip-Gain-Db (to -18 LUFS);
 │   │                      the clip player adds the gain + compressor + limiter (Web Audio). CLIP_LEVEL=0 off
 │   ├── setup-routes.js    All /setup/api/* endpoints for the web setup wizard
+│   ├── setup-state.js     What setup has done, from .env: twitchReady (required), sheetReady, songsReady (optional)
 │   ├── request-guard.js   Blocks cross-site and DNS-rebinding requests (HTTP + WebSocket)
 │   ├── sheets.js          Reads song list from Google Sheets, caches to song-cache.json
 │   ├── matcher.js         Fuse.js fuzzy matching with AUTO_ACCEPT_THRESHOLD
@@ -104,6 +105,8 @@ vtuber-song-queue/
 │                          field (the "closing time cleared on first pick" bug); entries are ticked (gvView.picked)
 │                          and removed by one ↩ Remove n (DELETE per entry), no per-row button; sorted newest first or
 │                          by name (gvSorted: zh-Hant collation, then ticket kind, then time; localStorage gv_sort)
+│                          Danger buttons confirm in the button: data-sure (+ data-sure2 = one more click; ⏹ Close takes
+│                          three, it can't reopen); a click within 500 ms of the last step is ignored, 4 s resets it
 │                          🧪 Dry run (dryStart / dryStep / dryStop): one prize on a structuredClone of the giveaway
 │                          (id 'dry', that prize's rounds dropped), run { test: true, dry: true } for 🏆 (runOf('dry'));
 │                          putStage(run, s) sends a dry run's stage only to preview sockets (deps.toPreview,
@@ -126,14 +129,20 @@ vtuber-song-queue/
 │                          the champion ends up about as likely as their ticket share), build (the whole field;
 │                          over 32 a 64/128 map), prelim (at lock(): its early rounds become the preliminary, the rest the
 │                          map of 32), swaps, play, known (who is out), places (out in the same round shares one; more tickets first), untilClear (a tie breaker's rounds). giveaway.js
-│                          runs it: cupStart / cupGo (Go for it! on the whole field: the overlay shows a grid of pairs
+│                          runs it: cupStart (first the entry roll: cup.roll { at, ms, cols } by ROLL, everyone and their
+│                          tickets rolling up like end credits; rollEnded by timer, cupGo / cupNext end it) /
+│                          cupGo (Go for it! on the whole field: the overlay shows a grid of pairs
 │                          over 32) / cupNext (the preliminary on stream first: prelimShow, PRE timing, 8 fights a batch,
 │                          ▶ skips it; then the players' intro) / cupTie (a shared place across the
 │                          prizes fights again) / cupDrop, timers resumed after a restart; the overlay is overlay/giveaway-games/tournament.js
+│                          (its scriptOf acts each fight out: who strikes first is a seeded fair coin, so the first blow
+│                          is no tell; a test in giveaway-cup.test.js cuts scriptOf out of the file and checks it)
 │   ├── giveaway-check.js  🎁 A viewer's groups from Helix (followers, subscriptions, vips, moderators — moderation:read), cached 5 min; avatarsOf
 │                          (overlay/giveaway.html: panel, draw, card, winners — giveaway-subscribe; games in
 │                          overlay/giveaway-games/*.js register { id, maxPeople, play(box, round, ctx) } and must
-│                          land on round.winner; they set box.dataset.landed for tests)
+│                          land on round.winner; they set box.dataset.landed for tests). It fetches /api/settings (the
+│                          language) before giveaway-subscribe on every connect, and reloads if the language changes
+│                          after it drew a stage (OBS reloads it on a scene switch; drawn in English it stayed so)
 │   ├── mood.js            🎭 情境點歌: Claude (Opus 5.5, @anthropic-ai/sdk, ANTHROPIC_API_KEY) picks a song for a viewer's
 │                          mood (MOOD_REWARDS); waits in Pending Review (entry.mood) until the streamer sends it (queued +
 │                          line posted), 🔁 / ✕; mood tags from Leihu lyrics via a Message Batch, mood-tags.json; logPick → mood-picks.jsonl (lines
@@ -156,8 +165,8 @@ vtuber-song-queue/
 │                          Each reward (VTS_OUTFIT_REWARDS [{ id, mode, hotkey }]): hotkey (its own, at once) / pick (the
 │                          pick card shared with outfits.js, the older one first) / wheel (giveaway.showWheel, pressed when
 │                          shown). Can't go → waits on the card. Pressed → done; time limit presses the ⭐ default
-│   ├── alerts.js          🔔 Alerts from chat-log records (follow / sub / gift / cheer / raid); alerts.json
-│   ├── reward-effects.js  🎟️ Reward effects: a reward plays sounds / a picture (queue, pause, done / refund); reward-effects.json.
+│   ├── animations.js      🎞️ Animations: state machines (states = picture / sound / words; rows = reward or event → state; timed moves);
+│   │                      🔔 alerts and 🎟️ reward effects are two built-in machines; queue, pause, done / refund; animations.json
 │                          An effect can press a VTS hotkey (vts, vtsName, vtsBack); hotkey only = no overlay message,
 │                          over after `seconds`, refunded while VTS isn't connected
 │   ├── reward-uses.js     🎟️ Rewards tab: each reward's main use (song / random + tabs / outfit, in .env); moved() for takeovers
@@ -174,11 +183,12 @@ vtuber-song-queue/
 │                          (Theme.apply / scale / nameColor; ?theme= on an overlay URL), loudness.js
 │                          (the overlays even out every sound file to −16 LUFS as it plays; maths tested in Node)
 ├── dashboard/i18n-dashboard.js, i18n-links.js, i18n-prompter.js   Page strings, EN + zh-TW
-├── setup/                 Web setup wizard (index.html, setup.css, setup.js, i18n.js — EN + zh-TW)
+├── setup/                 Web setup wizard (index.html, setup.css, setup.js, i18n.js — EN + zh-TW); Twitch required, 點歌 optional
 ├── overlay/index.html     OBS Browser Source — song queue, in the overlay theme (Neon: cyberpunk dark/neon)
 ├── overlay/chat.html      OBS Browser Source — the chat on stream (?style=panel | bubble | list | row)
-├── overlay/alerts.html    OBS Browser Source — 🔔 alerts, one at a time (?layout=vertical 800×600 | horizontal 1600×300)
-├── overlay/reward-effects.html  OBS Browser Source — 🎟️ reward effects over the whole scene (1920×1080)
+├── overlay/animation.html OBS Browser Source — one 🎞️ animation (?m=<id>): scene look 1920×1080, or alert card
+│                          (?layout=vertical 800×600 | horizontal 1600×300); alerts.html / reward-effects.html open it.
+│                          Like giveaway.html: /api/settings before anim-subscribe, reload on a language change once drawn
 ├── overlay/break.html     OBS Browser Source — "休息中 / ON BREAK" card; ?card=opening "準備中 / STARTING SOON" (?min=N / ?at=HH:MM count down)
 ├── dashboard/index.html   Streamer control panel — tabs (Song Queue: 2×2 panels, drag/drop, history, manual add; Leihu; Chat), ⚙ per tab
 ├── dashboard/links.html   YouTube link finder review page
@@ -206,7 +216,7 @@ vtuber-song-queue/
 
 **Never commit** (all gitignored): `.env`, `google-credentials.json`, `song-cache.json`,
 `setup-progress.json`, `queue-state.json`, `song-links.json`, `leihu-home.json`, `chat-logs/`, `link-search.json`, `package-lock.json`,
-`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `stream-modes.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`, `giveaways.json`,
+`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `stream-modes.json`, `animations.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`, `giveaways.json`,
 `reward-effects.json`, `alert-media/`, `logs/`, `.env` backups.
 `setup-progress.json`, `queue-state.json` and `package-lock.json` contain personal info.
 
@@ -254,16 +264,37 @@ vtuber-song-queue/
   and the app's own PATCH response
 - Each reward's main use is reward-uses.js (`useOf` = `roleOf`): one of TWITCH_REWARD_ID (always one: `change`
   refuses to take it away, choosing 🎤 elsewhere moves it), TWITCH_RANDOM_REWARDS, OUTFIT_REWARDS, VTS_OUTFIT_REWARDS. A 🎟️ effect
-  (reward-effects.json) can sit on any reward; with a main use, reward-effects.js only plays (`settleIfOurs`):
-  done / refund is the main use's
+  (a state of the 🎟️ Reward effects animation) or any animation row can use any reward; with a main use, animations.js
+  only plays (`report` → `hasMainUse`): done / refund is the main use's
 - Takeover of a reward made on Twitch (🎟️ Rewards tab): `startTakeover` creates a
   disabled copy (`copyOf`: cost, prompt, color, text input, skip-queue, limits, cooldown — the icon
   can't be set by apps) named `<title> (new)` (titles must be unique). The streamer deletes the
   original on Twitch; `channel.channel_points_custom_reward.remove` (or "I've deleted it", or
   `listRewards` noticing it's gone) runs `finishTakeover`: the copy gets the original's title and
-  enabled / paused state, and its use (`reward-uses.moved`) and effect (`reward-effects.moveReward`) switch to it.
+  enabled / paused state, and its use (`reward-uses.moved`) and animation rows (`animations.moveReward`) switch to it.
   reward-takeovers.json keeps finished ones so ending-credits.js still counts the old ID as song
   requests. `cancelTakeover` deletes the copy
+
+### 🎞️ Animations (animations.js, overlay/animation.html, the 🔔 Alerts tab)
+- A machine: states (picture / sounds / words / place / size / VTS hotkey / `after`) and rows (`reward` or `event` + `min` →
+  state), checked top-down, first match wins. `after: { seconds, to }` = moves on by itself (0 = when the overlay says its
+  sound / video ended, fallback 70 s); `after: null` = stays. Look: `scene` (1920×1080, place/size) or `card` (the old alert
+  card, ?layout=; any custom machine, alerts always card, effects always scene). `frame: false` = a card without its
+  outline / background (.alert.plain: picture + words only). `transition` per machine:
+  pop / fade / slide / none (rewards: syncRewards pauses on Twitch the app-made, animation-only rewards no machine (not off) can use from its current state or where a timed state settles, and unpauses only the ones it paused (data.pausedRewards); 300 ms debounce, appRewards() = redemptions.manageableRewards() for the live paused state; tests / test pages leave setPaused unwired. none: swapTo puts the new state in hidden, waits for its picture (img.decode / video loadeddata, at most 4 s), then shows it and removes the old one in the same animation frame — never blank, never both; edits / reconnects (resume) swap the same way; the card look stacks cards in one grid cell so a hidden or leaving card never pushes the shown one aside). One state at a time per machine ("play together" was dropped, 2026.12-3).
+- Built-ins: `alerts` (idle → event rows → kind states → idle; big version = its own state with a higher `min` row above)
+  and `effects` (idle → reward rows → one state per reward). Made the first time from alerts.json / reward-effects.json
+  (read only, kept: master still works with them); names are stored empty and the dashboard words them in its language.
+  Their shape is fixed (`fixedShape`): same states, rows, targets and look; only each state's look / sounds / seconds and
+  each row's on / min change. States come and go only through the 🎟️ Rewards tab (attach / detach). The dashboard shows
+  them without diagram, ＋ state or rows: each state with the row that leads to it ("Shows on …", from).
+- The editor opens inside its machine's line (`.an-editor`); status pushes redraw only the line heads.
+- A redemption reaching a machine: a row from the current state → move; none and the state is timed → waits
+  its turn, none and it stays → refund. Held (paused, a mode's ⏸ when `modePause`, no overlay open) →
+  waits (20 max; events dropped after 2 min). Done when the state it led to ends (a resting one: at once). One redemption
+  in several machines: a claim counts them down — done if any played it, else refund; a main use settles it instead.
+- Overlays subscribe with `{type: 'anim-subscribe', machine}` and get what shows now (`resume`, no sound); they report
+  `anim-ended` for "when its sound ends" states. Restart = every machine at its start state.
 
 ### Queue state (queue.js)
 - `nowPlaying`, `queue[]`, `playedSongs[]`, `pending[]` (weak/unmatched requests for review)
@@ -687,16 +718,15 @@ register it in index.js.
 | POST | `/api/vts/outfits/drop` | `{ id, refund }` — refund a waiting redemption, or just close its card |
 | POST | `/api/vts/outfits/keep` | Stop the time limit |
 | POST | `/api/vts/outfits/settings` | `{ clothes?: [{ id, name }], default?: cloth id or '', minutes?, reward?: { id, mode?: hotkey/pick/wheel, hotkey? } }` (VTS_OUTFIT_* in .env) |
-| GET | `/api/alerts` | 🔔 Per-kind settings (sound '@default' = defaultSound), alert-media files and folder, the latest alerts (alerts.js) |
-| POST | `/api/alerts/settings` | `{ defaultSound?, kinds?: { follow?: { on?, min?, seconds?, image?, sound?, volume?, bigAt?, bigSeconds?, bigImage?, bigSound? } } }` |
-| POST | `/api/alerts/test` | `{ kind, big? }` — a made-up alert on stream only |
-| POST | `/api/alerts/replay` | `{ id }` — show a recent alert again |
-| POST | `/api/alerts/skip` | End the alert showing now |
-| GET | `/api/reward-effects` | 🎟️ `{ state, together, volume, effects, modePaused, overlays, playing, queue, sounds, pictures, folder }` (reward-effects.js) |
-| POST | `/api/reward-effects/settings` | `{ state?: on/paused/off, together?: queue/overlap/skip, volume?, effects?: [{ rewardId, title, on, sounds, image, place, size, seconds, volume, showName, vts, vtsName, vtsBack }] }` |
-| POST | `/api/reward-effects/test` | `{ rewardId }` — plays it on stream only |
-| POST | `/api/reward-effects/skip` | End the ones playing (done) |
-| POST | `/api/reward-effects/clear` | Refund the waiting ones |
+| GET | `/api/animations` | 🎞️ `{ defaultSound, folder, modePaused, sounds, pictures, machines: [{ …machine, live: { current, overlays, held, queue, recent } }] }` (animations.js) |
+| POST | `/api/animations/settings` | `{ defaultSound? }` ('' none, '@chime', a sound file) |
+| POST | `/api/animations/machine` | A machine, whole or in part: `{ id?, name?, look: scene/card (custom only), frame, transition: pop/fade/slide/none, state: on/paused/off, modePause, volume, start, states: [{ id, name, picture ('' / '@reward' / file), sounds ('@default' / '@chime' / files), words: none/name/alert/alertBig, place, size, volume, vts, vtsName, vtsBack, after: { seconds (0 = when its sound ends), to } | null, rows: [{ on, reward+title | event+min, to }] }] }`; no id = a new one |
+| POST | `/api/animations/delete` | `{ id }` (not the built-in two) |
+| POST | `/api/animations/test` | `{ id, state }` — shows that state now with a made-up viewer, on stream only |
+| POST | `/api/animations/replay` | `{ id, recent }` — a recent one again (as a test) |
+| POST | `/api/animations/skip` | `{ id }` — the timed state showing ends now (its redemption is done) |
+| POST | `/api/animations/clear` | `{ id }` — refund the waiting ones |
+| GET | `/api/animations/icon/:id` | A reward's icon on Twitch (the picture '@reward'), fetched once |
 | GET | `/api/logs` | `{ folder }` — this run's log folder (app-log.js) |
 | POST | `/api/logs/open` | Opens this run's log folder in File Explorer on the PC |
 | GET | `/api/chat/days` | Days with a chat log, newest first |
@@ -845,7 +875,7 @@ See `.env.example` for full descriptions.
 - Don't add tests that load `queue.js` or `sheets.js` unstubbed from the repo root: they write
   `queue-state.json` / `song-cache.json` there. Tests point `LEIHU_LINKS_FILE` at a temp file so
   `song-links.json` is never touched; likewise `QUEUE_STATE_FILE`, `CHAT_LOG_DIR`, `ENDING_CREDITS_FILE`,
-  `REWARD_TAKEOVERS_FILE`, `STREAM_SESSION_FILE`
+  `REWARD_TAKEOVERS_FILE`, `STREAM_SESSION_FILE`, `ANIMATIONS_FILE` (+ `ALERTS_FILE`, `REWARD_EFFECTS_FILE`, `ALERT_MEDIA_DIR`)
 
 ---
 
@@ -859,10 +889,21 @@ See `.env.example` for full descriptions.
 
 ## Setup wizard (setup/ + server/setup-routes.js)
 
-Built for non-technical streamers. When `.env` is incomplete, `/` redirects to `/setup`.
-Steps: welcome → Twitch app (Client ID) → Twitch authorization (device code) → rewards →
-Google credentials (drag in JSON) → song sheet (paste URL, click columns) → per-tab random
-rewards → history sheet (optional) → OBS instructions → done.
+Built for non-technical streamers. Until Twitch is set up, `/` redirects to `/setup`.
+Steps: welcome → Twitch app (Client ID) → Twitch authorization (device code) → **「要設定點歌嗎？」**
+(songs-choice: set up now, or skip to done) → rewards → Google credentials (drag in JSON) → song sheet
+(paste URL, click columns) → per-tab random rewards → history sheet (optional) → OBS instructions → done.
+
+- **Only Twitch is required** (server/setup-state.js: twitchReady = Client ID + broadcaster ID + token). Once
+  it's there, isSetupComplete() is true and the app connects to Twitch, with no sheet or 點歌 reward; the
+  song list is empty until a sheet is set, and a sheet saved later is read at once (activateServiceIfReady).
+  Song requests are set up when songsReady (TWITCH_REWARD_ID + sheet); /setup/api/status gives it as
+  `configured.songs`
+- `/setup?songs=1` (the 🎵 tab's 「點歌還沒設定 → 設定點歌」 card, shown while !configured.songs) starts at the first
+  song step not done (rewards, else Google credentials). Plain `/setup` after Twitch and before songs:
+  the songs-choice page. The song steps are titled 「點歌 1–6」 / "Song requests 1–6"
+- The done page: Twitch ✓, 點歌 set or 「設定點歌 →」, and FEATURES (setup.js): one line per other feature with
+  "open this tab" (/dashboard#<tab>) and "how-to" (docs on GitHub at this copy's tag, like the dashboard's ❓)
 
 - Progress resumes from what `.env` already has (`/setup/api/status`); if only the Twitch
   tokens are missing it jumps straight to re-authorization. `/setup?reauth=1` does the same for a

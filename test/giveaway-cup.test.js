@@ -433,6 +433,27 @@ test('🏆 previous winners can be kept out', async () => {
   assert.ok(!v.people.some(x => x.id === round.userId));
 });
 
+test('🏆 the entry roll: on Start, everyone with their tickets; it ends by itself or with Go for it!', async () => {
+  setup();
+  const { g, p } = await keywordCup(8);
+  await gv.cupStart(g.id, p.id);
+  let v = get(g.id).cups[p.id];
+  assert.deepStrictEqual([v.phase, v.rolling], ['map', true]);
+  const roll = fake.stages[fake.stages.length - 1].cup.roll;
+  assert.deepStrictEqual([roll.cols, roll.ms], [1, 6000 + 8 * 450], '8 people: one column');
+  gv.cupGo(g.id, p.id);   // pressed during the roll: it ends
+  v = get(g.id).cups[p.id];
+  assert.deepStrictEqual([v.phase, v.rolling], ['go', false]);
+  assert.strictEqual(fake.stages[fake.stages.length - 1].cup.roll, undefined);
+  gv.cupDrop(g.id, p.id);
+  // left alone: it ends by itself
+  const again = await keywordCup(4);
+  fake.instant = true;
+  await gv.cupStart(again.g.id, again.p.id);
+  await tick();
+  assert.strictEqual(get(again.g.id).cups[again.p.id].rolling, false);
+});
+
 test('🏆 the players’ intro: ▶ Next skips it; after a preliminary, who each one beat', async () => {
   setup();
   const { g, p } = await keywordCup(8);
@@ -584,4 +605,27 @@ test('🏆 🔊 every fight sound can be built in, none or a file in alert-media
   gv.updateSettings({ overlay: { sounds: { clash: 'punch.mp3', whoosh: '' } } });
   assert.deepStrictEqual([gv.stageView().settings.sounds.clash, gv.stageView().settings.sounds.whoosh], ['punch.mp3', '']);
   assert.throws(() => gv.updateSettings({ overlay: { sounds: { ko: 'nope.mp3' } } }));
+});
+
+// The overlay's fight scripts (overlay/giveaway-games/tournament.js scriptOf, cut out of the page's code)
+test('🏆 the first blow is no tell: the winner strikes first about half the time, for every kind of fight', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../overlay/giveaway-games/tournament.js'), 'utf8');
+  const cut = (a, b) => { const i = src.indexOf(a); return src.slice(i, src.indexOf(b, i)); };
+  const { scriptOf } = new Function(cut('  function rng(str)', '  // { type, ko') + cut('  function scriptOf(', '  function setHp(') + '; return { scriptOf };')();
+  for (const [hint, final] of [['close', false], ['upset', false], ['far', false], [null, false], ['close', true]]) {
+    let winner = 0, n = 0;
+    for (let i = 0; i < 4000; i++) {
+      const S = scriptOf(`a${i}|b|${hint}${final}`, 7000, final, hint);
+      if (S.type === 'oneShot') continue;   // one strike, the winner's: it shows the result anyway
+      const first = S.moves.find(m => m.kind !== 'pause');
+      if (!first || first.kind === 'clash') continue;
+      n++;
+      if (first.by === 'W') winner++;
+      if (S.type === 'seesaw' && S.moves.length > 1 || S.type === 'comeback') {
+        assert.ok(S.moves.some(m => m.by === 'L' && ['tackle', 'crit', 'combo'].includes(m.kind)), `${S.type}: the loser lands one`);
+      }
+    }
+    const share = winner / n;
+    assert.ok(share > .44 && share < .56, `${hint}${final ? ' final' : ''}: the winner first ${Math.round(share * 100)}%`);
+  }
 });

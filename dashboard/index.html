@@ -844,33 +844,72 @@
   .picker-item .st { color: var(--text-dim); font-size: calc(12px * var(--ts)); white-space: nowrap; }
   .picker-actions { display: flex; gap: 8px; justify-content: flex-end; }
 
-  /* 🔔 Alerts tab */
-  .al-kinds { display: flex; flex-direction: column; gap: 8px; }
-  .al-kind { background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
-  .al-kind.off { opacity: .6; }
+  /* 🔔 Alerts tab: 🎞️ animations (shared rows: .al-row; on / pause / off: .fx-state; sound chips: .fx-chip) */
   .al-row { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; font-size: 13px; color: var(--text-dim); }
   .al-row label { display: inline-flex; align-items: center; gap: 5px; }
-  .al-row .al-name { min-width: 150px; font-size: 14px; color: var(--text); }
   .al-row .modes-input { max-width: 190px; font-size: 12px; }
   .al-row .btn { font-size: 12px; padding: 3px 10px; margin-left: auto; }
-  .al-default { margin-bottom: 8px; }
-  .al-default .modes-input { max-width: 260px; }
-  .al-big { padding-left: 22px; border-top: 1px dashed var(--border); padding-top: 6px; }
-  .al-row .btn + .btn { margin-left: 0; }
+  .al-row .btn + .btn, .fx-state .btn { margin-left: 0; }
   .fx-state { display: inline-flex; gap: 4px; }
-  .fx-state .btn { margin-left: 0; }
   .fx-state .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--text-strong); background: rgba(var(--accent-rgb), 0.18); }
   .fx-sounds { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .fx-chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--border); border-radius: 10px; padding: 1px 2px 1px 8px; font-size: 12px; color: var(--text); }
-  .fx-icon { vertical-align: middle; border-radius: 4px; }
   .fx-chip button { background: none; border: 0; color: var(--text-dim); cursor: pointer; font-size: 11px; padding: 0 4px; }
   .fx-note { font-size: 12px; color: var(--text-dim); }
-  .fx-note.warn, .fx-status.warn { color: var(--warn); }
-  .fx-status { font-size: 13px; color: var(--text-dim); margin: 6px 0; }
-  .al-recent { display: flex; flex-direction: column; gap: 4px; }
-  .al-recent-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-  .al-recent-row .st { color: var(--text-dim); font-size: 12px; }
-  .al-recent-row .btn { font-size: 12px; padding: 2px 9px; margin-left: auto; }
+  .fx-note.warn { color: var(--warn); }
+  .an-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .an-top h3 { margin-right: auto; }
+  .an-list { display: flex; flex-direction: column; gap: 6px; }
+  .an-line { background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; display: flex; flex-direction: column; gap: 4px; }
+  .an-line.off { opacity: .6; }
+  .an-line.open { border-color: var(--accent); }
+  .an-name { font-size: 14px; color: var(--text); min-width: 120px; }
+  .an-now { flex: 1; min-width: 160px; }
+  .an-now .warn { color: var(--warn); }
+  .an-thumb { width: 30px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; background: var(--bg); font-size: 18px; overflow: hidden; }
+  .an-thumb img { width: 100%; height: 100%; object-fit: contain; }
+  .an-recent { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 38px; }
+  .an-chip { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--border); border-radius: 10px; padding: 0 2px 0 8px; font-size: 12px; color: var(--text); }
+  .an-chip i { color: var(--text-dim); font-style: normal; }
+  .an-chip button { background: none; border: 0; color: var(--accent); cursor: pointer; font-size: 12px; padding: 0 4px; }
+  .an-editor { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--border); padding-top: 8px; margin-top: 2px; }
+  .an-editor[hidden] { display: none; }
+  .an-editor .an-mname { max-width: 220px; font-size: 14px; }
+  .an-in { color: var(--text); }
+  .an-diagram { overflow-x: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; }
+  .an-diagram svg { display: block; }
+  .an-node rect { fill: var(--bg-card); stroke: var(--border); stroke-width: 1.5; }
+  .an-node { cursor: pointer; }
+  .an-node:hover rect, .an-node:focus rect { stroke: var(--info); }
+  .an-node.open rect { stroke: var(--accent); }
+  .an-node.cur rect { stroke: var(--good); stroke-width: 3; }
+  .an-node.start rect { stroke-dasharray: 5 3; }
+  .an-node.cur.start rect { stroke-dasharray: none; }
+  .an-nname { fill: var(--text); font-size: 13px; font-family: var(--font-body); }
+  .an-nsub { fill: var(--text-dim); font-size: 11px; font-family: var(--font-body); }
+  .an-edge { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: .8; }
+  .an-edge.timed { stroke: var(--text-dim); stroke-dasharray: 4 3; }
+  .an-arrowhead { fill: var(--accent); }
+  .an-elabel { fill: var(--text); font-size: 11px; font-family: var(--font-body); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+  .an-states { display: flex; flex-direction: column; gap: 4px; }
+  .an-state { border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); }
+  .an-state.cur { border-left: 3px solid var(--good); }
+  .an-state.off { opacity: .6; }
+  .an-state.open { border-color: var(--accent); }
+  .an-state-head { display: flex; align-items: center; gap: 10px; padding: 5px 8px; cursor: pointer; font-size: 13px; color: var(--text-dim); }
+  .an-state-head .btn { font-size: 12px; padding: 2px 9px; }
+  .an-sname { color: var(--text); min-width: 100px; }
+  .an-sname i { font-style: normal; font-size: 11px; color: var(--accent); }
+  .an-sname i.cur { color: var(--good); }
+  .an-ssum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .an-body { display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 10px; border-top: 1px dashed var(--border); }
+  .an-rows { display: flex; flex-direction: column; gap: 4px; }
+  .an-rows-title { font-size: 12px; color: var(--accent); letter-spacing: 1px; }
+  .an-row.off { opacity: .6; }
+  .an-rows > .btn { align-self: flex-start; font-size: 12px; padding: 3px 10px; }
+  .an-cfg-name { font-size: 13px; color: var(--text); margin-top: 6px; }
+  @media (max-width: 640px) { .an-recent { padding-left: 0; } .an-now { min-width: 100%; order: 5; } }
+
 
   /* 👕 Outfits: the tab, and the pick card that pops up on any tab for a waiting redemption */
   .outfit-grid { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -970,6 +1009,11 @@
   .sing-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 16px;
     background: color-mix(in srgb, var(--warn) 18%, var(--bg-panel)); border-bottom: 2px solid var(--warn); color: var(--text); }
   .sing-warn[hidden] { display: none; }
+  .songs-setup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 16px 0; padding: 12px 16px;
+    border: 1px dashed var(--border); border-radius: 8px; background: var(--bg-panel); }
+  .songs-setup[hidden] { display: none; }
+  .songs-setup-text { flex: 1 1 18em; color: var(--text); }
+  .songs-setup .btn { text-decoration: none; }
   .sing-warn .sing-warn-text { flex: 1 1 18em; font-weight: 600; }
   /* What a mode holds (top bar): "⏸ N waiting", the list under it */
   .held-box { position: relative; }
@@ -1122,6 +1166,35 @@
   .mode-card .btn.sure { color: var(--danger); border-color: rgba(var(--danger-rgb), 0.5); }
   .mode-chat { flex: 1; min-width: 200px; }
   .mode-foot { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* 🔔 Alerts tab */
+  #legacy-notifications .al-kinds { display: flex; flex-direction: column; gap: 8px; }
+  #legacy-notifications .al-kind { background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+  #legacy-notifications .al-kind.off { opacity: .6; }
+  #legacy-notifications .al-row { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; font-size: 13px; color: var(--text-dim); }
+  #legacy-notifications .al-row label { display: inline-flex; align-items: center; gap: 5px; }
+  #legacy-notifications .al-row .al-name { min-width: 150px; font-size: 14px; color: var(--text); }
+  #legacy-notifications .al-row .modes-input { max-width: 190px; font-size: 12px; }
+  #legacy-notifications .al-row .btn { font-size: 12px; padding: 3px 10px; margin-left: auto; }
+  #legacy-notifications .al-default { margin-bottom: 8px; }
+  #legacy-notifications .al-default .modes-input { max-width: 260px; }
+  #legacy-notifications .al-big { padding-left: 22px; border-top: 1px dashed var(--border); padding-top: 6px; }
+  #legacy-notifications .al-row .btn + .btn { margin-left: 0; }
+  #legacy-notifications .fx-state { display: inline-flex; gap: 4px; }
+  #legacy-notifications .fx-state .btn { margin-left: 0; }
+  #legacy-notifications .fx-state .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--text-strong); background: rgba(var(--accent-rgb), 0.18); }
+  #legacy-notifications .fx-sounds { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  #legacy-notifications .fx-chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--border); border-radius: 10px; padding: 1px 2px 1px 8px; font-size: 12px; color: var(--text); }
+  #legacy-notifications .fx-icon { vertical-align: middle; border-radius: 4px; }
+  #legacy-notifications .fx-chip button { background: none; border: 0; color: var(--text-dim); cursor: pointer; font-size: 11px; padding: 0 4px; }
+  #legacy-notifications .fx-note { font-size: 12px; color: var(--text-dim); }
+  #legacy-notifications .fx-note.warn, #legacy-notifications .fx-status.warn { color: var(--warn); }
+  #legacy-notifications .fx-status { font-size: 13px; color: var(--text-dim); margin: 6px 0; }
+  #legacy-notifications .al-recent { display: flex; flex-direction: column; gap: 4px; }
+  #legacy-notifications .al-recent-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  #legacy-notifications .al-recent-row .st { color: var(--text-dim); font-size: 12px; }
+  #legacy-notifications .al-recent-row .btn { font-size: 12px; padding: 2px 9px; margin-left: auto; }
+
 
 </style>
 </head>
@@ -1456,6 +1529,34 @@
 </div>
 
 <div class="tab-page" id="tab-alerts" role="tabpanel" aria-labelledby="tabbtn-alerts" hidden>
+  <p class="setting-hint" data-i18n="dash.legacy.hint"></p>
+  <div class="modes-page">
+    <section class="modes-box">
+      <div class="an-top">
+        <h3 data-i18n="dash.anim.title">🎞️ Animations</h3>
+        <button class="btn add" type="button" data-an-new data-i18n="dash.anim.add">＋ New animation</button>
+        <button class="btn tab-config-btn" onclick="toggleTabConfig('alerts')" aria-expanded="false" aria-controls="config-alerts" data-i18n="dash.settings">⚙ Settings</button>
+      </div>
+      <p class="setting-hint" data-i18n="dash.anim.intro"></p>
+      <div class="an-list" id="an-list"></div>
+    </section>
+  </div>
+  <!-- One-time setup: the OBS addresses, the folder, the default sound -->
+  <div class="tab-config" id="config-alerts" hidden>
+    <button class="btn tab-config-close" onclick="toggleTabConfig('alerts', false)" data-i18n-aria-label="dash.closeSettings">✕</button>
+    <section>
+      <h3 data-i18n="dash.anim.cfgTitle">OBS Browser Sources</h3>
+      <p class="setting-hint" data-i18n="dash.anim.cfgHint"></p>
+      <div id="an-urls"></div>
+    </section>
+    <section>
+      <h3 data-i18n="dash.anim.filesTitle">Pictures and sounds</h3>
+      <p class="setting-hint" id="an-folder"></p>
+      <div><button class="btn" type="button" data-an-reload data-i18n="dash.anim.reload">↻ Read the folder again</button></div>
+      <div id="an-default"></div>
+    </section>
+  </div>
+<details id="legacy-notifications" class="modes-box"><summary data-i18n="dash.legacy.title">原有通知與兌換錄音</summary><p class="setting-hint" data-i18n="dash.legacy.hint">原有通知、錄音與設定繼續使用。若改用新動畫，請停用對應的原有特效，避免重複播放。</p><div class="al-row"><select id="legacy-effect-reward" class="modes-input" aria-label="兌換項目"></select><button id="legacy-effect-add" class="btn" type="button" data-i18n="dash.legacy.add">加入原有兌換特效</button></div>
   <div class="modes-page">
     <section class="modes-box">
       <h3 data-i18n="dash.alerts.title">Alerts on stream</h3>
@@ -1487,7 +1588,7 @@
       <div class="al-recent" id="al-recent"></div>
     </section>
   </div>
-</div>
+</details></div>
 
 <div class="tab-page" id="tab-outfits" role="tabpanel" aria-labelledby="tabbtn-outfits" hidden>
   <div class="av-switch" id="av-switch">
@@ -1648,6 +1749,11 @@
 </div>
 
 <div class="tab-page" id="tab-queue" role="tabpanel" aria-labelledby="tabbtn-queue">
+<!-- Song requests are optional in setup (since 2026.12-3): until the 點歌 reward and the sheet are set, a way back to the wizard -->
+<div class="songs-setup" id="songs-setup" hidden>
+  <span class="songs-setup-text" data-i18n="dash.songsSetup.text">Song requests aren't set up yet: viewers can't request songs with Channel Points.</span>
+  <a class="btn" id="songs-setup-link" href="/setup?songs=1" data-i18n="dash.songsSetup.button">Set up song requests →</a>
+</div>
 <div class="request-bar">
   <span class="request-label" data-i18n="dash.manual.label">+ Manual</span>
   <div class="request-input-wrap">
@@ -1801,6 +1907,7 @@ function connect() {
     loadWaiting();
     loadSingCheck();
     loadPermissions();
+    loadSongsSetup();
     loadChat();   // fills in chat missed while disconnected
     loadModes(currentTab === 'modes');
     loadOutfits();
@@ -1825,6 +1932,7 @@ function connect() {
       else if (m.type === 'vts-outfits') { vtsOutfitView.status = m; paintVtsOutfits(); }
       else if (m.type === 'alert') onAlertMessage(m.alert);
       else if (m.type === 'reward-effects') onEffectsMessage(m.status);
+      else if (m.type === 'animations') onAnimations(m.status);
       else if (m.type === 'giveaways') onGiveaways(m.status);
       else if (m.type === 'rewards-changed') onRewardsChanged();
       else if (m.type === 'ending-raid') onEndingRaid(m);
@@ -2368,9 +2476,9 @@ const OVERLAY_SOURCES = [
   ['clip', '/clip-player/index.html', '1920 × 1080'],
   ['break', '/overlay/break.html', '960 × 260'],
   ['opening', '/overlay/break.html?card=opening', '960 × 260'],
-  ['alertsV', '/overlay/alerts.html?layout=vertical', '800 × 600'],
-  ['alertsH', '/overlay/alerts.html?layout=horizontal', '1600 × 300'],
-  ['effects', '/overlay/reward-effects.html', '1920 × 1080'],
+  ['alertsV', '/overlay/animation.html?m=alerts&layout=vertical', '800 × 600'],
+  ['alertsH', '/overlay/animation.html?m=alerts&layout=horizontal', '1600 × 300'],
+  ['effects', '/overlay/animation.html?m=effects', '1920 × 1080'],
   ['giveaway', '/overlay/giveaway.html', '1600 × 900'],
 ];
 
@@ -2429,6 +2537,7 @@ function toggleTabConfig(tab, open) {
   if (tab === 'chat' && !panel.hidden) loadCredits();
   if (tab === 'leihu' && !panel.hidden) loadPrompterAddresses();
   if (tab === 'queue' && !panel.hidden) loadMood();
+  if (tab === 'alerts' && !panel.hidden) paintAnimConfig();
   const btn = document.querySelector(`.tab-config-btn[aria-controls="config-${tab}"]`);
   if (!btn) return;
   btn.setAttribute('aria-expanded', String(!panel.hidden));
@@ -2881,7 +2990,7 @@ function showTab(name) {
   if (name === 'chat') loadChatDays();
   if (name === 'modes') loadModes(true);
   if (name === 'outfits') { loadOutfits(); loadOutfitRewards(); if (avShown() === 'vts') loadVts(); }
-  if (name === 'alerts') loadAlerts();
+  if (name === 'alerts') loadAnimations();
   if (name === 'rewards') loadRewards();
   if (name === 'bot') loadBot();
   if (name === 'giveaway') loadGiveaways();
@@ -3696,13 +3805,15 @@ function paintRewards() {
         : `<span class="reward-cell one-line"><select class="modes-input" data-rw-use aria-label="${esc(t('dash.rewards.col.use'))}"${song ? ` disabled title="${esc(t('dash.rewards.songFixed'))}"` : ''}>${uses}</select>`
           + (r.role === 'outfit' || r.role === 'vtsOutfit' ? go('outfits', 'dash.rewards.goOutfits').replace('<a ', `<a data-av-go="${r.role === 'outfit' ? 'veado' : 'vts'}" `) : '')
           + (r.role === 'mood' ? go('queue', 'dash.rewards.goMood') : '') + '</span>')
-      + `<span class="reward-cell one-line"><label class="reward-fx"><input type="checkbox" data-rw-fx${r.effect ? ' checked' : ''}> ${esc(t('dash.rewards.effect'))}</label>`
-        + (r.effect ? go('alerts', 'dash.rewards.goEffect') : '') + '</span>';
+      + `<span class="reward-cell one-line"><label class="reward-fx"><input type="checkbox" data-rw-fx${r.animationEffect ? ' checked' : ''}> ${esc(t('dash.rewards.effect'))}</label>`
+        + (r.animationEffect ? go('alerts', 'dash.rewards.goEffect') : '') + '</span>';
+    const elsewhere = (r.machines || []).filter(x => x.builtIn !== 'effects').map(anMName);
     const under = (r.role === 'random' || song ? `<div class="reward-more">${esc(t(song ? 'dash.rewards.songTabs' : 'dash.rewards.tabs'))} ${offeredTabs().map(n =>
           `<label><input type="checkbox" data-rw-tab="${esc(n)}"${(r.tabs || []).includes(n) ? ' checked' : ''}> ${esc(n)}</label>`).join('')}</div>` : '')
       + (song && !r.needsText ? `<div class="reward-warn">${esc(t('dash.rewards.needsText'))}</div>` : '')
       + (r.role === 'mood' && !r.needsText ? `<div class="reward-warn">${esc(t('dash.rewards.moodNeedsText'))}</div>` : '')
       + (song ? `<div class="reward-more">${esc(t('dash.rewards.songFixed'))}</div>` : '')
+      + (elsewhere.length ? `<div class="reward-more">${esc(t('dash.rewards.inAnimations', { names: elsewhere.join('、') }))}</div>` : '')
       // 🎤 / 🎲 / 👕 give points back (song removed, nothing to draw, outfit dropped): only on a managed, queued reward
       + (r.role && r.skipsQueue ? `<div class="reward-warn">${esc(t('dash.rewards.skipWarn', { why: t('dash.rewards.why.' + r.role) }))}</div>`
         : r.role && !r.manageable ? `<div class="reward-warn">${esc(t('dash.rewards.manageWarn', { why: t('dash.rewards.why.' + r.role) }))}</div>` : '');
@@ -3774,7 +3885,7 @@ document.getElementById('reward-rows').addEventListener('change', async (e) => {
     const tabs = [...row.querySelectorAll('[data-rw-tab]')].filter(x => x.checked).map(x => x.dataset.rwTab);
     url = '/api/rewards/use'; body = { id: r.id, title: r.title, use: r.role, tabs };
   } else if (e.target.matches('[data-rw-fx]')) {
-    url = '/api/rewards/effect'; body = { id: r.id, title: r.title, on: e.target.checked };
+    url = '/api/rewards/effect'; body = { id: r.id, title: r.title, on: e.target.checked, engine: 'animation' };
   } else return;
   try {
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -3791,7 +3902,7 @@ document.getElementById('reward-rows').addEventListener('change', async (e) => {
 function onRewardsChanged() {
   if (currentTab === 'rewards') loadRewards();
   if (outfits.rewards) loadOutfitRewards();
-  if (fx.rewards) loadEffectRewards();
+  if (an.rewards) loadAnimRewards();
 }
 
 document.getElementById('reward-rows').addEventListener('click', async (e) => {
@@ -3799,7 +3910,7 @@ document.getElementById('reward-rows').addEventListener('click', async (e) => {
   if (go) {   // → the effect's settings: the Alerts tab, scrolled to them
     e.preventDefault();
     showTab(go.dataset.rwGo);
-    if (go.dataset.rwGo === 'alerts') document.getElementById('fx-box').scrollIntoView({ block: 'start' });
+    if (go.dataset.rwGo === 'alerts') openRewardEffect(go.closest('[data-rw]').dataset.rw);
     if (go.dataset.avGo) showAvPage(go.dataset.avGo);   // 👕 veadotube / VTube Studio
     if (go.dataset.rwGo === 'queue') { toggleTabConfig('queue', true); document.getElementById('mood-box').scrollIntoView({ block: 'start' }); }   // 🎭
     return;
@@ -4583,6 +4694,8 @@ I18N.onChange(() => {
   const redraw = [
     () => { document.title = pageTitle(); },
     paintRaidSuggest,
+    () => { if (alertsView.status) paintAlerts(); if (fx.status) paintEffects(); },
+    loadSongsSetup,   // the 🎵 card's link carries the language
     render, paintBadges, paintBulk, paintLeihuView, paintChatDays,
     placeChat,   // draws the chat, and the panel button's words
     paintChatMore, paintRewards,
@@ -4590,7 +4703,7 @@ I18N.onChange(() => {
     () => { if (!document.getElementById('node-warn').hidden) paintNodeWarning(); },
     paintModeBar,
     () => { if (currentTab === 'modes') paintModes(); },
-    () => { if (currentTab === 'alerts') { paintAlerts(); paintEffects(); } },
+    () => { if (currentTab === 'alerts') paintAnimations(); },
     paintLook, paintSheetTabs,
     paintWaiting,   // the held list's times
     () => { if (currentTab === 'bot') paintBot(); },
@@ -4602,15 +4715,6 @@ I18N.onChange(() => {
   ];
   for (const fn of redraw) { try { fn(); } catch (err) { console.error('[lang] redraw failed:', err); } }
 });
-
-// ── 🔔 Alerts (server/alerts.js, overlay/alerts.html) ──────────────────────────
-// Per kind: on, minimum, seconds, picture, sound, volume, and the big version from an amount up (redemptions: 🎟️ reward effects).
-// Test shows a made-up one on stream only; the latest real ones can be replayed.
-const ALERT_KINDS = ['follow', 'sub', 'gift', 'cheer', 'raid'];
-const ALERT_AMOUNT = { sub: 'months', gift: 'count', cheer: 'bits', raid: 'viewers' };
-const ALERT_ICONS = { follow: '💜', sub: '⭐', gift: '🎁', cheer: '💎', raid: '🚀' };
-const ALERT_LAYOUTS = { vertical: '800 × 600', horizontal: '1600 × 300' };
-const alertsView = { status: null };
 
 // ── 🎭 情境點歌 settings (🎵 Song Queue → ⚙; the 🎭 reward's ⚙ in 🎟️ Rewards opens it) ── the key (the page never gets it back, only whether it's set),
 // tagging the songs by mood (one batch; checked every minute while it runs), what it has cost so far
@@ -4845,6 +4949,19 @@ document.getElementById('tab-bot').addEventListener('click', async (e) => {
     if (out) loadBot();
   }
 });
+
+// 📂 This run's log folder (server/app-log.js), opened in File Explorer on the PC running the song queue
+async function openLogs(e) {
+  e.preventDefault();
+  try {
+    const res = await fetch('/api/logs/open', { method: 'POST' });
+    const body = await res.json();
+    if (!res.ok) throw new Error(I18N.server(body, 'dash.toast.requestFailed'));
+    showToast(t('dash.toast.logsOpened', { folder: body.folder }));
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
 
 async function loadAlerts() {
   try {
@@ -5129,6 +5246,542 @@ function onEffectsMessage(status) {
   if (currentTab === 'outfits') paintVtsRewards();
 }
 
+
+document.getElementById('legacy-notifications').addEventListener('toggle', async () => {
+ if (!document.getElementById('legacy-notifications').open) return;
+ await Promise.all([loadAlerts(), loadEffects(), loadEffectRewards()]);
+ const sel = document.getElementById('legacy-effect-reward'); sel.replaceChildren();
+ for (const r of fx.rewards || []) { const o = document.createElement('option'); o.value = r.id; o.textContent = r.title; sel.appendChild(o); }
+});
+document.getElementById('legacy-effect-add').onclick = async () => {
+ const id = document.getElementById('legacy-effect-reward').value, r = (fx.rewards || []).find(x => x.id === id);
+ if (!r) return;
+ const out = await alertPost('/api/rewards/effect', { id, title:r.title, on:true });
+ if (out) { fx.status = out; paintEffects(); }
+};
+// ── 🎞️ Animations: the 🔔 Alerts tab (server/animations.js, overlay/animation.html) ─────────────
+// One line per machine (🔔 Alerts and 🎟️ Reward effects are two of them): what shows now, on / pause / off, skip,
+// clear. One machine's editor open at a time: its diagram (drawn from its states) and its states, one folded line
+// each, one open. Every change saves the whole machine. ▶ Test shows a state on stream only (nothing to Twitch).
+// Setup (OBS addresses, the folder, the default sound) is in the tab's ⚙.
+const AN_KINDS = ['follow', 'sub', 'gift', 'cheer', 'raid'];
+const AN_AMOUNT = { sub: 'months', gift: 'count', cheer: 'bits', raid: 'viewers' };
+const AN_ICONS = { follow: '💜', sub: '⭐', gift: '🎁', cheer: '💎', raid: '🚀', redeem: '🎟️' };
+const AN_PLACES = ['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right', 'random'];
+const AN_WORDS = ['none', 'name', 'alert', 'alertBig'];
+const AN_LAYOUTS = { vertical: '800 × 600', horizontal: '1600 × 300' };
+const AN_SOUND = /\.(mp3|wav|ogg|m4a)$/i;
+const AN_VIDEO = /\.(mp4|webm)$/i;
+const an = { status: null, rewards: null, open: '', state: '', sure: '' };   // open: the machine in the editor; state: its open state
+
+async function loadAnimations() {
+  try {
+    an.status = await (await fetch('/api/animations')).json();
+    if (!vtsView.status) vtsView.status = await (await fetch('/api/vts')).json();   // the hotkeys a state can press
+  } catch (_) { return; }
+  paintAnimations();
+  if (currentTab === 'outfits') paintVtsRewards();
+  if (!an.rewards) loadAnimRewards();
+}
+
+async function loadAnimRewards() {
+  try {
+    const res = await fetch('/api/rewards');
+    const body = await res.json();
+    if (res.ok) an.rewards = body.rewards;
+  } catch (_) {}
+  paintAnimList();   // the lines name rewards too (⏸ paused on Twitch)
+  paintAnimEditor();
+}
+
+async function animPost(url, body) {
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(I18N.server(out, 'dash.toast.requestFailed'));
+    return out;
+  } catch (err) {
+    showToast(err.message, true);
+    loadAnimations();
+    return null;
+  }
+}
+
+// The open machine's editor: inside its line, under it
+const anEditor = () => document.querySelector('#an-list .an-editor:not([hidden])');
+
+// From the server: a machine moved, something waits, settings changed. The editor waits while you type in it.
+function onAnimations(status) {
+  an.status = status;
+  if (currentTab === 'outfits') paintVtsRewards();
+  if (currentTab !== 'alerts') return;
+  paintAnimList();
+  const ed = anEditor();
+  if (ed && ed.contains(document.activeElement) && document.activeElement.matches('input, select, textarea')) paintAnimDiagram();
+  else paintAnimEditor();
+}
+
+const anMachine = id => an.status && an.status.machines.find(m => m.id === id);
+const anStateOf = (m, id) => m.states.find(s => s.id === id);
+const anReward = id => (an.rewards || []).find(r => r.id === id);
+const anSoundName = s => (s === '@chime' ? t('dash.anim.chime') : s === '@default' ? t('dash.anim.useDefault', { sound: anSoundName(an.status.defaultSound) }) : s || t('dash.anim.noSound'));
+// Names: built-in machines and states have none stored (shown in the dashboard's language) until you type one
+const anMName = m => m.name || t('dash.anim.builtin.' + (m.builtIn || 'alerts'));
+function anSName(m, s) {
+  if (!s) return '?';
+  if (s.name) return s.name;
+  const kind = s.id.replace(/-big$/, '');
+  if (m.builtIn === 'alerts' && AN_KINDS.includes(kind)) return `${AN_ICONS[kind]} ${t('dash.anim.events.' + kind)}${kind !== s.id ? ' · ' + t('dash.anim.big') : ''}`;
+  return s.id === m.start ? t('dash.anim.emptyState') : s.id;
+}
+const anRowLabel = r => (r.reward ? `🎟️ ${(anReward(r.reward) || r).title || r.reward}`
+  : `${AN_ICONS[r.event]} ${t('dash.anim.events.' + r.event)}${AN_AMOUNT[r.event] && r.min ? ` ≥ ${r.min}` : ''}`);
+
+// A small picture for a state: its file (a video: 🎬), the reward's icon, an alert's kind, or nothing
+function anThumb(m, s) {
+  if (!s) return '<span class="an-thumb"></span>';
+  if (s.picture && s.picture !== '@reward' && !AN_VIDEO.test(s.picture)) return `<span class="an-thumb"><img src="/alert-media/${encodeURIComponent(s.picture)}" alt="" loading="lazy"></span>`;
+  let icon = s.picture === '@reward' ? '🎟️' : s.picture ? '🎬' : '';
+  if (!icon && (s.words === 'alert' || s.words === 'alertBig')) {
+    const into = m.states.flatMap(x => x.rows).find(r => r.to === s.id && r.event);
+    icon = into ? AN_ICONS[into.event] : '🔔';
+  }
+  if (!icon && s.words === 'name') icon = '💬';
+  return `<span class="an-thumb">${icon}</span>`;
+}
+
+// How long a built-in state shows
+const anAfterSeconds = s => (!s.after ? t('dash.anim.stays') : s.after.seconds ? t('dash.anim.showsN', { n: s.after.seconds }) : t('dash.anim.showsSound'));
+
+// How a state moves on, in a few words
+function anAfterText(m, s) {
+  if (!s.after) return t('dash.anim.stays');
+  const to = anSName(m, anStateOf(m, s.after.to));
+  return s.after.seconds ? t('dash.anim.afterN', { n: s.after.seconds, to }) : t('dash.anim.afterSound', { to });
+}
+
+function paintAnimations() {
+  paintAnimList();
+  paintAnimEditor();
+  paintAnimConfig();
+}
+
+// ── The machines, one line each; the open one has its editor under it ──
+function paintAnimList() {
+  const st = an.status;
+  if (!st) return;
+  const list = document.getElementById('an-list');
+  const ids = st.machines.map(m => m.id).join(',');
+  const fresh = list.dataset.ids !== ids;
+  if (fresh) {
+    list.dataset.ids = ids;
+    list.innerHTML = st.machines.map(m => `<div class="an-line" data-an-m="${esc(m.id)}"><div class="an-head"></div><div class="an-editor" hidden></div></div>`).join('');
+  }
+  for (const m of st.machines) {
+    const line = list.querySelector(`[data-an-m="${CSS.escape(m.id)}"]`);
+    const l = m.live;
+    const cur = anStateOf(m, l.current);
+    const notes = [];
+    if (m.state === 'off') notes.push(`<span class="warn">${esc(t('dash.anim.offNote'))}</span>`);
+    else if (l.held) notes.push(`<span class="${l.held === 'overlay' ? 'warn' : ''}">${esc(t('dash.anim.held.' + l.held))}</span>`);
+    if (l.queue.length) notes.push(esc(t('dash.anim.waiting', { n: l.queue.length })));
+    // its rewards that no animation can use now: paused on Twitch (the app's own)
+    const paused = new Map();   // id → name (the saved title until the reward list has loaded)
+    for (const s of m.states) for (const r of s.rows) if (r.reward && (st.pausedRewards || []).includes(r.reward) && !paused.get(r.reward)) paused.set(r.reward, (anReward(r.reward) || r).title || '');
+    if (paused.size) notes.push(`<span title="${esc(t('dash.anim.pausedTip'))}">${esc(t('dash.anim.pausedNow', { list: [...paused].map(([id, name]) => name || id).join(t('dash.anim.listSep')) }))}</span>`);
+    const recent = m.builtIn === 'alerts' ? `<div class="an-recent">${l.recent.length ? l.recent.slice(0, 6).map(r =>
+      `<span class="an-chip" title="${esc(clockTime(r.at))}">${AN_ICONS[r.kind] || '🎟️'} ${esc(r.name || t('dash.anim.anonymous'))}${r.amount ? ' · ' + r.amount : ''}`
+      + `${r.test ? ` <i>${esc(t('dash.anim.testTag'))}</i>` : ''}<button type="button" data-an-replay="${esc(r.id)}" title="${esc(t('dash.anim.replayTip'))}">↻</button></span>`).join('')
+      : `<span class="setting-hint">${esc(t('dash.anim.noneYet'))}</span>`}</div>` : '';
+    const open = an.open === m.id;
+    line.className = `an-line${m.state === 'off' ? ' off' : ''}${open ? ' open' : ''}`;
+    line.querySelector('.an-head').innerHTML = `<div class="al-row">${anThumb(m, cur)}<span class="an-name">${esc(anMName(m))}</span>`
+      + `<span class="an-now">${esc(t('dash.anim.now', { state: anSName(m, cur) }))}${notes.length ? ' · ' + notes.join(' · ') : ''}</span>`
+      + `<span class="fx-state">${['on', 'paused', 'off'].map(s => `<button class="btn" type="button" data-an-onoff="${s}" aria-pressed="${m.state === s}">${esc(t('dash.anim.state.' + s))}</button>`).join('')}</span>`
+      + `<button class="btn" type="button" data-an-act="skip" title="${esc(t('dash.anim.skipTip'))}"${cur && cur.after ? '' : ' disabled'}>${esc(t('dash.anim.skip'))}</button>`
+      + (l.queue.length ? `<button class="btn" type="button" data-an-act="clear" title="${esc(t('dash.anim.clearTip'))}">${esc(t('dash.anim.clear'))}</button>` : '')
+      + `<button class="btn" type="button" data-an-act="edit" aria-expanded="${open}">${esc(t(open ? 'dash.anim.close' : 'dash.anim.edit'))}</button></div>`
+      + recent;
+  }
+  if (fresh) paintAnimEditor();
+}
+
+// ── The editor: one machine ──
+function paintAnimEditor() {
+  for (const box of document.querySelectorAll('#an-list .an-editor')) {
+    if (box.closest('[data-an-m]').dataset.anM !== an.open) { box.hidden = true; box.innerHTML = ''; }
+  }
+  const m = anMachine(an.open);
+  const ed = m && document.querySelector(`#an-list [data-an-m="${CSS.escape(m.id)}"] .an-editor`);
+  if (!ed) return;
+  ed.hidden = false;
+  const fixed = !!m.builtIn;
+  const sure = an.sure === 'machine';
+  ed.innerHTML = `<div class="al-row"><input class="modes-input an-mname" data-an-f="name" maxlength="40" value="${esc(m.name)}" placeholder="${esc(anMName(m))}" aria-label="${esc(t('dash.anim.name'))}">`
+    + (fixed ? '' : `<label>${esc(t('dash.anim.look'))} <select class="modes-input" data-an-f="look">${anOptions(['scene', 'card'].map(v => [v, t('dash.anim.looks.' + v)]), m.look)}</select></label>`)
+    + (m.look === 'card' ? `<label><input type="checkbox" data-an-f="frame"${m.frame !== false ? ' checked' : ''}> ${esc(t('dash.anim.frame'))}</label>` : '')
+    + `<label>${esc(t('dash.anim.transition'))} <select class="modes-input" data-an-f="transition">${anOptions(['pop', 'fade', 'slide', 'none'].map(v => [v, t('dash.anim.transitions.' + v)]), m.transition || 'pop')}</select></label>`
+    + `<label><input type="checkbox" data-an-f="modePause"${m.modePause ? ' checked' : ''}> ${esc(t('dash.anim.modePause'))}</label>`
+    + `<label title="${esc(t('dash.anim.volume'))}">🔊 <input type="range" class="opacity-slider" min="0" max="100" step="5" data-an-f="volume" value="${m.volume}"></label>`
+    + (m.builtIn ? '' : `<button class="btn danger" type="button" data-an-act="delete">${esc(t(sure ? 'dash.anim.removeSure' : 'dash.anim.remove'))}</button>`) + '</div>'
+    + anUrlsHtml(m)
+    + (fixed ? '' : `<div class="an-diagram" id="an-diagram"></div>`)
+    + `<div class="an-states">${m.states.filter(s => !fixed || s.id !== m.start).map(s => anStateHtml(m, s)).join('')
+      || `<p class="setting-hint">${esc(t('dash.anim.noEffects'))}</p>`}</div>`
+    + (fixed ? '' : `<div class="al-row"><button class="btn add" type="button" data-an-act="add-state">${esc(t('dash.anim.addState'))}</button></div>`)
+    + (m.builtIn === 'effects' ? `<p class="setting-hint">${esc(t('dash.anim.effectsHint'))} <a href="#rewards" data-an-go-rewards>${esc(t('dash.rewards.go'))}</a></p>` : '');
+  paintAnimDiagram();
+}
+
+// The OBS address(es) of a machine (card: both layouts)
+function anUrlsHtml(m) {
+  const one = (label, p, size) => {
+    const url = location.origin + p;
+    return `<div class="co-url"><b>${esc(label)}<br><small>${size}</small></b><code title="${esc(url)}">${esc(p)}</code>`
+      + `<button class="btn" type="button" data-url="${esc(url)}">${esc(t('dash.chat.overlayCopy'))}</button></div>`;
+  };
+  const base = `/overlay/animation.html?m=${encodeURIComponent(m.id)}`;
+  return m.look === 'card'
+    ? Object.entries(AN_LAYOUTS).map(([lay, size]) => one(t('dash.anim.layout.' + lay), `${base}&layout=${lay}`, size)).join('')
+    : one(t('dash.anim.address'), base, '1920 × 1080');
+}
+
+function anOptions(list, selected) {
+  return list.map(([v, label]) => `<option value="${esc(v)}"${v === selected ? ' selected' : ''}>${esc(label)}</option>`).join('');
+}
+
+// Built-ins: the row from the start state that leads to this state, and its index there
+function anInRow(m, s) {
+  const rows = anStateOf(m, m.start).rows;
+  const i = rows.findIndex(r => r.to === s.id);
+  return i < 0 ? null : { r: rows[i], i };
+}
+
+function anStateHtml(m, s) {
+  const fixed = !!m.builtIn;
+  const into = fixed ? anInRow(m, s) : null;
+  const open = an.state === s.id;
+  const cur = m.live.current === s.id;
+  const start = m.start === s.id;
+  const head = `<div class="an-state-head" data-an-toggle>${anThumb(m, s)}<span class="an-sname">${esc(anSName(m, s))}${start ? ` <i>${esc(t('dash.anim.start'))}</i>` : ''}${cur ? ' <i class="cur">●</i>' : ''}</span>`
+    + `<span class="an-ssum">${fixed ? (into && !into.r.on ? esc(t('dash.anim.rowOff')) + ' · ' : '')
+        + (into && into.r.event && AN_AMOUNT[into.r.event] && into.r.min ? esc(`${t('dash.anim.from')} ${into.r.min} ${t('dash.anim.unit.' + into.r.event)}`) + ' · ' : '') + esc(anAfterSeconds(s))
+      : esc(anAfterText(m, s)) + (s.rows.length ? ' · ' + esc(t('dash.anim.rows', { n: s.rows.length })) : '')}</span>`
+    + `<button class="btn" type="button" data-an-act="test" title="${esc(t('dash.anim.testTip'))}">${esc(t('dash.anim.test'))}</button>`
+    + `<button class="btn an-fold" type="button" data-an-toggle aria-expanded="${open}" aria-label="${esc(anSName(m, s))}">${open ? '▴' : '▾'}</button></div>`;
+  if (!open) return `<div class="an-state${cur ? ' cur' : ''}${into && !into.r.on ? ' off' : ''}" data-an-s="${esc(s.id)}">${head}</div>`;
+  const st = an.status;
+  const pics = [['', t('dash.anim.noPicture')], ['@reward', t('dash.anim.rewardIcon')], ...st.pictures.map(f => [f, f])];
+  if (s.picture && !pics.some(p => p[0] === s.picture)) pics.push([s.picture, t('dash.anim.missing', { file: s.picture })]);
+  const soundChoices = [['@default', anSoundName('@default')], ['@chime', t('dash.anim.chime')], ...st.sounds.map(f => [f, f])].filter(([v]) => !s.sounds.includes(v));
+  const others = m.states.map(x => [x.id, anSName(m, x)]);
+  const mode = !s.after ? 'stay' : s.after.seconds ? 'time' : 'sound';
+  const sureState = an.sure === 'state:' + s.id;
+  const inLine = into ? `<div class="al-row an-in"><label><input type="checkbox" data-an-in-f="on"${into.r.on ? ' checked' : ''}> ${esc(t(into.r.reward ? 'dash.anim.inReward' : 'dash.anim.inEvent', { what: into.r.reward ? (anReward(into.r.reward) || into.r).title || into.r.reward : t('dash.anim.events.' + into.r.event) }))}</label>`
+    + (into.r.event && AN_AMOUNT[into.r.event] ? `<label>${esc(t('dash.anim.from'))} <input type="number" class="cooldown-input" min="0" max="1000000" step="1" data-an-in-f="min" value="${into.r.min || 0}"> ${esc(t('dash.anim.unit.' + into.r.event))}</label>` : '') + '</div>' : '';
+  return `<div class="an-state open${cur ? ' cur' : ''}" data-an-s="${esc(s.id)}">${head}<div class="an-body">` + inLine
+    + `<div class="al-row"><input class="modes-input" data-an-s-f="name" maxlength="40" value="${esc(s.name)}" placeholder="${esc(anSName(m, s))}" aria-label="${esc(t('dash.anim.stateName'))}">`
+    + (start || fixed ? '' : `<button class="btn" type="button" data-an-act="start">${esc(t('dash.anim.makeStart'))}</button>`
+      + `<button class="btn danger" type="button" data-an-act="remove-state">${esc(t(sureState ? 'dash.anim.removeSure' : 'dash.anim.removeState'))}</button>`) + '</div>'
+    + `<div class="al-row"><label>${esc(t('dash.anim.picture'))} <select class="modes-input" data-an-s-f="picture">${anOptions(pics, s.picture)}</select></label>`
+    + `<label>${esc(t('dash.anim.words'))} <select class="modes-input" data-an-s-f="words">${anOptions(AN_WORDS.map(w => [w, t('dash.anim.wordsOpt.' + w)]), s.words)}</select></label>`
+    + (m.look === 'scene' ? `<label>${esc(t('dash.anim.place'))} <select class="modes-input" data-an-s-f="place">${anOptions(AN_PLACES.map(p => [p, t('dash.anim.places.' + p)]), s.place)}</select></label>`
+      + `<label>${esc(t('dash.anim.size'))} <input type="range" class="opacity-slider" min="5" max="100" step="5" data-an-s-f="size" value="${s.size}"> ${s.size}%</label>` : '') + '</div>'
+    + `<div class="al-row"><span>${esc(t('dash.anim.sounds'))}</span><span class="fx-sounds">`
+    + s.sounds.map(x => `<span class="fx-chip">${esc(anSoundName(x))}<button type="button" data-an-unsound="${esc(x)}" title="${esc(t('dash.anim.removeSound'))}">✕</button></span>`).join('')
+    + `<select class="modes-input" data-an-s-f="addSound"><option value="">${esc(t(s.sounds.length ? 'dash.anim.addAnother' : 'dash.anim.addSound'))}</option>${anOptions(soundChoices, '')}</select></span>`
+    + (s.sounds.length > 1 ? `<span class="fx-note">${esc(t('dash.anim.randomOne'))}</span>` : '')
+    + `<label title="${esc(t('dash.anim.volume'))}">🔊 <input type="range" class="opacity-slider" min="0" max="100" step="5" data-an-s-f="volume" value="${s.volume}"></label></div>`
+    + anVtsRow(s)
+    + `<div class="al-row"><label>${esc(t(fixed ? 'dash.anim.shows' : 'dash.anim.moves'))} <select class="modes-input" data-an-s-f="afterMode">${anOptions((fixed ? (m.builtIn === 'alerts' ? ['time'] : ['time', 'sound']) : ['stay', 'time', 'sound']).map(v => [v, t((fixed ? 'dash.anim.showsOpt.' : 'dash.anim.movesOpt.') + v)]), mode)}</select></label>`
+    + (mode === 'time' ? `<label><input type="number" class="cooldown-input" min="0.5" max="600" step="0.5" data-an-s-f="afterSeconds" value="${s.after.seconds}"> ${esc(t('dash.anim.seconds'))}</label>` : '')
+    + (s.after && !fixed ? `<label>→ <select class="modes-input" data-an-s-f="afterTo">${anOptions(others, s.after.to)}</select></label>` : '') + '</div>'
+    + (fixed ? '' : `<div class="an-rows"><div class="an-rows-title">${esc(t('dash.anim.when'))}</div>`
+    + (s.rows.length ? s.rows.map((r, i) => anRowHtml(m, r, i, others)).join('') : `<p class="setting-hint">${esc(t('dash.anim.noRows'))}</p>`)
+    + `<button class="btn add" type="button" data-an-act="add-row">${esc(t('dash.anim.addRow'))}</button></div>`)
+    + '</div></div>';
+}
+
+// One way out: a reward or an event (from an amount up) → a state
+function anRowHtml(m, r, i, others) {
+  const rewards = (an.rewards || []).map(x => ['r:' + x.id, `🎟️ ${x.title}`]);
+  if (r.reward && !anReward(r.reward)) rewards.unshift(['r:' + r.reward, `🎟️ ${r.title || r.reward} ${t(an.rewards ? 'dash.anim.gone' : 'dash.anim.loading')}`]);
+  const value = r.reward ? 'r:' + r.reward : 'e:' + r.event;
+  const trig = `<select class="modes-input" data-an-r-f="trigger"><optgroup label="${esc(t('dash.anim.eventsGroup'))}">${anOptions(AN_KINDS.map(k => ['e:' + k, `${AN_ICONS[k]} ${t('dash.anim.events.' + k)}`]), value)}</optgroup>`
+    + `<optgroup label="${esc(t('dash.anim.rewardsGroup'))}">${anOptions(rewards, value)}</optgroup></select>`;
+  const rw = r.reward && anReward(r.reward);
+  const note = (rw && !rw.manageable && !rw.skipsQueue ? `<span class="fx-note warn" title="${esc(t('dash.chat.redeemQueueTip'))}">${esc(t('dash.anim.notManaged'))}</span>` : '')
+    + (r.reward && (an.status.pausedRewards || []).includes(r.reward) ? `<span class="fx-note" title="${esc(t('dash.anim.pausedTip'))}">${esc(t('dash.anim.pausedRow'))}</span>` : '');
+  return `<div class="al-row an-row${r.on ? '' : ' off'}" data-an-r="${i}"><label title="${esc(t('dash.anim.rowOn'))}"><input type="checkbox" data-an-r-f="on"${r.on ? ' checked' : ''}></label>${trig}`
+    + (r.event && AN_AMOUNT[r.event] ? `<label>${esc(t('dash.anim.from'))} <input type="number" class="cooldown-input" min="0" max="1000000" step="1" data-an-r-f="min" value="${r.min || 0}"> ${esc(t('dash.anim.unit.' + r.event))}</label>` : '')
+    + `<label>→ <select class="modes-input" data-an-r-f="to">${anOptions(others, r.to)}</select></label>${note}`
+    + `<button class="btn" type="button" data-an-act="row-up" title="${esc(t('dash.anim.rowUp'))}"${i ? '' : ' disabled'}>↑</button>`
+    + `<button class="btn" type="button" data-an-act="remove-row" title="${esc(t('dash.anim.removeRow'))}">✕</button></div>`;
+}
+
+// 🎥 The VTube Studio hotkey a state presses (the current model's), and when it goes back
+function anVtsRow(s) {
+  const vs = vtsView.status;
+  const on = !!vs && vs.state === 'connected';
+  if (!s.vts && !on) return '';   // not using VTube Studio: no row
+  const match = s.vts ? vtsHotkey(s.vts, s.vtsName) : null;
+  const opts = `<option value="">${esc(t('dash.fx.vtsNone'))}</option>`
+    + (s.vts && !match ? `<option value="${esc(s.vts)}" selected>${esc(t(on ? 'dash.fx.vtsMissing' : 'dash.fx.vtsOffline', { name: s.vtsName || s.vts }))}</option>` : '')
+    + (on ? vs.hotkeys : []).map(h => `<option value="${esc(h.id)}"${match && h.id === match.id ? ' selected' : ''}>${VTS_ICONS[h.type] || '⚙️'} ${esc(h.name)}</option>`).join('');
+  return `<div class="al-row"><label>${esc(t('dash.fx.vts'))} <select class="modes-input" data-an-s-f="vts">${opts}</select></label>`
+    + (s.vts ? `<label title="${esc(t('dash.fx.vtsBackTip'))}">${esc(t('dash.fx.vtsBack'))} <select class="modes-input" data-an-s-f="vtsBack">${VTS_BACK.map(n =>
+      `<option value="${n}"${s.vtsBack === n ? ' selected' : ''}>${esc(vtsBackLabel(n))}</option>`).join('')}</select></label>` : '')
+    + (s.vts && !on ? `<span class="fx-note warn">${esc(t('dash.fx.vtsNotConnected'))}</span>` : '') + '</div>';
+}
+
+// ── The diagram: columns by how many steps from the start; arrows for rows and timed moves.
+// "after N s → the start" is written in the box (↩) instead of an arrow back, so alert-style machines stay tidy.
+function paintAnimDiagram() {
+  const box = document.getElementById('an-diagram');
+  const m = anMachine(an.open);
+  if (!box || !m) return;
+  const W = 176, H = 46, GX = 150, GY = 14, PAD = 16;
+  const layer = new Map([[m.start, 0]]);
+  const queue = [m.start];
+  const outs = s => [...s.rows.filter(r => r.on).map(r => r.to), ...(s.after ? [s.after.to] : [])];
+  while (queue.length) {
+    const id = queue.shift();
+    const s = anStateOf(m, id);
+    if (!s) continue;
+    for (const to of outs(s)) if (!layer.has(to)) { layer.set(to, layer.get(id) + 1); queue.push(to); }
+  }
+  const lost = Math.max(0, ...layer.values()) + 1;
+  for (const s of m.states) if (!layer.has(s.id)) layer.set(s.id, lost);
+  const cols = [];
+  for (const s of m.states) (cols[layer.get(s.id)] = cols[layer.get(s.id)] || []).push(s);
+  const pos = new Map();
+  cols.forEach((col, x) => (col || []).forEach((s, y) => pos.set(s.id, { x: PAD + x * (W + GX), y: PAD + 18 + y * (H + GY) })));
+  const width = PAD * 2 + cols.length * W + (cols.length - 1) * GX;
+  let backs = 0;
+  let height = PAD * 2 + 18 + Math.max(...cols.map(c => (c || []).length)) * (H + GY);
+  const edges = [];
+  for (const s of m.states) {
+    for (const r of s.rows) if (r.on) edges.push({ from: s.id, to: r.to, label: anRowLabel(r).slice(0, 18) });
+    if (s.after && !(s.after.to === m.start && s.id !== m.start)) edges.push({ from: s.id, to: s.after.to, label: s.after.seconds ? `⏱ ${s.after.seconds} s` : '⏱ 🔊', timed: true });
+  }
+  const svgEsc = s => esc(String(s));
+  let paths = '', labels = '';
+  for (const e of edges) {
+    const a = pos.get(e.from), b = pos.get(e.to);
+    if (!a || !b) continue;
+    let d, lx, ly;
+    if (e.from === e.to) {   // to itself: a loop over the box
+      d = `M${a.x + W * 0.35},${a.y} C${a.x + W * 0.3},${a.y - 26} ${a.x + W * 0.7},${a.y - 26} ${a.x + W * 0.65},${a.y}`;
+      lx = a.x + W / 2; ly = a.y - 22;
+    } else if (b.x > a.x) {
+      const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2;
+      d = `M${x1},${y1} C${x1 + GX / 2},${y1} ${x2 - GX / 2},${y2} ${x2},${y2}`;
+      lx = x2 - 8; ly = y2 - 6; e.end = true;
+    } else {   // back or within a column: round the outside
+      const x1 = a.x + W / 2, y1 = a.y + H, x2 = b.x + W / 2, y2 = b.y + H;
+      const dip = Math.max(y1, y2) + 24 + 16 * backs++;
+      height = Math.max(height, dip + PAD);
+      d = `M${x1},${y1} C${x1},${dip} ${x2},${dip} ${x2},${y2}`;
+      lx = (x1 + x2) / 2; ly = dip - 8;
+    }
+    paths += `<path d="${d}" class="an-edge${e.timed ? ' timed' : ''}" marker-end="url(#an-arrow)"/>`;
+    labels += `<text x="${lx}" y="${ly}" class="an-elabel" text-anchor="${e.end ? 'end' : 'middle'}">${svgEsc(e.label)}</text>`;
+  }
+  let nodes = '';
+  for (const s of m.states) {
+    const p = pos.get(s.id);
+    const cur = m.live.current === s.id;
+    const back = s.after && s.after.to === m.start && s.id !== m.start ? (s.after.seconds ? ` ↩ ${s.after.seconds} s` : ' ↩ 🔊') : '';
+    nodes += `<g class="an-node${cur ? ' cur' : ''}${an.state === s.id ? ' open' : ''}${m.start === s.id ? ' start' : ''}" data-an-node="${svgEsc(s.id)}" tabindex="0" role="button">`
+      + `<rect x="${p.x}" y="${p.y}" width="${W}" height="${H}" rx="7"/>`
+      + `<text x="${p.x + 10}" y="${p.y + 19}" class="an-nname">${svgEsc(((m.start === s.id ? '★ ' : '') + anSName(m, s)).slice(0, 22))}</text>`
+      + `<text x="${p.x + 10}" y="${p.y + 36}" class="an-nsub">${svgEsc((s.picture ? (s.picture === '@reward' ? '🎟️ ' : '🖼 ') : '') + (s.sounds.length ? '🔊 ' : '') + (s.after ? '' : t('dash.anim.stays')) + back)}</text></g>`;
+  }
+  box.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${esc(t('dash.anim.diagram'))}">`
+    + '<defs><marker id="an-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="an-arrowhead"/></marker></defs>'
+    + paths + nodes + labels + '</svg>';
+}
+
+// ── ⚙: the OBS addresses, the folder, the default sound ──
+function paintAnimConfig() {
+  const st = an.status;
+  if (!st) return;
+  document.getElementById('an-urls').innerHTML = st.machines.map(m => `<div class="an-cfg-name">${esc(anMName(m))}</div>${anUrlsHtml(m)}`).join('');
+  document.getElementById('an-folder').textContent = t('dash.anim.folder', { folder: st.folder });
+  const sounds = [['', t('dash.anim.noSound')], ['@chime', t('dash.anim.chime')], ...st.sounds.map(f => [f, f])];
+  document.getElementById('an-default').innerHTML = `<label title="${esc(t('dash.anim.defaultSoundTip'))}">${esc(t('dash.anim.defaultSound'))} `
+    + `<select class="modes-input" data-an-default>${anOptions(sounds, st.defaultSound)}</select></label>`;
+}
+
+// ── Changes ──
+const anClone = m => JSON.parse(JSON.stringify({ id: m.id, name: m.name, look: m.look, frame: m.frame, transition: m.transition, state: m.state, modePause: m.modePause, volume: m.volume, start: m.start, states: m.states }));
+
+async function anSave(next) {
+  const out = await animPost('/api/animations/machine', next);
+  if (out) { an.status = out; paintAnimList(); paintAnimEditor(); paintAnimConfig(); }
+  return out;
+}
+
+// A state id not used yet in this machine
+function anNewStateId(m) {
+  let n = m.states.length + 1;
+  while (m.states.some(s => s.id === 's' + n)) n++;
+  return 's' + n;
+}
+
+// 🎟️ Rewards tab ⚙: the reward's state in Reward effects
+async function openRewardEffect(rewardId) {
+  if (!an.status) await loadAnimations();
+  const m = an.status && an.status.machines.find(x => x.builtIn === 'effects');
+  if (!m) return;
+  const row = anStateOf(m, m.start).rows.find(r => r.reward === rewardId);
+  openAnimation(m.id, row ? row.to : '');
+}
+
+// Opens a machine's editor (and one of its states): the 🎟️ Rewards tab's ⚙ uses it
+function openAnimation(id, stateId) {
+  an.open = id;
+  an.state = stateId || '';
+  an.sure = '';
+  paintAnimList();
+  paintAnimEditor();
+  const line = document.querySelector(`#an-list [data-an-m="${CSS.escape(id)}"]`);
+  const target = stateId ? anEditor()?.querySelector(`[data-an-s="${CSS.escape(stateId)}"]`) : line;
+  if (target) target.scrollIntoView({ block: 'nearest' });
+}
+
+document.getElementById('tab-alerts').addEventListener('change', async (e) => {
+  const el = e.target;
+  if (el.dataset.anDefault !== undefined) {
+    const out = await animPost('/api/animations/settings', { defaultSound: el.value });
+    if (out) { an.status = out; paintAnimations(); }
+    return;
+  }
+  const m = anMachine(an.open);
+  if (!m) return;
+  const next = anClone(m);
+  const value = el.type === 'checkbox' ? el.checked : el.type === 'range' || el.type === 'number' ? Number(el.value) : el.value;
+  if (el.dataset.anF) { next[el.dataset.anF] = value; await anSave(next); return; }
+  const sEl = el.closest('[data-an-s]');
+  if (!sEl) return;
+  const s = anStateOf(next, sEl.dataset.anS);
+  const f = el.dataset.anSF;
+  if (f === 'addSound') { if (!value) return; s.sounds = [...s.sounds, value]; }
+  else if (f === 'afterMode') s.after = value === 'stay' ? null : { seconds: value === 'time' ? (s.after && s.after.seconds) || 3 : 0, to: (s.after && s.after.to) || next.start };
+  else if (f === 'afterSeconds') s.after.seconds = Math.max(0.5, value || 0.5);
+  else if (f === 'afterTo') s.after.to = value;
+  else if (f === 'vts') { s.vts = value; s.vtsName = value ? (vtsHotkey(value) || {}).name || s.vtsName : ''; if (!value) s.vtsBack = 0; }
+  else if (f === 'vtsBack') s.vtsBack = Number(value);
+  else if (f) s[f] = value;
+  if (el.dataset.anInF) {
+    const row = anInRow(next, s);
+    if (row) next.states.find(x => x.id === next.start).rows[row.i][el.dataset.anInF] = value;
+  }
+  const rEl = el.closest('[data-an-r]');
+  if (rEl && el.dataset.anRF) {
+    const r = s.rows[Number(rEl.dataset.anR)];
+    const rf = el.dataset.anRF;
+    if (rf === 'trigger') {
+      delete r.reward; delete r.title; delete r.event; delete r.min;
+      if (value.startsWith('r:')) { r.reward = value.slice(2); r.title = (anReward(r.reward) || {}).title || ''; }
+      else { r.event = value.slice(2); r.min = 0; }
+    } else r[rf] = value;
+  }
+  await anSave(next);
+});
+
+document.getElementById('tab-alerts').addEventListener('click', async (e) => {
+  const copy = e.target.closest('[data-url]');
+  if (copy) {
+    try { await navigator.clipboard.writeText(copy.dataset.url); showToast(t('dash.chat.overlayCopied')); } catch (_) { showToast(copy.dataset.url, true); }
+    return;
+  }
+  if (e.target.closest('[data-an-go-rewards]')) { e.preventDefault(); showTab('rewards'); return; }
+  if (e.target.closest('[data-an-reload]')) { loadAnimations(); return; }
+  if (e.target.closest('[data-an-new]')) {
+    const out = await animPost('/api/animations/machine', { name: t('dash.anim.newName'), states: [{ id: 'idle', name: t('dash.anim.idle') }], start: 'idle' });
+    if (out) { an.status = out; openAnimation(out.id, 'idle'); }
+    return;
+  }
+  const line = e.target.closest('.an-head') && e.target.closest('[data-an-m]');
+  if (line) {
+    const id = line.dataset.anM;
+    const onoff = e.target.closest('[data-an-onoff]');
+    if (onoff) { const m = anMachine(id); await anSave({ ...anClone(m), state: onoff.dataset.anOnoff }); return; }
+    const replay = e.target.closest('[data-an-replay]');
+    if (replay) { await animPost('/api/animations/replay', { id, recent: replay.dataset.anReplay }); return; }
+    const act = e.target.closest('[data-an-act]');
+    if (!act) return;
+    if (act.dataset.anAct === 'edit') { if (an.open === id) { an.open = ''; an.state = ''; paintAnimList(); paintAnimEditor(); } else openAnimation(id); return; }
+    const out = await animPost('/api/animations/' + act.dataset.anAct, { id });
+    if (out) { an.status = out; paintAnimList(); }
+    return;
+  }
+  const m = anMachine(an.open);
+  if (!m) return;
+  const node = e.target.closest('[data-an-node]');
+  if (node) { an.state = an.state === node.dataset.anNode ? '' : node.dataset.anNode; paintAnimEditor(); anEditor()?.querySelector(`[data-an-s="${CSS.escape(node.dataset.anNode)}"]`)?.scrollIntoView({ block: 'nearest' }); return; }
+  const sEl = e.target.closest('[data-an-s]');
+  const act = e.target.closest('[data-an-act]');
+  const unsound = e.target.closest('[data-an-unsound]');
+  if (!act && !unsound && sEl && e.target.closest('[data-an-toggle]')) {
+    an.state = an.state === sEl.dataset.anS ? '' : sEl.dataset.anS;
+    an.sure = '';
+    paintAnimEditor();
+    return;
+  }
+  const next = anClone(m);
+  const s = sEl ? anStateOf(next, sEl.dataset.anS) : null;
+  if (unsound && s) { s.sounds = s.sounds.filter(x => x !== unsound.dataset.anUnsound); await anSave(next); return; }
+  if (!act) return;
+  const a = act.dataset.anAct;
+  if (a === 'delete') {
+    if (an.sure !== 'machine') { an.sure = 'machine'; paintAnimEditor(); return; }
+    const out = await animPost('/api/animations/delete', { id: m.id });
+    if (out) { an.status = out; an.open = ''; an.sure = ''; paintAnimations(); }
+    return;
+  }
+  if (a === 'add-state') {
+    const id = anNewStateId(next);
+    next.states.push({ id, name: t('dash.anim.stateN', { n: next.states.length + 1 }), after: null, rows: [] });
+    an.state = id;
+    await anSave(next);
+    anEditor()?.querySelector(`[data-an-s="${id}"] [data-an-s-f="name"]`)?.focus();
+    return;
+  }
+  if (!s) return;
+  if (a === 'test') { await animPost('/api/animations/test', { id: m.id, state: s.id }); return; }
+  if (a === 'start') { next.start = s.id; await anSave(next); return; }
+  if (a === 'remove-state') {
+    if (an.sure !== 'state:' + s.id) { an.sure = 'state:' + s.id; paintAnimEditor(); return; }
+    next.states = next.states.filter(x => x.id !== s.id);
+    for (const x of next.states) {   // what led there goes to the start instead (rows) or stays (timed)
+      x.rows = x.rows.filter(r => r.to !== s.id);
+      if (x.after && x.after.to === s.id) x.after = null;
+    }
+    an.sure = ''; an.state = '';
+    await anSave(next);
+    return;
+  }
+  if (a === 'add-row') {
+    const firstReward = (an.rewards || [])[0];
+    s.rows.push(firstReward ? { on: true, reward: firstReward.id, title: firstReward.title, to: next.start === s.id ? (next.states.find(x => x.id !== s.id) || s).id : next.start }
+      : { on: true, event: 'follow', min: 0, to: s.id });
+    await anSave(next);
+    return;
+  }
+  const rEl = act.closest('[data-an-r]');
+  if (!rEl) return;
+  const i = Number(rEl.dataset.anR);
+  if (a === 'remove-row') s.rows.splice(i, 1);
+  if (a === 'row-up' && i > 0) [s.rows[i - 1], s.rows[i]] = [s.rows[i], s.rows[i - 1]];
+  await anSave(next);
+});
+
+document.getElementById('tab-alerts').addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-an-node]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+});
+
 // ── 🎁 Giveaway tab (server/giveaway.js) ── Each change saves at once (on leaving a field). While a field
 // has focus, updates from the server (a new entry…) wait, so typing isn't lost. Removing, canceling and
 // refunding ask once more in the button itself.
@@ -5250,7 +5903,7 @@ function gvCup(gid, pid, c) {
   const T = (k, p) => t('dash.gv.cup.' + k, p);
   let what, next = '';
   if (c.phase === 'map') {
-    what = T('map', { n: c.people.length }) + (c.prelim ? ' · ' + T('prelim', c.prelim) : '');
+    what = (c.rolling ? T('roll', { n: c.people.length }) : T('map', { n: c.people.length })) + (c.prelim ? ' · ' + T('prelim', c.prelim) : '');
     next = b('cup-go', T('go_'), T('goTip', { s: st.settings.tournament.goSeconds }), 'add') + b('cup-next', T('skip'), T('skipTip'));
   } else if (c.phase === 'go') {
     const left = Math.max(0, Math.ceil((c.goEndsAt - c.now - (Date.now() - gvView.at)) / 1000));
@@ -5292,7 +5945,7 @@ function gvCard(g) {
   const over = ['done', 'canceled'].includes(g.state);
   const actions = {
     draft: `<button class="btn add" type="button" data-gv="open" title="${esc(t('dash.gv.openTip'))}">${esc(t('dash.gv.open'))}</button>` + gvSure('remove', 'dash.gv.remove', 'dash.gv.removeSure'),
-    open: `<button class="btn" type="button" data-gv="close">${esc(t('dash.gv.close'))}</button>` + gvSure('cancel', 'dash.gv.cancel', 'dash.gv.cancelSure', 'dash.gv.cancelTip'),
+    open: `<button class="btn" type="button" data-gv="close" data-sure="${esc(t('dash.gv.closeSure'))}" data-sure2="${esc(t('dash.gv.closeSure2'))}" title="${esc(t('dash.gv.closeTip'))}">${esc(t('dash.gv.close'))}</button>` + gvSure('cancel', 'dash.gv.cancel', 'dash.gv.cancelSure', 'dash.gv.cancelTip'),
     closed: `<button class="btn" type="button" data-gv="finish" title="${esc(t('dash.gv.finishTip'))}">${esc(t('dash.gv.finish'))}</button>` + gvSure('cancel', 'dash.gv.cancel', 'dash.gv.cancelSure', 'dash.gv.cancelTip'),
     done: '', canceled: '',
   };
@@ -5502,13 +6155,19 @@ gvTab().addEventListener('click', async (e) => {
   }
   const b = e.target.closest('[data-gv]');
   if (!b) return;
-  if (b.dataset.sure && !b.dataset.armed) {   // first click: "Sure?"
-    b.dataset.armed = '1';
-    b.dataset.was = b.textContent;
-    b.textContent = b.dataset.sure;
-    setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = b.dataset.was; } }, 4000);
+  const sure = [b.dataset.sure, b.dataset.sure2].filter(Boolean);   // each "Sure?" step takes one more click
+  const armed = +(b.dataset.armed || 0);
+  if (armed < sure.length) {
+    if (armed && Date.now() - b._sureAt < 500) return;   // a double click doesn't skip a step
+    if (!armed) b.dataset.was = b.textContent;
+    b.dataset.armed = armed + 1;
+    b._sureAt = Date.now();
+    b.textContent = sure[armed];
+    clearTimeout(b._sureT);
+    b._sureT = setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = b.dataset.was; } }, 4000);
     return;
   }
+  if (sure.length && Date.now() - b._sureAt < 500) return;
   const act = b.dataset.gv;
   if (act === 'new') {
     const out = await gvDo('POST', '/api/giveaways', { method: b.dataset.method, name: t('dash.gv.newName') + ' ' + (gvView.status.giveaways.length + 1) });
@@ -5767,7 +6426,7 @@ async function loadVts() {
     vtsOutfitView.status = await (await fetch('/api/vts/outfits')).json();
   } catch (_) { return; }
   paintVts();
-  if (!fx.status) loadEffects();   // the rewards that press hotkeys
+  if (!an.status) loadAnimations();   // the animation states that press hotkeys
 }
 
 function onVts(st) {
@@ -5778,8 +6437,8 @@ function onVts(st) {
   const keys = JSON.stringify([st.state, st.hotkeys]);
   if (keys !== vtsView.keys) {
     vtsView.keys = keys;
-    const box = document.getElementById('fx-box');
-    if (currentTab === 'alerts' && fx.status && !box.contains(document.activeElement)) paintEffects();
+    const box = anEditor();
+    if (currentTab === 'alerts' && an.status && !(box && box.contains(document.activeElement))) paintAnimEditor();
   }
 }
 
@@ -5820,18 +6479,17 @@ function paintVts() {
   paintVtsOutfits();
 }
 
-// The rewards whose 🎟 effect presses a hotkey
+// The animation states that press a hotkey (🎟️ reward effects among them)
 function paintVtsRewards() {
   const box = document.getElementById('vts-rewards');
-  if (!fx.status) return;
-  const list = fx.status.effects.filter(e => e.vts);
-  box.innerHTML = list.length ? list.map(e => {
-    const h = vtsHotkey(e.vts, e.vtsName);
-    const r = fxReward(e.rewardId);
+  if (!an.status) return;
+  const list = an.status.machines.flatMap(m => m.states.filter(s => s.vts).map(s => ({ m, s })));
+  box.innerHTML = list.length ? list.map(({ m, s }) => {
+    const h = vtsHotkey(s.vts, s.vtsName);
     const missing = !h && vtsView.status && vtsView.status.state === 'connected';   // not in this model
-    return `<span>🎟️ ${esc(r ? r.title : e.title)} → ${h ? VTS_ICONS[h.type] || '⚙️' : '⚙️'} `
-      + (missing ? `<span class="warn">${esc(t('dash.fx.vtsMissing', { name: e.vtsName || e.vts }))}</span>` : esc(h ? h.name : e.vtsName || e.vts))
-      + (e.vtsBack ? ` · ${esc(t('dash.vts.backAfter', { time: vtsBackLabel(e.vtsBack) }))}` : '') + (e.on ? '' : ` · ${esc(t('dash.vts.effectOff'))}`) + '</span>';
+    return `<span>🎞️ ${esc(anMName(m))} › ${esc(anSName(m, s))} → ${h ? VTS_ICONS[h.type] || '⚙️' : '⚙️'} `
+      + (missing ? `<span class="warn">${esc(t('dash.fx.vtsMissing', { name: s.vtsName || s.vts }))}</span>` : esc(h ? h.name : s.vtsName || s.vts))
+      + (s.vtsBack ? ` · ${esc(t('dash.vts.backAfter', { time: vtsBackLabel(s.vtsBack) }))}` : '') + (m.state === 'off' ? ` · ${esc(t('dash.vts.effectOff'))}` : '') + '</span>';
   }).join('') : `<span class="setting-hint">${esc(t('dash.vts.noRewards'))}</span>`;
 }
 
@@ -6023,6 +6681,14 @@ const PERM_FEATURES = {
   'channel:read:subscriptions': 'giveaway', 'channel:read:vips': 'giveaway', 'moderation:read': 'giveaway', 'user:read:follows': 'raidSuggest',
 };
 const permWarn = { missing: [], hidden: false };
+// 🎵 Song requests not set up (skipped in setup): the card at the top of the song queue, into the wizard's song part
+async function loadSongsSetup() {
+  let songs = true;
+  try { songs = !!(await (await fetch('/setup/api/status')).json()).configured.songs; } catch { return; }
+  document.getElementById('songs-setup').hidden = songs;
+  document.getElementById('songs-setup-link').href = '/setup?songs=1&lang=' + encodeURIComponent(I18N.getLang());
+}
+
 async function loadPermissions() {
   try { permWarn.missing = (await (await fetch('/api/twitch/permissions')).json()).missing || []; } catch { return; }
   paintPermWarn();

@@ -45,12 +45,15 @@ OBS 顯示層透過 WebSocket 即時更新
 也不需要手動編輯 `.env`：
 
 1. 建立一個小型 Twitch 應用程式，貼上它的 Client ID
-2. 連結你的 Twitch 帳號（在 twitch.tv/activate 輸入一組短代碼即可，不需要複製貼上金鑰）
-3. 自動建立 🎵 點歌券 與 🎲 隨機點歌券 頻道點數兌換項目
-4. 上傳 Google **服務帳戶**金鑰，並從即時預覽畫面中選擇你的歌曲清單試算表
-5. （選填）建立只從某個分頁抽歌的隨機點歌券（例如隨機日語歌）
-6. （選填）連結點歌紀錄試算表，追蹤點歌者與點歌時間
-7. 將歌單顯示層和 Clip Player 加入 OBS 場景
+2. 連結你的 Twitch 帳號（在 twitch.tv/activate 輸入一組短代碼即可，不需要複製貼上金鑰）。
+   必要的只有這兩步：設定就完成了，聊天室、通知、抽獎等功能都能用。
+3. **要設定點歌嗎？** 設定，或先跳過（之後在「🎵 點歌佇列」按「設定點歌」）：
+   1. 自動建立 🎵 點歌券 與 🎲 隨機點歌券 頻道點數兌換項目
+   2. 上傳 Google **服務帳戶**金鑰，並從即時預覽畫面中選擇你的歌曲清單試算表
+   3. （選填）建立只從某個分頁抽歌的隨機點歌券（例如隨機日語歌）
+   4. （選填）連結點歌紀錄試算表，追蹤點歌者與點歌時間
+   5. 將歌單顯示層和 Clip Player 加入 OBS 場景
+4. 最後一頁列出其他每個功能，以及它在控制台的分頁和使用說明
 
 精靈會在每個步驟即時驗證輸入內容，並清楚說明該做什麼、為什麼要這麼做。
 如果中途離開，下次回來會從中斷的地方繼續。
@@ -103,8 +106,9 @@ OBS 顯示層透過 WebSocket 即時更新
 | 歌單顯示層 | `/overlay/index.html` | 960 × 1470，縮小到 50% |
 | Clip Player（`!so`、`!watch`、`!tk`、`!endingtk`） | `/clip-player/index.html` | 1920 × 1080，最上層 |
 | 直播畫面上的聊天室（選用） | `/overlay/chat.html?style=panel`（`bubble`、`list`、`row`） | 例如 960 × 1080，縮小到 50% |
-| 通知（選用） | `/overlay/alerts.html?layout=vertical`（或 `horizontal`） | 800 × 600（1600 × 300），縮小到 50% |
-| 兌換特效（選用） | `/overlay/reward-effects.html` | 1920 × 1080，最上層 |
+| 通知（選用） | `/overlay/animation.html?m=alerts&layout=vertical`（或 `horizontal`） | 800 × 600（1600 × 300），縮小到 50% |
+| 兌換特效（選用） | `/overlay/animation.html?m=effects` | 1920 × 1080，最上層 |
+| 自己做的動畫（選用） | 「🔔 通知」分頁 → ⚙ | 1920 × 1080，最上層 |
 | 🎁 抽獎（選用） | `/overlay/giveaway.html` | 1600 × 900，縮小到 50% |
 | 休息中／準備中卡片（選用） | `/overlay/break.html`（`?card=opening`） | 960 × 260，縮小到 50% |
 
@@ -173,9 +177,10 @@ vtuber-song-queue/
 ├── reward-takeovers.json       ← 交給點歌系統管理的兌換項目（🎟️ 兌換分頁）
 ├── stream-session.json         ← 上次開台的時間（聊天室分頁的要宣讀標示）
 ├── stream-modes.json           ← 🎛 模式
-├── alerts.json                 ← 🔔 通知設定
-├── reward-effects.json         ← 🎟️ 兌換特效
-├── alert-media/                ← 你的通知和兌換特效的圖片、音效
+├── animations.json             ← 🎞️ 動畫：🔔 通知、🎟️ 兌換特效和自己做的
+├── alerts.json                 ← 2026.12-3 以前的 🔔 通知設定（讀一次，保留著）
+├── reward-effects.json         ← 2026.12-3 以前的 🎟️ 兌換特效（讀一次，保留著）
+├── alert-media/                ← 動畫的圖片、音效
 ├── bot.json                    ← 🤖 機器人的指令和定時訊息
 ├── mood-tags.json              ← 🎭 歌曲的心情標記和累計花費
 ├── mood-picks.jsonl            ← 🎭 選歌紀錄（有觀眾寫的話：不要分享）

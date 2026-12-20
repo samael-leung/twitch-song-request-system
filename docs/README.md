@@ -16,7 +16,7 @@ In the dashboard, **❓** (at the right of the tab bar) opens the page of the ta
 | [💬 Chat](tabs/chat.md) | Live chat, what to thank, posting, moderating, Shoutout, Raid, Pin |
 | [🎛 Modes](tabs/modes.md) | One click sets Streamlabs / OBS and this app for singing, talking or a break |
 | [🐯 Avatars](tabs/outfits.md) | veadotube mini outfits by redemption; VTube Studio hotkeys, expressions and models |
-| [🔔 Alerts](tabs/alerts.md) | Follow / sub / cheer / raid alerts, and 🎟️ reward effects |
+| [🔔 Alerts](tabs/alerts.md) | 🎞️ Animations: follow / sub / cheer / raid alerts, 🎟️ reward effects, and your own (pictures that change on redeems) |
 | [🎟️ Rewards](tabs/rewards.md) | What each channel-point reward is for; new rewards; handing rewards over |
 | [🎁 Giveaway](tabs/giveaway.md) | Keyword or ticket giveaways, prizes with pools, the draw on stream (🎰 reel, 🎡 wheel) |
 | [🤖 Bot](tabs/bot.md) | Your own chat commands and timers, instead of Nightbot |

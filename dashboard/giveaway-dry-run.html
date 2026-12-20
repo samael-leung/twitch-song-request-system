@@ -111,7 +111,7 @@ const C = (k, p) => t('dash.gv.cup.' + k, p);
 
 // 🏆 where the tournament is, and its next button (as in the 🎁 tab)
 function cupState(c) {
-  if (c.phase === 'map') return [C('map', { n: c.people.length }) + (c.prelim ? ' · ' + C('prelim', c.prelim) : ''),
+  if (c.phase === 'map') return [C(c.rolling ? 'roll' : 'map', { n: c.people.length }) + (c.prelim ? ' · ' + C('prelim', c.prelim) : ''),
     btn('go', C('go_'), C('goTip', { s: dry.goSeconds }), 'add') + btn('next', C('skip'), C('skipTip'))];
   if (c.phase === 'go') {
     const left = Math.max(0, Math.ceil((c.goEndsAt - c.now - (Date.now() - at)) / 1000));

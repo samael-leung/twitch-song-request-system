@@ -6,7 +6,7 @@ Two pages, picked at the top of the tab:
 
 - **👕 veadotube**: viewers redeem a reward, you pick the outfit: your avatar's state in veadotube mini (2.1 or newer).
 - **🎥 VTube Studio**: press your model's hotkeys, turn expressions on and off and load models from the dashboard,
-  instead of the keyboard. Rewards can press a hotkey too, through their [🎟️ reward effect](alerts.md#reward-effects).
+  instead of the keyboard. Rewards can press a hotkey too, through a state of an [🎞️ animation](alerts.md#the-tab) (e.g. their 🎟️ reward effect).
 
 ## 👕 veadotube
 
@@ -46,8 +46,8 @@ are then marked done, or **↩ Refund**; others stay in Twitch's own queue.
 - **Expressions**: every expression of the model; a click turns it on or off (✓ = on). Ones turned on by a hotkey
   show here too.
 - **Models**: click a model twice to load it (it changes what's on stream). VTube Studio allows one load every 2 s.
-- **Redemptions**: which rewards press which hotkey. Set them on each reward's effect in
-  [🔔 Alerts › Reward effects](alerts.md#reward-effects): **🎥 VTube Studio hotkey** and **back after** N seconds.
+- **Redemptions**: which animation states press which hotkey. Set them on a state in
+  [🔔 Alerts](alerts.md#the-tab): **🎥 VTube Studio hotkey** and **back after** N seconds.
 
 **Back after:** an expression goes back to how it was before (on or off); any other hotkey (an animation, an item…)
 is pressed again. If the reward is redeemed again before then, the time starts over instead of pressing it twice.

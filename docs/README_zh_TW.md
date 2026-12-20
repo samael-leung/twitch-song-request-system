@@ -16,7 +16,7 @@
 | [💬 聊天室](tabs/chat_zh_TW.md) | 即時聊天室、要宣讀、發言、管理、Shoutout、揪團、置頂 |
 | [🎛 模式](tabs/modes_zh_TW.md) | 按一下就把 Streamlabs／OBS 和點歌系統切成唱歌、聊天或休息 |
 | [🐯 虛擬形象](tabs/outfits_zh_TW.md) | 用兌換換 veadotube mini 的服裝；VTube Studio 的快捷鍵、表情和模型 |
-| [🔔 通知](tabs/alerts_zh_TW.md) | 追隨／訂閱／小奇點／揪團通知，以及 🎟️ 兌換特效 |
+| [🔔 通知](tabs/alerts_zh_TW.md) | 🎞️ 動畫：追隨／訂閱／小奇點／揪團通知、🎟️ 兌換特效，和自己做的（兌換時換圖） |
 | [🎟️ 兌換](tabs/rewards_zh_TW.md) | 每個頻道點數兌換項目的用途；新增項目；交給點歌系統管理 |
 | [🎁 抽獎](tabs/giveaway_zh_TW.md) | 關鍵字或抽獎券抽獎、獎品和抽獎池、直播畫面上的抽獎（🎰 拉霸、🎡 輪盤） |
 | [🤖 機器人](tabs/bot_zh_TW.md) | 自己的聊天室指令和定時訊息，取代 Nightbot |

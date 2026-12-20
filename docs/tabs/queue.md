@@ -7,6 +7,8 @@ above **Played** on the right. The song overlay on stream shows the same list.
 
 ## Set up once
 
+- Skipped song requests in the setup wizard? The tab says **Song requests aren't set up yet** at the top: press **Set up
+  song requests →** and the wizard starts at the song part (rewards, Google sheet).
 - The song list comes from your Google sheet ([SETUP → Google Sheets](../../SETUP.md#google-sheets-setup)).
   It reloads every 5 minutes, so new songs need no restart.
 - Which tabs of the sheet each reward takes is set in [🎟️ Rewards](rewards.md).
