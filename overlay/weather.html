@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en" data-surface="overlay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weather</title>
+<!-- 🌦️ Weather on stream (server/weather.js): what 🎨 Look & overlays → 🌦️ Weather or a viewer's 🌦️ reward set.
+     Two Browser Sources, each the size of the canvas (1920×1080, or 1080×1920 on a vertical display), at 100%:
+       ?layer=back   the weather itself: just above the background, below the avatar
+       ?layer=front  a few big, soft pieces in front of the avatar for depth (off with 🌦️ Weather → "In front too")
+     ⛄ Snow piles up along the bottom edge (🌦️ Weather → "Snow piles up": in front / behind); the app keeps the depth.
+     Drawn by code (no pictures). It fills whatever size the source is. ?test=snow&amount=heavy draws without the app
+     (&pile=0.6 adds a pile that deep, &pileh=20 its highest point in %, &pilehb= the back one's). -->
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent !important; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<script>
+const params = new URLSearchParams(location.search);
+const FRONT = params.get('layer') === 'front';
+const canvas = document.getElementById('sky');
+const ctx = canvas.getContext('2d');
+
+// Pieces per 1920×1080 at each amount; the front layer has few, big, blurred ones
+const COUNT = FRONT ? { light: 8, normal: 16, heavy: 30 } : { light: 140, normal: 300, heavy: 650 };
+const PACE = { light: 0.85, normal: 1, heavy: 1.4 };   // heavy snow falls faster
+let W = 0, H = 0, scale = 1;
+let want = { kind: 'none', amount: 'normal', wind: 0, front: true };
+let flakes = [];
+// ⛄ The pile: depth `level` (0…1) when it arrived, changing by `rate` per second (server/weather.js keeps it)
+let pile = { level: 0, rate: 0, at: performance.now(), on: false, height: FRONT ? 12 : 15 };
+// Its full height: 🌦️ Weather → Highest point of this layer's pile, % of the shorter screen side
+// A bumpy top edge, different on each layer; a few glints that twinkle
+const BUMPS = [1.5, 3.2, 6.5, 14].map((f, i) => ({ f: f * (0.8 + Math.random() * 0.4), p: Math.random() * 6.3, a: [1, 0.7, 0.35, 0.12][i] }));
+const GLINTS = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random(), p: Math.random() * 6.3 }));
+// Snow already on when the page opens (a scene switch reloads the source): the screen starts full, not empty
+let first = true;
+setTimeout(() => { first = false; }, 3000);
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  scale = Math.sqrt((W * H) / (1920 * 1080)) || 1;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// One soft white dot, drawn once and stamped at every size (much lighter than a gradient per flake)
+const SPRITE = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)');
+  r.addColorStop(FRONT ? 0.35 : 0.55, 'rgba(255,255,255,0.95)');
+  r.addColorStop(0.78, 'rgba(225,232,244,0.4)');   // a faint grey-blue edge: still visible on a pale sky
+  r.addColorStop(1, 'rgba(210,220,236,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  return c;
+})();
+
+const rand = (a, b) => a + Math.random() * (b - a);
+function target() {
+  if (want.kind !== 'snow' || (FRONT && !want.front)) return 0;
+  return Math.round((COUNT[want.amount] || COUNT.normal) * Math.max(0.35, scale * scale));
+}
+
+// A flake: depth 0 (far: small, slow, faint) … 1 (near: big, fast). `anywhere` places it on screen (a fresh load).
+function makeFlake(anywhere) {
+  const depth = FRONT ? rand(0.8, 1) : Math.pow(Math.random(), 1.3);
+  const size = (FRONT ? rand(16, 30) : 3 + depth * 9) * Math.max(0.65, scale);
+  return {
+    x: rand(-0.1 * W, 1.1 * W),
+    y: anywhere ? rand(-0.05 * H, H) : rand(-0.25 * H, -size),
+    size, depth,
+    speed: (FRONT ? rand(60, 95) : 30 + depth * 85) * Math.max(0.7, scale),   // px per second
+    sway: rand(10, 28) * (0.5 + depth), phase: rand(0, Math.PI * 2), swaySpeed: rand(0.4, 1.1),
+    alpha: FRONT ? rand(0.5, 0.75) : 0.45 + depth * 0.55,
+    spawn: !anywhere,   // fades in when it starts above the screen
+  };
+}
+
+let last = performance.now(), gust = 0, gustGoal = 0, gustAt = 0;
+function frame(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  const goal = target();
+  // Fewer wanted (lighter, or the weather ended): stop adding and let the rest fall out. More: add a few per frame.
+  if (flakes.length < goal) {
+    const add = first ? goal - flakes.length : Math.max(1, Math.ceil(goal / 240));
+    for (let i = 0; i < add && flakes.length < goal; i++) flakes.push(makeFlake(first));
+    first = false;
+  }
+  // Gusts on heavy snow: the wind leans now and then, then settles
+  if (want.amount === 'heavy' && t > gustAt) { gustGoal = rand(-1, 1) * 110; gustAt = t + rand(2500, 6000); }
+  if (want.amount !== 'heavy') gustGoal = 0;
+  gust += (gustGoal - gust) * Math.min(1, dt * 0.8);
+  const wind = (want.wind * 45 + gust) * Math.max(0.7, scale);
+
+  ctx.clearRect(0, 0, W, H);
+  const keep = [];
+  for (const f of flakes) {
+    f.phase += f.swaySpeed * dt;
+    f.y += f.speed * (PACE[want.amount] || 1) * dt;
+    f.x += (wind * (0.4 + f.depth * 0.6) + Math.cos(f.phase) * f.sway * 0.6) * dt;
+    const out = f.y - f.size > H || f.x < -0.2 * W || f.x > 1.2 * W;
+    if (out) {
+      if (keep.length + 1 <= goal) { Object.assign(f, makeFlake(false)); if (wind > 0) f.x = rand(-0.3 * W, W); else if (wind < 0) f.x = rand(0, 1.3 * W); }
+      else continue;   // not needed any more: gone
+    }
+    let a = f.alpha;
+    if (f.spawn) { if (f.y > 0) f.spawn = false; else a *= Math.max(0, 1 + f.y / (0.25 * H)); }
+    ctx.globalAlpha = a;
+    ctx.drawImage(SPRITE, f.x - f.size, f.y - f.size, f.size * 2, f.size * 2);
+    keep.push(f);
+  }
+  ctx.globalAlpha = 1;
+  flakes = keep;
+  drawPile(t);
+  requestAnimationFrame(frame);
+}
+// ⛄ The pile along the bottom: white, a little blue-grey toward the ground, a soft edge on top
+function edge(x) {   // 0…1 along the width → 0…1 height of the bumps
+  let v = 0, sum = 0;
+  for (const b of BUMPS) { v += b.a * Math.sin(x * Math.PI * 2 * b.f + b.p); sum += b.a; }
+  return 0.5 + 0.5 * v / sum;
+}
+function drawPile(t) {
+  if (!pile.on) return;
+  const level = Math.min(1, Math.max(0, pile.level + pile.rate * (t - pile.at) / 1000));
+  if (level < 0.005) return;
+  const h = level * (pile.height / 100) * Math.min(W, H);
+  const top = (x) => H - h * (0.45 + 0.55 * edge(x / W));
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, top(x));
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, H - h, 0, H);
+  g.addColorStop(0, 'rgba(255,255,255,0.98)');
+  g.addColorStop(0.5, 'rgba(240,245,252,0.98)');
+  g.addColorStop(1, 'rgba(200,214,236,0.98)');
+  ctx.shadowColor = 'rgba(255,255,255,0.7)'; ctx.shadowBlur = 10;
+  ctx.fillStyle = g; ctx.fill();
+  ctx.shadowBlur = 0;
+  // A faint shade just under the top edge: shows it's a heap, not a flat band
+  ctx.beginPath();
+  for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, top(x) + Math.max(2, h * 0.12));
+  ctx.strokeStyle = 'rgba(180,198,226,0.4)'; ctx.lineWidth = Math.max(1.5, h * 0.06); ctx.stroke();
+  // Glints
+  for (const s of GLINTS) {
+    const x = s.x * W, y = top(x) + s.y * (H - top(x)) * 0.8 + 2;
+    const a = Math.max(0, Math.sin(t / 700 + s.p)) * 0.9;
+    if (a < 0.05) continue;
+    ctx.globalAlpha = a;
+    const r = s.s * 2.2 * Math.max(0.7, scale);
+    ctx.drawImage(SPRITE, x - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = 1;
+}
+
+if (FRONT) canvas.style.filter = 'blur(1.5px)';
+requestAnimationFrame(frame);
+
+function apply(msg) {
+  want = { kind: msg.kind || 'none', amount: msg.amount || 'normal', wind: Number(msg.wind) || 0, front: msg.front !== false };
+  const p = msg.pile || {};
+  pile = { level: Number(p.level) || 0, rate: Number(p.rate) || 0, at: performance.now(), on: FRONT ? !!p.front : !!p.back, height: Number(FRONT ? p.heightFront : p.heightBack) || (FRONT ? 12 : 15) };
+}
+
+// ?test=snow&amount=heavy&wind=1: draws without the app (for checking the look)
+if (params.get('test')) {
+  const deep = Number(params.get('pile')) || 0;
+  apply({ kind: params.get('test'), amount: params.get('amount') || 'normal', wind: params.get('wind') || 0, front: true,
+    pile: { level: deep, rate: 0, front: deep > 0, back: deep > 0, heightFront: Number(params.get('pileh')) || 12, heightBack: Number(params.get('pilehb') || params.get('pileh')) || 15 } });
+} else {
+  let ws, reconnectTimer;
+  const connect = () => {
+    ws = new WebSocket(`ws://${location.host}`);
+    ws.onopen = () => { clearTimeout(reconnectTimer); ws.send(JSON.stringify({ type: 'weather-subscribe' })); };
+    ws.onclose = () => { reconnectTimer = setTimeout(connect, 3000); };
+    ws.onmessage = (m) => { try { const msg = JSON.parse(m.data); if (msg.type === 'weather') apply(msg); } catch {} };
+  };
+  connect();
+}
+</script>
+</body>
+</html>

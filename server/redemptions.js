@@ -281,6 +281,7 @@ async function finishTakeover(id) {
   const values = require('./reward-uses').moved(id, t.copyId);
   if (Object.keys(values).length) require('./setup-routes').writeEnvValues(values);   // here, so tests of this module don't load setup
   require('./animations').moveReward(id, t.copyId);
+  require('./weather').moveReward(id, t.copyId);
   takeovers[id] = { ...t, done: true, doneAt: Date.now() };
   saveTakeovers(takeovers);
   manageable.at = 0;

@@ -9,6 +9,54 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 ---
 
+## 2026.12-4 — unreleased
+
+### 繁體中文
+
+#### 新功能
+
+- **🆕 在控制台裡一鍵更新**：有新版本時，控制台最上面會出現「🆕 2026.12-x 推出了」（黑色視窗也會寫）。
+  按「**⬇ 立即更新**」再確認一次，程式會自己下載、把舊檔案備份到 `backup` 資料夾、複製新的檔案並重新啟動，控制台也會自己重新整理。
+  新版本不再用的檔案也會移到 `backup`，不會留在資料夾裡。
+  你的設定、金鑰、紀錄和素材都不會動到；更新失敗會放回原本的檔案，照常啟動目前的版本
+  （說明：[docs/STARTER_GUIDE_zh_TW.md](docs/STARTER_GUIDE_zh_TW.md#12-更新到新版本)）。
+  - 只有按了才會更新，不會自己更新，也不要在直播中按。
+  - 更新後，控制台會列出要做的「⚠ 需要動手」步驟（跳過好幾版的話全部列出），每一項打勾後才消失。
+  - **這次還是要手動更新**（照上面說明裡的「手動更新」），這是最後一次。
+- **🌦️ 直播畫面的天氣（先有 ❄️ 下雪）**：在「🎨 外觀與疊加層 → 🌦️ 天氣」選天氣、多少和風。加兩個瀏覽器來源：
+  一個在頭像後面，一個在頭像前面飄幾片大雪
+  （說明：[docs/features/overlays_zh_TW.md](docs/features/overlays_zh_TW.md#️-天氣)）。
+  - 觀眾也能改天氣：在「🎟️ 獎勵」把一個獎勵的用途設為「**🌦️ 天氣**」，選天氣、多少和秒數（例如「下大雪」60 秒）。
+    同樣的天氣會加時間，不同的天氣排隊等，結束後回到原本的天氣；「⏹ 停止」會退還排隊中的點數。
+  - 觀眾的天氣開始時，會在聊天室說一句話（可以自己寫，也可以關掉）。
+  - ⛄ 積雪：下雪時畫面下面會越積越高（大雪積得快），停了之後慢慢融化。頭像前面和後面可以分開開關，各自最高積到多高也可以調，配合背景。
+
+### English
+
+#### What's new
+
+- **🆕 One-click updates in the dashboard**: when a new version is out, the top of the dashboard says
+  "🆕 2026.12-x is out" (so does the black window). Click **⬇ Update now** and confirm: the app downloads it, saves
+  the old files to a `backup` folder, copies the new ones and starts again, and the dashboard reloads by itself.
+  Files the new version no longer uses are moved to `backup` too, so they don't pile up.
+  Your settings, keys, logs and media aren't touched; if it fails, the old files go back and the version you had
+  starts ([docs/STARTER_GUIDE.md](docs/STARTER_GUIDE.md#12-updating-to-a-new-version)).
+  - It only updates when you click, never by itself. Don't click it during a stream.
+  - After an update, the dashboard lists the **⚠ Action needed** steps (all of them if you skipped versions);
+    the list stays until every step is ticked.
+  - **This time you still update by hand** (see "Updating by hand" in the guide above). It's the last time.
+- **🌦️ Weather on stream (❄️ snow first)**: choose the weather, how much and the wind in 🎨 Look & overlays →
+  🌦️ Weather. Add two Browser Sources: one behind your avatar, one in front of it for a few big flakes
+  ([docs/features/overlays.md](docs/features/overlays.md#️-weather)).
+  - Viewers can change it too: give a reward the use **🌦️ Weather** in 🎟️ Rewards and choose its weather, amount
+    and seconds (e.g. "Blizzard", 60 s). The same weather again adds time, a different one waits its turn, then
+    yours comes back; ⏹ Stop refunds the waiting ones.
+  - A line goes in chat when a viewer's weather starts (write your own, or turn it off).
+  - ⛄ Snow piles up along the bottom while it snows (faster when heavy) and melts slowly after. In front of the
+    avatar and behind it turn on separately, each with its own highest point to fit your background.
+
+---
+
 ## 2026.12-3 — 2026-12-19
 
 ### 繁體中文

@@ -104,7 +104,7 @@ VTube Studio：在控制台按快捷鍵、開關表情、換模型；兌換特�
 
 **每次直播**：雙擊 `start_zh.bat`，就這樣。控制台在 `http://localhost:3000/dashboard`。
 
-**更新到新版本**：到[最新版本](https://github.com/sheng7337/twitch-song-request-system/releases/latest)先看「⚠ 需要動手」，再照[新手入門第 12 章](docs/STARTER_GUIDE_zh_TW.md#12-更新到新版本)的步驟 —— 你的設定不會被覆蓋。
+**更新到新版本**：從 2026.12-4 開始，控制台出現「🆕 新版本」時按「**⬇ 立即更新**」就好，要做的步驟會列在控制台裡。2026.12-3 以前的版本要照[新手入門第 12 章](docs/STARTER_GUIDE_zh_TW.md#12-更新到新版本)手動更新最後一次 —— 你的設定不會被覆蓋。
 
 > 每個分頁怎麼用：[docs/README_zh_TW.md](docs/README_zh_TW.md)。安裝和設定：[SETUP_zh_TW.md](SETUP_zh_TW.md)；不用安裝精靈的手動設定見 [SETUP_MANUAL.md](SETUP_MANUAL.md)。
 

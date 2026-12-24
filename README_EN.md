@@ -112,7 +112,7 @@ and adjustable text sizes that keep the layout. The dashboard works on a phone t
 
 **Every stream**: double-click `start.bat`. The dashboard is at `http://localhost:3000/dashboard`.
 
-**Updating**: read **⚠ Action needed** in [the latest release](https://github.com/sheng7337/twitch-song-request-system/releases/latest), then follow [Updating to a new version](docs/STARTER_GUIDE.md#12-updating-to-a-new-version) — your settings aren't overwritten.
+**Updating**: from 2026.12-4 on, click **⬇ Update now** when the dashboard says a new version is out; the steps to do show in the dashboard. From 2026.12-3 or older, update by hand one last time with [Updating to a new version](docs/STARTER_GUIDE.md#12-updating-to-a-new-version) — your settings aren't overwritten.
 
 > How each tab works: [docs/README.md](docs/README.md). Installing and configuration: [SETUP.md](SETUP.md); setting up by hand without the wizard: [SETUP_MANUAL.md](SETUP_MANUAL.md).
 

@@ -2,7 +2,7 @@
 // What each channel-point reward is for (the 🎟️ Rewards tab): one main use — 🎤 song request
 // (TWITCH_REWARD_ID, exactly one), 🎲 random song (TWITCH_RANDOM_REWARDS, each with the sheet tabs it
 // draws from), 👕 outfit in veadotube (OUTFIT_REWARDS) or in VTube Studio (VTS_OUTFIT_REWARDS, vts-outfits.js) or
-// 🎭 情境點歌 (MOOD_REWARDS, mood.js) — or none. A 🎟️ reward effect (animations.js) can be
+// 🎭 情境點歌 (MOOD_REWARDS, mood.js) or 🌦️ weather on stream (WEATHER_REWARDS, weather.js) — or none. A 🎟️ reward effect (animations.js) can be
 // added to any reward, with a main use or without. The main use alone marks a redemption done or
 // refunds it; without one, the effect does.
 //
@@ -12,7 +12,7 @@
 const { UserError } = require('./messages');
 const songTabs = require('./song-tabs');
 
-const USES = ['', 'song', 'random', 'outfit', 'vtsOutfit', 'mood'];
+const USES = ['', 'song', 'random', 'outfit', 'vtsOutfit', 'mood', 'weather'];
 
 const randomList = (env) => { try { const l = JSON.parse(env.TWITCH_RANDOM_REWARDS || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
 const idList = (v) => (v || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -20,8 +20,9 @@ const outfitList = (env) => idList(env.OUTFIT_REWARDS);
 const vtsOutfitRewards = (env) => require('./vts-outfits').rewardList(env);   // [{ id, mode, hotkey }]
 const vtsOutfitList = (env) => vtsOutfitRewards(env).map(r => r.id);
 const moodList = (env) => idList(env.MOOD_REWARDS);
+const weatherList = (env) => idList(env.WEATHER_REWARDS);
 
-// '' | 'song' | 'random' | 'outfit' | 'vtsOutfit' | 'mood' | 'giveaway' (a 🎁 giveaway's ticket: set by the giveaway, not here)
+// '' | 'song' | 'random' | 'outfit' | 'vtsOutfit' | 'mood' | 'weather' | 'giveaway' (a 🎁 giveaway's ticket: set by the giveaway, not here)
 function useOf(id, env = process.env) {
   if (!id) return '';
   if (require('./giveaway').isTicketReward(id)) return 'giveaway';
@@ -30,6 +31,7 @@ function useOf(id, env = process.env) {
   if (outfitList(env).includes(id)) return 'outfit';
   if (vtsOutfitList(env).includes(id)) return 'vtsOutfit';
   if (moodList(env).includes(id)) return 'mood';
+  if (weatherList(env).includes(id)) return 'weather';
   return '';
 }
 
@@ -76,6 +78,10 @@ function change(id, title, use, tabs, env = process.env) {
   const mood = moodList(env);
   if (use === 'mood' && !mood.includes(id)) values.MOOD_REWARDS = [...mood, id].join(',');
   else if (use !== 'mood' && mood.includes(id)) values.MOOD_REWARDS = mood.filter(x => x !== id).join(',');
+
+  const weather = weatherList(env);
+  if (use === 'weather' && !weather.includes(id)) values.WEATHER_REWARDS = [...weather, id].join(',');
+  else if (use !== 'weather' && weather.includes(id)) values.WEATHER_REWARDS = weather.filter(x => x !== id).join(',');
   return values;
 }
 
@@ -91,6 +97,8 @@ function moved(oldId, newId, env = process.env) {
   if (vtsOutfit.some(r => r.id === oldId)) values.VTS_OUTFIT_REWARDS = JSON.stringify(vtsOutfit.map(r => r.id === oldId ? { ...r, id: newId } : r));
   const mood = moodList(env);
   if (mood.includes(oldId)) values.MOOD_REWARDS = mood.map(x => x === oldId ? newId : x).join(',');
+  const weather = weatherList(env);
+  if (weather.includes(oldId)) values.WEATHER_REWARDS = weather.map(x => x === oldId ? newId : x).join(',');
   return values;
 }
 

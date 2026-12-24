@@ -18,13 +18,15 @@ the app can mark its redemptions done or refund them.
   - **🎭 Mood request**: Claude picks a song for the viewer's mood ([🎭 Mood requests](../features/mood-requests.md)).
     It needs viewers to type too. Its **⚙** opens the settings (Anthropic API key, mood tags) in
     [🎵 Song Queue › ⚙ Settings](queue.md#-settings).
+  - **🌦️ Weather**: changes the weather on stream for a while; choose the weather, how much and the seconds under
+    the row ([🌦️ Weather](../features/overlays.md#️-weather)).
   - **🎁 Giveaway ticket**: set by its giveaway, not here; **⚙** opens it ([🎁 Giveaway](giveaway.md)).
   - or none.
 - **🎟️ Effect**: a sound or picture, on its own or on top of the main use (e.g. an outfit change with a sound): a state in
   the 🎟️ Reward effects animation. **⚙** opens it in [🔔 Alerts](alerts.md#reward-effects). A reward your own animations
   use says so under it (🎞️ Also moves …).
 - **Done / refund**: the main use decides (a song when it's sung or removed, an outfit when you pick one, a mood
-  request when you refuse its pick); a reward with only an effect leaves it to the effect.
+  request when you refuse its pick, a weather when it starts or is stopped while waiting); a reward with only an effect leaves it to the effect.
 
 ## ＋ New reward
 

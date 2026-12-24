@@ -15,6 +15,7 @@ the dashboard: **🎨 Look & overlays** (top, beside EN / 中文), with **Copy**
 | Your own animations | `/overlay/animation.html?m=…` (🔔 Alerts → ⚙) | 1920 × 1080, full screen, on top | [🔔 Alerts](../tabs/alerts.md#set-up-once) |
 | 🎁 Giveaway | `/overlay/giveaway.html` | 1600 × 900, scaled to 50% | [🎁 Giveaway](../tabs/giveaway.md#set-up-once) |
 | On break / Starting soon | `/overlay/break.html` (`?card=opening`) | 960 × 260, scaled to 50% | below |
+| 🌦️ Weather | `/overlay/weather.html?layer=back` and `?layer=front` | 1920 × 1080 (vertical: 1080 × 1920), at 100% | below |
 | Prompter (tablet, not OBS) | `/prompter` | | [🎤 Leihu Singsing](../tabs/leihu.md#-prompter-lyrics-and-chat-on-a-tablet) |
 
 Every address starts with `http://localhost:3000`. All of them are transparent while there's nothing to show.
@@ -62,6 +63,34 @@ A card in the song list's look, to show with a mode (☕). Add a **Browser** sou
 - The clock starts when the page loads: tick **Refresh browser when scene becomes active** (or **Shutdown source when not
   visible**) so it starts again on every break.
 - Its text size is in 🎨 Look & overlays.
+
+## 🌦️ Weather
+
+Snow falling over your background, set in **🎨 Look & overlays → 🌦️ Weather** (more weathers are coming).
+
+1. Add **two** Browser sources, each the size of your canvas (1920 × 1080; on a vertical display 1080 × 1920),
+   **not** scaled down:
+   - `http://localhost:3000/overlay/weather.html?layer=back` just above your background, **below** your avatar.
+   - `http://localhost:3000/overlay/weather.html?layer=front` **above** your avatar: a few big, soft flakes for depth.
+   On a display with both a horizontal and a vertical canvas (Streamlabs), add them to each.
+2. In 🌦️ Weather choose **Weather** (❄️ Snow or None), **How much** (light, normal, heavy: a blizzard with gusts)
+   and **Wind**. "A few pieces in front of the avatar too" turns the front layer on or off.
+3. **Viewers:** give a reward the use **🌦️ Weather** in the [🎟️ Rewards](../tabs/rewards.md) tab and choose its
+   weather, amount and seconds there. A redemption starts it at once and is marked done. The same weather again adds
+   time; a different one waits its turn. Then your weather comes back. **⏹ Stop** in 🌦️ Weather ends it now and
+   refunds the waiting ones.
+4. **A line in chat** when a viewer's weather starts: write your own for each weather (`{user}` = who redeemed it),
+   leave it empty for the default, or turn it off.
+
+5. **⛄ Snow piles up at the bottom**: tick **In front of the avatar** and / or **Behind the avatar**. It grows while
+   it snows (full in about 30 min when light, 15 normal, 5 heavy) and melts in about 8 min once it stops. In front,
+   it covers the bottom of your avatar (and anything else down there, like a chat box); behind, it shows only where
+   the avatar isn't. Each has its own **Highest point**, how tall it gets when full, so it fits your background: a %
+   of the screen height (on a vertical canvas, the same height as on the horizontal one). Make the one behind taller
+   than the one in front if you want it to show above it.
+   The card shows how deep it is.
+
+What's showing for a viewer and the pile's depth aren't kept when the app restarts (your own weather is).
 
 ## 🎨 Look & overlays
 
