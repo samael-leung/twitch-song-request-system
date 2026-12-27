@@ -44,14 +44,33 @@ doesn't leave the talking quiet. A clip starts less than 0.1 s later.
 raiders · subscribers (a gifter shows 🎁×N after their name; the viewers they gifted are listed too) · cheers (in chat,
 and Bits spent on Power-ups and combos) · new followers · channel-point redeemers · song requesters (🎤, 🎲 and 🎭) ·
 the 8 most active chatters. Each heading lists a viewer once; a viewer can be under more than one heading (say, a song
-request and another reward). The broadcaster and bots are left out. Who it would thank right now: 💬 Chat → ⚙.
+request and another reward). The broadcaster and bots are left out.
 
 **How a roll looks:** the background, then 「提供」 and a line fade in, then up to 4 channels a page (picture, name),
-5 seconds a page and 10 for the last. A Japanese voice line plays ("この番組はご覧のスポンサーの提供でお送りします。"),
-made on first start (with a local VoiceVox if running, else Google TTS).
+5 seconds a page and 10 for the last (you can change these).
 
-**Backgrounds:** put images (jpg / png / gif / webp) in `clip-player/sponsor-bgs/` and restart: one is picked at
-random each time. With none, the background is dark.
+### 📺 Settings and lists
+
+In 💬 Chat → ⚙ → **📺 Sponsor roll (!tk / !endingtk)**:
+
+- **Who's on the lists** (at the top): the channels the next `!tk` thanks (each `!so` adds one), and who the next
+  `!endingtk` thanks, by name under each heading. Under them: whether new followers and Power-up Bits come in.
+  (🤖 Bot links here from its list of the app's own commands.)
+- **Each roll's own music and voice:**
+  - **🎵 Music:** a sound file from the alert-media folder (the same as 🎞️ Animations), with its volume. It loops,
+    and fades out over 2 seconds when the roll ends or is stopped.
+  - **🗣 Voice:** the line at the start. Five built in: 日本語「提供」 (Japanese TV style), 中文「本節目由以下贊助單位提供」,
+    English "brought to you by", 中文「感謝以下觀眾的支持」 (thanks), 中文「感謝收看，我們下次見」 (goodbye); or none, or your
+    own sound file from alert-media. The built-in voices are made on first start: Japanese with a local VoiceVox if
+    running, the others with Google's text-to-speech; only these fixed lines are sent. One not made yet says so, and
+    is tried again on the next start.
+- **Shared by both rolls:** the voice volume, the seconds a page shows (2–30) and the seconds on the last page (2–60).
+- **Background pictures:** put images (jpg / png / gif / webp) in `clip-player/sponsor-bgs/`; they show here as
+  thumbnails, and unticked ones aren't used. One of the ticked ones is picked at random each time; with none, the
+  background is dark.
+- **▶ Test:** plays a short roll with sample names on the clip player, to hear the music and the voice. It shows on
+  stream if the clip player is in the scene, and waits for a clip that's playing or while a mode holds clips. Nobody is
+  taken off the lists.
 
 ## Raid with the ending roll
 

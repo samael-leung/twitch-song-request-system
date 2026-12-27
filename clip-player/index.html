@@ -549,9 +549,28 @@
   const sponsorVoiceEl = document.getElementById('sponsor-voice');
 
   const CARDS_PER_PAGE  = 4;
-  const PAGE_HOLD_MS    = 5000;
+  const PAGE_HOLD_MS    = 5000;    // the defaults; 💬 Chat → ⚙ → 📺 Sponsor roll sends its own (msg.roll)
   const LAST_PAGE_HOLD  = 10000;
   const PAGE_FADE_MS    = 500;
+  const MUSIC_FADE_MS   = 2000;
+
+  // 📺 The roll's music: loops under it, fades out when it ends or is stopped. One voice at a time.
+  let rollMusic = null, rollVoice = null;
+  function fadeOutMusic() {
+    const a = rollMusic;
+    rollMusic = null;
+    if (!a) return;
+    const from = a.volume, t0 = performance.now();
+    (function step() {
+      const k = Math.min(1, (performance.now() - t0) / MUSIC_FADE_MS);
+      a.volume = from * (1 - k);
+      if (k < 1) requestAnimationFrame(step); else { a.pause(); a.removeAttribute('src'); a.load(); }
+    })();
+  }
+  function stopRollVoice() {
+    if (rollVoice) { rollVoice.pause(); rollVoice = null; }
+    if (sponsorVoiceEl) { sponsorVoiceEl.pause(); sponsorVoiceEl.currentTime = 0; }
+  }
 
   let sponsorGen = 0; // generation counter; incrementing cancels all pending callbacks
 
@@ -579,10 +598,24 @@
     sponsorCardsEl.innerHTML = '';
     sponsorRollEl.classList.add('active');
 
-    // Announce in Japanese
-    if (sponsorVoiceEl) {
-      sponsorVoiceEl.currentTime = 0;
-      sponsorVoiceEl.play().catch(() => {});
+    // The voice (the old Japanese one when the server sends no settings), and the music under it
+    const roll = msg.roll || null;
+    const pageHold = roll ? roll.pageMs : PAGE_HOLD_MS;
+    const lastHold = roll ? roll.lastMs : LAST_PAGE_HOLD;
+    stopRollVoice();
+    if (!roll) {
+      if (sponsorVoiceEl) { sponsorVoiceEl.currentTime = 0; sponsorVoiceEl.play().catch(() => {}); }
+    } else if (roll.voice) {
+      rollVoice = new Audio(roll.voice);
+      rollVoice.volume = Math.min(1, Math.max(0, roll.voiceVolume));
+      rollVoice.play().catch(() => {});
+    }
+    fadeOutMusic();   // one still fading from the last roll
+    if (roll && roll.music) {
+      rollMusic = new Audio(roll.music);
+      rollMusic.loop = true;
+      rollMusic.volume = Math.min(1, Math.max(0, roll.musicVolume));
+      rollMusic.play().catch(() => {});
     }
 
     // Fade in title + rule
@@ -612,7 +645,8 @@
       if (sponsorGen !== gen) return;
 
       if (idx >= pages.length) {
-        // All pages done — fade out title + rule, then hide
+        // All pages done — fade out title + rule and the music, then hide
+        fadeOutMusic();
         sponsorTitleEl.style.opacity = '0';
         sponsorRuleEl.style.opacity = '0';
         setTimeout(() => {
@@ -630,7 +664,7 @@
         if (sponsorGen !== gen) return;
         sponsorCardsEl.classList.add('visible');
 
-        const holdMs = (idx === pages.length - 1) ? LAST_PAGE_HOLD : PAGE_HOLD_MS;
+        const holdMs = (idx === pages.length - 1) ? lastHold : pageHold;
         setTimeout(() => {
           if (sponsorGen !== gen) return;
           sponsorCardsEl.classList.remove('visible');
@@ -695,7 +729,8 @@
 
   function hideSponsorRoll() {
     const gen = ++sponsorGen; // cancels any pending showPage callbacks
-    if (sponsorVoiceEl) { sponsorVoiceEl.pause(); sponsorVoiceEl.currentTime = 0; }
+    stopRollVoice();
+    fadeOutMusic();
     sponsorCardsEl.classList.remove('visible');
     sponsorTitleEl.style.opacity = '0';
     sponsorRuleEl.style.opacity = '0';

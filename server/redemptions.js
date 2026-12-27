@@ -140,6 +140,10 @@ function copyOf(r) {
 // Starts on, in Twitch's queue (so it can be refunded), with Twitch's default color.
 const PROMPT_MAX = 200;   // Twitch's limit
 function newRewardBody({ title, cost, prompt, textRequired } = {}) {
+  return { ...rewardBasics({ title, cost, prompt }), is_enabled: true, is_user_input_required: !!textRequired, should_redemptions_skip_request_queue: false };
+}
+// Name, points, description: checked the same way for a new reward and an edited one
+function rewardBasics({ title, cost, prompt } = {}) {
   const name = String(title || '').trim();
   if (!name) throw new UserError('rewardTitleMissing', {}, 'A reward needs a name');
   if ([...name].length > TITLE_MAX) throw new UserError('rewardTitleLong', { max: TITLE_MAX }, `Reward names are at most ${TITLE_MAX} characters`);
@@ -147,7 +151,52 @@ function newRewardBody({ title, cost, prompt, textRequired } = {}) {
   if (!Number.isFinite(points) || points < 1) throw new UserError('rewardCostBad', {}, 'The cost must be at least 1 point');
   const text = String(prompt || '').replace(/[\r\n]+/g, ' ').trim();
   if ([...text].length > PROMPT_MAX) throw new UserError('rewardPromptLong', { max: PROMPT_MAX }, `The description is at most ${PROMPT_MAX} characters`);
-  return { title: name, cost: points, prompt: text, is_enabled: true, is_user_input_required: !!textRequired, should_redemptions_skip_request_queue: false };
+  return { title: name, cost: points, prompt: text };
+}
+
+// ✏️ An edited reward (🎟️ Rewards tab): everything Twitch lets an app change. A limit or cooldown of 0 = off.
+const COOLDOWN_MAX = 7 * 24 * 3600;   // Twitch's limit, seconds
+function editRewardBody(input = {}) {
+  const body = rewardBasics(input);
+  const color = String(input.color || '').trim();
+  if (color) {
+    if (!/^#[0-9a-f]{6}$/i.test(color)) throw new UserError('rewardColorBad', {}, 'The color must look like #9147FF');
+    body.background_color = color.toUpperCase();
+  }
+  const whole = (v, max, key) => {
+    const n = Math.round(Number(v) || 0);
+    if (n < 0 || n > max) throw new UserError(key, { max }, `Must be between 0 and ${max}`);
+    return n;
+  };
+  const perStream = whole(input.maxPerStream, 1e6, 'rewardLimitBad');
+  const perUser = whole(input.maxPerUser, 1e6, 'rewardLimitBad');
+  const cooldown = whole(input.cooldown, COOLDOWN_MAX, 'rewardCooldownBad');
+  return {
+    ...body,
+    is_enabled: input.enabled !== false,
+    is_paused: !!input.paused,
+    is_user_input_required: !!input.textRequired,
+    should_redemptions_skip_request_queue: !!input.skipQueue,
+    is_max_per_stream_enabled: perStream > 0, ...(perStream > 0 ? { max_per_stream: perStream } : {}),
+    is_max_per_user_per_stream_enabled: perUser > 0, ...(perUser > 0 ? { max_per_user_per_stream: perUser } : {}),
+    is_global_cooldown_enabled: cooldown > 0, ...(cooldown > 0 ? { global_cooldown_seconds: cooldown } : {}),
+  };
+}
+// Only a reward the app made can be changed by the app; one made on Twitch is edited on Twitch
+async function editReward(id, input) {
+  const body = editRewardBody(input);
+  if (!(await manageableIds(true)).has(id)) throw new UserError('rewardNotOurs', {}, 'This reward was made on Twitch: edit it on Twitch');
+  let data;
+  try {
+    ({ data } = await axios.patch(API, body, { ...await helix(), params: { broadcaster_id: broadcaster(), id } }));
+  } catch (err) {
+    const reason = err.response?.data?.message || err.message;
+    if (/DUPLICATE/i.test(reason)) throw new UserError('rewardTitleTaken', { title: body.title }, `There is already a reward called "${body.title}"`);
+    throw new UserError('rewardEditFailed', { message: reason }, `Twitch did not save the reward: ${reason}`);
+  }
+  const r = data.data[0];
+  console.log(`[redemptions] Edited the reward "${r.title}" (${r.cost} points)`);
+  return { id: r.id, title: r.title };
 }
 
 async function createReward(input) {
@@ -239,6 +288,13 @@ async function listRewards() {
       needsText: !!r.is_user_input_required,          // a 🎤 reward needs the viewer's text
       manageable: manageable.ids.has(r.id),
       skipsQueue: !!r.should_redemptions_skip_request_queue,
+      // ✏️ What the edit form starts from (a limit or cooldown of 0 = off)
+      edit: {
+        prompt: r.prompt || '', color: r.background_color || '', paused: !!r.is_paused,
+        maxPerStream: r.max_per_stream_setting?.is_enabled ? r.max_per_stream_setting.max_per_stream : 0,
+        maxPerUser: r.max_per_user_per_stream_setting?.is_enabled ? r.max_per_user_per_stream_setting.max_per_user_per_stream : 0,
+        cooldown: r.global_cooldown_setting?.is_enabled ? r.global_cooldown_setting.global_cooldown_seconds : 0,
+      },
       icon: (r.image || r.default_image || {}).url_4x || '',   // 112 × 112; Twitch's standard icon when it has none
       takeover: takeovers[r.id] && !takeovers[r.id].done ? { startedAt: takeovers[r.id].startedAt } : null,
     })).sort((a, b) => (b.role ? 1 : 0) - (a.role ? 1 : 0)),
@@ -364,5 +420,5 @@ function songRewardIds() {
 module.exports = {
   manageableIds, channelLogin, setStatus, settle, listRewards, newRewardBody, createReward,
   startTakeover, finishTakeover, cancelTakeover, onRewardRemoved, originalsOf, songRewardIds, copyOf, tempTitle,
-  missedSince, missedFrom, setRewardPaused, deleteReward, unfulfilledOf, manageableRewards,
+  missedSince, missedFrom, setRewardPaused, deleteReward, unfulfilledOf, manageableRewards, editRewardBody, editReward,
 };

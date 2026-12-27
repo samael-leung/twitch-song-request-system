@@ -33,6 +33,16 @@ the app can mark its redemptions done or refund them.
 Creates a reward right here: name, points, use, description, and whether viewers type something. The app makes
 it, so it manages it from the start (done and refund).
 
+## ✏️ Edit a reward
+
+**✏️** next to a reward the app made opens everything about it: name, points, color, description, on / paused,
+whether viewers type something, limits per stream and per viewer, the cooldown (0 = off), and skipping the
+queue. **💾 Save on Twitch** changes it on Twitch. It stays the same reward, so its use, effect, weather and
+animations stay too. Skipping the queue means Twitch completes it at once, so points can't be given back.
+
+Twitch lets an app change only the rewards it made. On a reward made on Twitch, **✏️ ↗** opens Twitch to edit it
+there, or let the app manage it (below) and edit it here.
+
 ## Let the app manage a reward made on Twitch
 
 Twitch lets an app mark done or refund only the rewards it made. A reward made on Twitch can be handed over: the

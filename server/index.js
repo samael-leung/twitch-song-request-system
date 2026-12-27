@@ -47,7 +47,9 @@ const animations = require('./animations');
 const weather = require('./weather');
 const streamApp = require('./stream-app');
 const streamSession = require('./stream-session');
-const { generateIfMissing: generateSponsorVoice } = require('./sponsor-voice');
+const { generateIfMissing: generateSponsorVoice, voiceUrl: sponsorVoiceUrl } = require('./sponsor-voice');
+const sponsorRoll = require('./sponsor-roll');
+sponsorRoll.setDeps({ voiceUrl: sponsorVoiceUrl, soundFiles: () => animations.files().filter(f => /.(mp3|wav|ogg|m4a)$/i.test(f)) });
 const mediaQueue = require('./media-queue');
 const { init: initHistory, recordRequest, getHistory } = require('./history');
 const { pickRandom } = require('./random');
@@ -1160,7 +1162,25 @@ app.post('/api/modes/connection', modRoute(async (b) => {
 // !endingtk: whether new followers come in (needs moderator:read:followers), and who it would thank now
 app.get('/api/credits', async (req, res) => {
   const groups = await endingCredits.gather();
-  res.json({ follows: followStatus(), bits: bitsStatus(), lastAt: endingCredits.lastRunAt() || null, groups: groups.map(g => ({ key: g.key, count: g.people.length })) });
+  res.json({ follows: followStatus(), bits: bitsStatus(), lastAt: endingCredits.lastRunAt() || null,
+    groups: groups.map(g => ({ key: g.key, count: g.people.length, names: g.people.map(p => p.displayName || p.login) })) });
+});
+
+// 📺 Sponsor roll (sponsor-roll.js): music / voice per roll, timing, backgrounds; who the next !tk thanks
+app.get('/api/sponsor-roll', (req, res) => res.json({ ...sponsorRoll.status(), tk: require('./shoutout-history').peek() }));
+app.post('/api/sponsor-roll', (req, res) => {
+  try { res.json({ ...sponsorRoll.update(req.body || {}), tk: require('./shoutout-history').peek() }); }
+  catch (err) { res.status(err.status || 500).json(errorBody(err)); }
+});
+// ▶ Test: a short roll with sample names on the clip player (waits like any clip; nothing is taken off the lists)
+app.post('/api/sponsor-roll/test', (req, res) => {
+  const roll = req.body && req.body.roll === 'ending' ? 'ending' : 'tk';
+  const people = (n, from = 1) => Array.from({ length: n }, (_, i) => ({ login: `sample${from + i}`, displayName: `Sample ${from + i}` }));
+  const payload = { type: 'media', kind: 'sponsor-card', title: `🧪 Test ${roll === 'ending' ? '!endingtk' : '!tk'}`, bgUrl: sponsorRoll.pickBg(), roll: sponsorRoll.playback(roll) };
+  if (roll === 'ending') payload.groups = [{ key: 'raiders', people: people(2) }, { key: 'followers', people: people(5, 3) }];
+  else payload.broadcasters = people(6);
+  mediaQueue.enqueue(payload);
+  res.json({ ok: true, held: mediaQueue.isHeld() });
 });
 
 // ── Channel-point redemptions (redemptions.js) ─────────────────────────────────
@@ -1378,6 +1398,23 @@ app.post('/api/rewards/create', async (req, res) => {
     const r = await redemptions.createReward(req.body || {});
     const values = use ? require('./reward-uses').change(r.id, r.title, use) : {};
     if (Object.keys(values).length) setupRouter.writeEnvValues(values);
+    sendChat({ type: 'rewards-changed' });
+    res.json({ ok: true, ...r });
+  } catch (err) {
+    res.status(err.messageCode ? 400 : 500).json(errorBody(err));
+  }
+});
+// ✏️ { id, title, cost, prompt, color, enabled, paused, textRequired, skipQueue, maxPerStream, maxPerUser, cooldown }:
+// a reward the app made, changed on Twitch (same id, so its use, effect and weather stay)
+app.post('/api/rewards/edit', async (req, res) => {
+  try {
+    const id = String(req.body?.id || '');
+    const r = await redemptions.editReward(id, req.body || {});
+    const uses = require('./reward-uses');
+    if (uses.useOf(id) === 'random') {   // 🎲 keeps its name in .env
+      const values = uses.change(id, r.title, 'random');
+      if (Object.keys(values).length) setupRouter.writeEnvValues(values);
+    }
     sendChat({ type: 'rewards-changed' });
     res.json({ ok: true, ...r });
   } catch (err) {

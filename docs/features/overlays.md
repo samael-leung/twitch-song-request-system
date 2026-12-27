@@ -77,7 +77,8 @@ Snow falling over your background, set in **🎨 Look & overlays → 🌦️ Wea
    and **Wind**. "A few pieces in front of the avatar too" turns the front layer on or off.
 3. **Viewers:** give a reward the use **🌦️ Weather** in the [🎟️ Rewards](../tabs/rewards.md) tab and choose its
    weather, amount and seconds there. A redemption starts it at once and is marked done. The same weather again adds
-   time; a different one waits its turn. Then your weather comes back. **⏹ Stop** in 🌦️ Weather ends it now and
+   time; a different one waits its turn. Heavier snow over lighter snow goes first, and the lighter one's time left
+   plays right after. Then your weather comes back. **⏹ Stop** in 🌦️ Weather ends it now and
    refunds the waiting ones.
 4. **A line in chat** when a viewer's weather starts: write your own for each weather (`{user}` = who redeemed it),
    leave it empty for the default, or turn it off.

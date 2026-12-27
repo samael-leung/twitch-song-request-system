@@ -36,7 +36,8 @@ A viewer types the command (or one of its other names) at the start of a message
 | `$(random 1-100)` | a random number in that range |
 
 - **▶ Try** shows what it would say, without posting it. Each command shows how many times it was used.
-- The app's own commands (`!so`, `!tk`, `!endingtk`, `!watch`…) can't be taken.
+- The app's own commands (`!so`, `!tk`, `!endingtk`, `!watch`…) can't be taken. `!so`, `!tk` and `!endingtk` are set
+  in 💬 Chat → ⚙ (the link next to them goes there).
 
 A reply never runs code or opens a link, and a reply that starts with `!` (say, from `$(query)`) never runs a command.
 

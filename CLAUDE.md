@@ -78,7 +78,10 @@ vtuber-song-queue/
 │   ├── media-history.js   Last played media, for !replay
 │   ├── shoutout-history.js  Broadcasters shouted out since the last !tk (restore(): a dropped roll's go back)
 │   ├── newest-clips.js    A broadcaster's newest N clips for !so (Twitch sorts by views: walks back by date windows); clipPool() = SHOUTOUT_CLIPS newest|top
-│   ├── sponsor-voice.js   Generates the Japanese sponsor-roll voice line on first run
+│   ├── sponsor-voice.js   Makes the roll's 5 built-in voices on first run (ja: VoiceVox → Google TTS; zh/en/thanks/bye:
+│                          Google TTS → clip-player/voices/); voiceUrl(key)
+│   ├── sponsor-roll.js    📺 !tk / !endingtk settings (sponsor-roll.json): per roll music + voice, shared voice volume,
+│                          page / last-page seconds, bgsOff; playback(roll) → payload.roll; pickBg()
 │   ├── messages.js        Message codes for errors/notes the web pages show translated
 │   ├── node-check.js      Is Node.js below the secure minimum (`secureNode` in package.json)
 │   ├── update.js          🆕 Updates: newer release on GitHub? install request; ⚠ checklist after an update
@@ -172,8 +175,8 @@ vtuber-song-queue/
 │                          An effect can press a VTS hotkey (vts, vtsName, vtsBack); hotkey only = no overlay message,
 │                          over after `seconds`, refunded while VTS isn't connected
 │   ├── reward-uses.js     🎟️ Rewards tab: each reward's main use (song / random + tabs / outfit, in .env); moved() for takeovers
-│   ├── weather.js         🌦️ Weather on stream: base weather + a viewer's for a while (same adds time, other waits), done
-│                          at start / refunded by ⏹ Stop, a chat line; weather.json; {type:'weather'} to overlays + dashboards
+│   ├── weather.js         🌦️ Weather on stream: base weather + a viewer's for a while (same adds time, other waits; heavier
+│                          snow pauses lighter: its time left goes first in line, no 2nd chat line), done at start / refunded by ⏹ Stop, a chat line; weather.json; {type:'weather'} to overlays + dashboards
 │   ├── modes.js           Modes (🎛 tab, top-bar buttons): save / apply the streaming app's state + this app's part
 │   ├── sing-check.js      Leihu playing outside a 🎤 mode → dashboard banner
 │   ├── stream-app.js      Streamlabs Desktop (Remote Control JSON-RPC) / OBS (obs-websocket 5) on this PC
@@ -205,7 +208,8 @@ vtuber-song-queue/
 ├── clip-player/
 │   ├── index.html         OBS Browser Source — clips, YouTube, sponsor roll (!tk)
 │   ├── hls.min.js
-│   └── sponsor-bgs/       !tk background images (one picked at random each time)
+│   ├── voices/            the roll's built-in voices zh / en / thanks / bye .mp3 (made on first run, gitignored)
+│   └── sponsor-bgs/       !tk / !endingtk background images (a random one of those turned on)
 ├── test/                  node:test suite (`npm test`), stubs Google Sheets
 ├── tools/find-videos.py   Lyric-site + YouTube search, run with Leihu Singsing's bundled Python
 ├── tools/make-song-template.py  Builds docs/song-list-template.xlsx (standard library only)
@@ -219,13 +223,13 @@ vtuber-song-queue/
 ├── *.bat                  Double-click launchers (avoid PowerShell execution-policy issues)
 ├── SETUP.md / SETUP_zh_TW.md / SETUP_MANUAL.md   Install, configuration, troubleshooting (how tabs work: docs/)
 ├── SKILL.md               Notes on Twitch/Google APIs and PowerShell gotchas
-└── .env.example           All environment variable descriptions (pure ASCII)
+└── .env.example           All environment variable descriptions (pure ASCII: test/env-example.test.js)
 ```
 
 **Never commit** (all gitignored): `.env`, `google-credentials.json`, `song-cache.json`,
 `setup-progress.json`, `queue-state.json`, `song-links.json`, `leihu-home.json`, `chat-logs/`, `link-search.json`, `package-lock.json`,
 `ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `stream-modes.json`, `animations.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`, `giveaways.json`,
-`reward-effects.json`, `weather.json`, `alert-media/`, `logs/`, `.env` backups.
+`reward-effects.json`, `weather.json`, `sponsor-roll.json`, `clip-player/voices/`, `alert-media/`, `logs/`, `.env` backups.
 `setup-progress.json`, `queue-state.json` and `package-lock.json` contain personal info.
 
 ---
@@ -286,6 +290,10 @@ vtuber-song-queue/
   ⛄ Pile (`pileFront` / `pileBack`, `pileHeightFront` / `pileHeightBack` 3…40 = % of the shorter side when full): `pile {level 0…1, at, rate}` in memory, rate = PILE_GROW[amount] while it snows,
   else -PILE_MELT; `broadcast()` runs `pileTick()` (depth so far at the old rate, then the new rate), so every weather
   change must broadcast. view().pile = {level, rate, front, back}; the overlay and the card extrapolate between messages
+- ✏️ Editing a reward (🎟️ Rewards tab): `editRewardBody` (shares `rewardBasics` with `newRewardBody`) + `editReward`
+  PATCHes it, refused (`rewardNotOurs`) unless the app made it (Twitch's rule). Same id, so uses, effects, weather and
+  animations stay; a 🎲 reward's name in TWITCH_RANDOM_REWARDS follows. listRewards gives each row `edit {prompt, color,
+  paused, maxPerStream, maxPerUser, cooldown}`; the form opens under the row (`rwEditing`, one at a time).
 - Takeover of a reward made on Twitch (🎟️ Rewards tab): `startTakeover` creates a
   disabled copy (`copyOf`: cost, prompt, color, text input, skip-queue, limits, cooldown — the icon
   can't be set by apps) named `<title> (new)` (titles must be unique). The streamer deletes the
@@ -404,7 +412,8 @@ vtuber-song-queue/
   - Prompter (dashboard/prompter.html, `/prompter`, strings in dashboard/i18n-prompter.js): for a tablet behind the
     mic shield. `GET /api/prompter?ver=` = leihu.playback(): Leihu's `/api/overlay` passed through (lines only for a
     new `ver`) + `duration` from the library; it polls 4×/s and runs its own clock between reads, like Leihu's
-    overlay. Chat: `/api/chat/recent` + `chat-subscribe` (bots and !commands left out). Display only — Leihu has no
+    overlay. Chat: `/api/chat/recent` + `chat-subscribe` (bots and !commands left out; lines / deletes during the
+    load are kept in `catchUp`, like overlay/chat.html). Display only — Leihu has no
     seek / play API (only `/api/remote/open` and global hotkeys), so the progress bar can't jump yet.
     `GET /api/prompter/addresses`: this PC's LAN URLs for the 🎤 Leihu ⚙ section.
   - A mode saved from the other app gets `modeOtherApp`. Without a streaming app, modes are this app's part only
@@ -457,8 +466,9 @@ vtuber-song-queue/
   download, so Leihu retries the same song instead of adding a new one
 - Dashboard tabs: `TABS` in dashboard/index.html, each a `.tabs` button + `.tab-page` with its own settings
   (`.tab-config-btn` ⚙ at the right end of the tab's top row → `#config-<tab>` panel, `toggleTabConfig`; no
-  global settings popover: Song Queue holds the random cooldown + 🎭 mood request settings (key, tagging, cost) + overlay look, Chat the song-notes switch and the
-  `!endingtk` preview (`/api/credits`)); the 🎟️ Rewards tab (`#rewards`) is every reward's use, effect and takeover; `#leihu` / `#chat` in the URL selects
+  global settings popover: Song Queue holds the random cooldown + 🎭 mood request settings (key, tagging, cost) + overlay look, Chat the song-notes switch, !so clips and one
+  📺 Sponsor roll section (both lists: `/api/sponsor-roll` tk + `/api/credits` names, then the roll settings; 🤖 Bot's
+  reserved-commands row links there via `data-bot-go-roll`)); the 🎟️ Rewards tab (`#rewards`) is every reward's use, effect and takeover; `#leihu` / `#chat` in the URL selects
   the tab. Planned tab: OBS / Streamlabs control. The Leihu tab shows Leihu's own UI
   with Leihu's settings (auto-prepare, auto-start, the two steps below) in its ⚙ panel (bulk progress
   also shows in the header), the UI in an iframe from `url` in `/api/leihu/status`
@@ -486,7 +496,10 @@ vtuber-song-queue/
   for "is the chat visible". Docked: live only (a past day switches back), tools / filters hidden, a strip names an
   active filter. localStorage chatDock {open, width}; none under 900px; starts closed under 1100px and in the stream window
 - Chat on stream (overlay/chat.html, replaces OneComme): loads /api/chat/recent, then sends `{type: 'chat-subscribe'}`
-  like the dashboard and adds `chat` records; `chat-delete` removes messages at once. Shows the last `chatOverlay.max`
+  like the dashboard and adds `chat` records (lines / deletes that arrive while the list loads are kept in `catchUp` and
+  laid on top of it, else they vanished on a refresh; every `document.fonts` loadingdone redraws the lines, a line
+  mid-slide keeps sliding via a negative animation-delay: Noto Sans TC comes in ~100 unicode-range pieces and a piece
+  loading under text on screen garbles CJK in Streamlabs' Chromium 128, like the theme-font swap fixed in theme.js); `chat-delete` removes messages at once. Shows the last `chatOverlay.max`
   of chat / redemptions / follows / notices (subs, gifts, raids… and `announcement`; a community gift once), bots
   (shared/chat-bots.js) and !commands per the settings. Badges: `user.badgeIds` ("set/version", new records only)
   → /api/chat/badges. Subs / gifts / raids… in its own words in the overlay language (chatOverlay.notice.* in
@@ -515,7 +528,10 @@ vtuber-song-queue/
   on load, `{type: 'chat-announced'}` to every dashboard; ✓ removes the highlight, the hover-only
   "✓ announced" button undoes. The filter row's "To announce: N ↓" scrolls to the oldest left (back to
   All if a filter hides it). Live, only records since the session start are highlighted; the live list
-  shares the session's record objects (`linkSession`), so `greet` / `first` / `announced` reach both
+  shares the session's record objects (`linkSession`), so `greet` / `first` / `announced` reach both.
+  While loadChat() waits, `chat` / `chat-delete` / `chat-redeem` / `chat-first` / `chat-announced` messages are kept in
+  `chatCatchUp` (CHAT_CATCH_UP) and played again on the new lists (lines added where missing, in arrival order in the
+  session); only the newest load counts
 - Moderation (chat-mod.js): a name's menu (only this viewer — the old name-click filter — Shoutout, raid,
   timeout presets + custom, unban, ban with a second click) and 🛡 for any channel name; 📌 on a row pins
   it. `permissions()` reads the token's scopes (cached 5 min, read again when the token changes);
@@ -755,7 +771,9 @@ register it in index.js.
 | POST | `/api/logs/open` | Opens this run's log folder in File Explorer on the PC |
 | GET | `/api/chat/days` | Days with a chat log, newest first |
 | GET | `/api/chat/log?day=YYYY-MM-DD` | One day's chat records, with deletions, redemption statuses, first messages and ✓ marks applied |
-| GET | `/api/credits` | `{follows, lastAt, groups}` — who `!endingtk` would thank now; follows: `on` / `no-permission` / `failed` |
+| GET | `/api/credits` | `{follows, lastAt, groups: [{key, count, names}]}` — who `!endingtk` would thank now; follows: `on` / `no-permission` / `failed` |
+| GET / POST | `/api/sponsor-roll` | 📺 `{config, backgrounds, soundFiles, voices, limits, tk}` (tk = who the next `!tk` thanks); POST any part of config |
+| POST | `/api/sponsor-roll/test` | `{roll: 'tk' \| 'ending'}` — a sample roll through the media queue (waits like a clip); `{ok, held}` |
 | GET | `/api/chat/session` | `{startedAt, live, since, records}` — this stream session's records, for "to announce" |
 | POST | `/api/chat/announced` | `{items: [{id, at}], done}` — ✓ marks |
 | GET | `/api/chat/send` | `{canSend, max}` — whether the token may post (`user:write:chat`) |
@@ -777,6 +795,7 @@ register it in index.js.
 | GET | `/api/rewards` | 🎟️ tab: every reward with `role`, `tabs`, `needsText`, `effect`, `manageable`, `skipsQueue`, `takeover` |
 | POST | `/api/rewards/use` | `{id, title, use: '' \| 'song' \| 'random' \| 'outfit', tabs?}` (reward-uses.js); pushes `rewards-changed` |
 | POST | `/api/rewards/effect` | `{id, title, on}` — the reward gets an empty 🎟️ effect, or loses it |
+| POST | `/api/rewards/edit` | ✏️ `{id, title, cost, prompt, color, enabled, paused, textRequired, skipQueue, maxPerStream, maxPerUser, cooldown}` (0 = off); only a reward the app made |
 | POST | `/api/rewards/takeover` | `{id, action: 'start' \| 'finish' \| 'cancel'}` |
 | GET | `/api/weather` | 🌦️ what's showing (`kind, amount, wind, front, chat, waiting, pile`) + `config`, `defaultLines`, `kinds`, `amounts` |
 | POST | `/api/weather` | `{base?: {kind, amount, wind}, front?, pileFront?, pileBack?, pileHeightFront?, pileHeightBack?, lineOn?, lines?: {snow}, rewards?: {id: {kind?, amount?, seconds?}}}` (merged) |
@@ -863,6 +882,9 @@ See `.env.example` for full descriptions.
   always 960 × 1465 at 2× (Browser Source 960 × 1470 in the docs and setup wizard): change those if the layout changes
 - `--panel-bg-alpha` — background opacity (set via dashboard WebSocket message)
 - Font sizes: `.np-title` (32px), `.q-title` / `.p-title` (21px), artists (15px), requesters (13px)
+- `redrawText()` on each `document.fonts` loadingdone (30 ms debounce): every text node is swapped for a fresh copy,
+  so CJK isn't left garbled in Streamlabs' Chromium 128 (see the chat overlay); elements stay, so the tickers and
+  the now-playing scroll carry on
 
 ---
 

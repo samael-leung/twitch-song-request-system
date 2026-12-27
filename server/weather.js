@@ -133,7 +133,7 @@ function createWeather(deps = {}) {
     chat = { kind: w.kind, amount: w.amount, until: now() + w.seconds * 1000, user: w.user, rewardId: w.rewardId };
     for (const r of w.redemptions) settle(r, 'done');
     log.log(`[weather] ${w.kind} (${w.amount}) for ${w.seconds} s from @${w.user}`);
-    sayLine(w.kind, w.user);
+    if (!w.resumed) sayLine(w.kind, w.user);   // a paused weather coming back isn't announced again
     arm();
     broadcast();
   }
@@ -160,9 +160,16 @@ function createWeather(deps = {}) {
       sayLine(s.kind, user);
       arm();
       broadcast();
+    } else if (chat && chat.kind === s.kind && AMOUNTS.indexOf(s.amount) > AMOUNTS.indexOf(chat.amount)) {
+      // Heavier than what's running (e.g. heavy snow over light snow): it starts now; the lighter one's time left
+      // pauses and plays right after
+      const left = Math.ceil((chat.until - now()) / 1000);
+      if (left > 0) waiting.unshift({ kind: chat.kind, amount: chat.amount, seconds: left, user: chat.user, rewardId: chat.rewardId, redemptions: [], resumed: true });
+      log.log(`[weather] @${user}'s ${s.amount} ${s.kind} goes first; ${chat.amount} pauses (${left} s left)`);
+      begin({ ...s, user, rewardId, redemptions: redemption ? [redemption] : [] });
     } else if (chat) {
       const last = waiting[waiting.length - 1];
-      if (last && same(last)) { last.seconds = Math.min(last.seconds + s.seconds, MAX_SECONDS * 10); if (redemption) last.redemptions.push(redemption); }
+      if (last && same(last) && !last.resumed) { last.seconds = Math.min(last.seconds + s.seconds, MAX_SECONDS * 10); if (redemption) last.redemptions.push(redemption); }
       else waiting.push({ ...s, user, rewardId, redemptions: redemption ? [redemption] : [] });
       log.log(`[weather] @${user}'s ${s.kind} waits (${waiting.length} waiting)`);
       broadcast();

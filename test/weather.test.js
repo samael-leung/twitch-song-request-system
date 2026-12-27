@@ -72,6 +72,25 @@ test('🌦️ the same weather again adds time; a different one waits its turn a
   assert.deepStrictEqual(settled, ['a:done', 'b:done', 'c:done', 'd:done']);
 });
 
+test('🌦️ heavier snow goes first: the lighter one pauses and comes back after, without a second chat line', async () => {
+  const { w, said, settled, advance } = setup({ rewards: { r1: { kind: 'snow', amount: 'heavy', seconds: 30 }, r2: { kind: 'snow', amount: 'light', seconds: 20 } } });
+  w.onRedemption(ev('a', 'r2', 'Lite'), isWx);   // light snow, 20 s
+  advance(5_000);
+  w.onRedemption(ev('b', 'r1', 'Heavy'), isWx);  // heavy snow starts now; light pauses with 15 s left
+  assert.deepStrictEqual([w.view().amount, w.view().chat.user, w.view().chat.left], ['heavy', 'Heavy', 30]);
+  assert.deepStrictEqual(w.view().waiting.map(x => [x.amount, x.seconds, x.user]), [['light', 15, 'Lite']]);
+  w.onRedemption(ev('c', 'r2', 'Lite2'), isWx);  // another light one waits on its own, after the paused one
+  assert.deepStrictEqual(w.view().waiting.map(x => [x.seconds, x.user]), [[15, 'Lite'], [20, 'Lite2']]);
+  assert.deepStrictEqual(settled, ['a:done', 'b:done']);
+  advance(30_000);
+  assert.deepStrictEqual([w.view().amount, w.view().chat.user, w.view().chat.left], ['light', 'Lite', 15]);
+  advance(15_000);
+  assert.deepStrictEqual([w.view().chat.user, w.view().chat.left], ['Lite2', 20]);
+  assert.deepStrictEqual(settled, ['a:done', 'b:done', 'c:done']);
+  await flush();
+  assert.strictEqual(said.length, 3);   // Lite, Heavy, Lite2: the paused one isn't announced twice
+});
+
 test('🌦️ ⏹ Stop: back to the base weather now, the waiting ones refunded', () => {
   const { w, settled } = setup({ base: { kind: 'snow', amount: 'light' }, rewards: { r2: { kind: 'snow', amount: 'normal' } } });
   w.onRedemption(ev('a'), isWx);    // r1: the default, heavy snow

@@ -72,9 +72,11 @@ channels you can raid now: live channels you follow, and live channels that raid
 ## ⚙ Settings
 
 - **📺 Song notes on overlay**: the song overlay briefly lists songs named in chat, "title – 99 days ago".
-- **Who `!endingtk` would thank now**, and whether new followers are included.
 - **Shoutout clips (!so)**: the channel's **newest 50** (default) or **20 most viewed**, and **🔊 Even out clip
   volume** ([Clips and rolls](../features/clips-and-rolls.md)).
+- **📺 Sponsor roll (!tk / !endingtk)**: who the next `!tk` and `!endingtk` thank (by name), whether new followers are
+  included, and each roll's music, voice, timing and backgrounds
+  ([Clips and rolls](../features/clips-and-rolls.md#-settings-and-lists)).
 - **Chat on stream**: how many messages, text size, and whether it shows redemptions, subs / raids / follows,
   `!commands` and bots ([Overlays](../features/overlays.md#chat-on-stream)).
 

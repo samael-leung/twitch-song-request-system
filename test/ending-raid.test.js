@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
+// The sponsor roll's default timing (5 s a page, 10 s the last), not this PC's sponsor-roll.json
+process.env.SPONSOR_ROLL_FILE = require('path').join(require('os').tmpdir(), `no-sponsor-roll-${process.pid}.json`);
+
 // Twitch, the chat log and the clip player stand-ins: what was asked of them, in order
 const calls = [];
 let groups = [];

@@ -305,6 +305,10 @@
   .reward-row .reward-fx { display: inline-flex; align-items: center; gap: 4px; }
   .reward-row .reward-more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--text-dim); }
   .reward-row .reward-more label { display: inline-flex; align-items: center; gap: 3px; }
+  .reward-row .reward-edit { padding: 1px 6px; margin-left: 4px; }
+  .reward-row .rw-edit { grid-column: 1 / -1; }
+  .rw-edit input[type=color] { width: 3em; height: 1.8em; padding: 0; border: 1px solid var(--border); background: none; }
+  .rw-edit .rw-skip-warn { color: var(--warn); }
   .reward-row .reward-warn { grid-column: 1 / -1; color: var(--warn); line-height: 1.5; }
   #tab-rewards .reward-row .reward-steps { grid-column: 1 / -1; }
   #tab-rewards .reward-row .reward-state { flex: 1 1 auto; }
@@ -1129,6 +1133,15 @@
   .gv-item .gv-line .modes-input { flex: 1; max-width: none; }
   .gv-cup { border-style: solid; border-color: var(--accent); }
   /* ⚙ the sounds: name · choice · ▶ */
+  .roll-box { display: flex; flex-direction: column; gap: 8px; }
+  .roll-part { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .roll-part h4 { margin: 0; font-size: 0.95em; }
+  .roll-part .modes-input { max-width: 100%; }
+  .roll-bgs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .roll-bg { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 120px; font-size: 0.8em; cursor: pointer; }
+  .roll-bg img { width: 120px; height: 68px; object-fit: cover; border-radius: 4px; border: 2px solid var(--border); }
+  .roll-bg.off img { opacity: 0.35; filter: grayscale(1); }
+  .roll-bg span { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gv-sounds { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; }
   .gv-sounds .modes-input { width: 100%; max-width: none; }
   .gv-sounds .btn { padding: 2px 10px; }
@@ -1546,13 +1559,16 @@
       </label>
       <p class="setting-hint" data-i18n="dash.chat.clipLevelHint"></p>
     </section>
-    <!-- !endingtk (server/ending-credits.js) -->
+    <!-- 📺 !tk / !endingtk, one section: who each would thank (shoutout-history.js, ending-credits.js), the Twitch
+         permissions !endingtk needs, then each roll's music and voice, timing, backgrounds (server/sponsor-roll.js) -->
     <section>
-      <h3 data-i18n="dash.chat.creditsTitle">Ending roll (!endingtk)</h3>
-      <p class="setting-hint" data-i18n="dash.chat.creditsHint"></p>
+      <h3 data-i18n="dash.roll.title">📺 Sponsor roll (!tk / !endingtk)</h3>
+      <p class="setting-hint" id="roll-tk"></p>
       <p class="setting-hint" id="credits-now"></p>
+      <p class="setting-hint" data-i18n="dash.chat.creditsHint"></p>
       <p class="setting-hint" id="credits-follows"></p>
       <p class="setting-hint" id="credits-bits"></p>
+      <div id="roll-box"></div>
     </section>
   </div>
 </div>
@@ -1927,6 +1943,7 @@ function connect() {
   ws.onmessage = (e) => {
     try {
       const m = JSON.parse(e.data);
+      if (chatCatchUp && CHAT_CATCH_UP.has(m.type)) chatCatchUp.push(m);   // played again once loadChat() is done
       if (m.type === 'state') { state = m; render(); pollLeihu(); }
       else if (m.type === 'chat') onChatRecord(m.record);
       else if (m.type === 'chat-delete') onChatDelete(m);
@@ -2731,7 +2748,7 @@ function toggleTabConfig(tab, open) {
   const panel = document.getElementById('config-' + tab);
   if (!panel) return;   // a tab without settings
   panel.hidden = open === undefined ? !panel.hidden : !open;
-  if (tab === 'chat' && !panel.hidden) loadCredits();
+  if (tab === 'chat' && !panel.hidden) { loadCredits(); loadRoll(); }
   if (tab === 'leihu' && !panel.hidden) loadPrompterAddresses();
   if (tab === 'queue' && !panel.hidden) loadMood();
   if (tab === 'alerts' && !panel.hidden) paintAnimConfig();
@@ -3204,6 +3221,14 @@ function onTabKey(e) {
 }
 
 window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+// 🤖 Bot → "!so, !tk and !endingtk: 💬 Chat → ⚙": opens that panel at the sponsor roll
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-bot-go-roll]')) return;
+  e.preventDefault();
+  showTab('chat');
+  toggleTabConfig('chat', true);
+  document.getElementById('roll-tk').closest('section').scrollIntoView({ block: 'start' });
+});
 
 // Leihu's own screen in the Leihu tab: loaded the first time the tab is shown while Leihu runs,
 // and again when Leihu comes back after being closed. Leihu only listens on its own PC, so a
@@ -3478,14 +3503,46 @@ const chat = {
 };
 try { chat.hideBots = localStorage.getItem('chatHideBots') !== '0'; } catch(_) {}
 
+// Chat messages from the server while loadChat() is on its way are kept here and played again on top of the new
+// lists: without that, lines said during the wait (and their ✓ / ↩ / deletes) vanished until the next reload.
+// Only the newest load counts.
+const CHAT_CATCH_UP = new Set(['chat', 'chat-delete', 'chat-redeem', 'chat-first', 'chat-announced']);
+let chatCatchUp = null;
 async function loadChat() {
+  const mine = chatCatchUp = [];
   await Promise.all([loadManageable(), loadChatSend(), loadChatSession(), loadChatMod()]);
-  try {
-    const data = await (await fetch('/api/chat/recent')).json();
+  let data = null;
+  try { data = await (await fetch('/api/chat/recent')).json(); } catch(_) {}
+  if (chatCatchUp !== mine) return;   // a newer load (a reconnect) is on its way
+  chatCatchUp = null;
+  if (data) {
     chat.live = data.records || [];
     chat.channel = data.channel || chat.channel;
-  } catch(_) {}
+  }
   linkSession();
+  // Lines from the wait: added where missing; in the session they go back in the order they came
+  const byId = new Map(chat.live.map(r => [r.id, r]));
+  const caught = [];
+  for (const m of mine) {
+    if (m.type !== 'chat') continue;
+    let rec = byId.get(m.record.id);
+    if (!rec) { rec = m.record; chat.live.push(rec); byId.set(rec.id, rec); }
+    caught.push(rec);
+  }
+  if (caught.length && chat.session.since !== null) {
+    const ids = new Set(caught.map(r => r.id));
+    chat.session.records = chat.session.records.filter(r => !ids.has(r.id))
+      .concat(caught.filter(r => r.at >= chat.session.since));
+    chat.session.seen = markGreets(chat.session.records);
+  }
+  // then what happened to them (deleted, done / refunded, first chat, announced), in order
+  for (const m of mine) {
+    if (m.type === 'chat-delete') onChatDelete(m);
+    else if (m.type === 'chat-redeem') onChatRedeem(m);
+    else if (m.type === 'chat-first') onChatFirst(m);
+    else if (m.type === 'chat-announced') applyAnnounced(m.ids, m.done);
+  }
+  if (chat.live.length > 1000) chat.live = chat.live.slice(-1000);
   if (!chat.day) renderChat();
 }
 
@@ -3940,9 +3997,10 @@ async function loadCredits() {
   const bits = document.getElementById('credits-bits');
   try {
     const c = await (await fetch('/api/credits')).json();
-    now.textContent = c.groups.length
-      ? t('dash.chat.creditsNow', { list: c.groups.map(g => t('dash.chat.creditsGroup.' + g.key, { n: g.count })).join(t('dash.chat.creditsSep')) })
-      : t('dash.chat.creditsNone');
+    // each heading with its names (📺 who the roll would thank)
+    now.innerHTML = c.groups.length
+      ? esc(t('dash.chat.creditsWho')) + c.groups.map(g => `<br>· ${esc(t('dash.chat.creditsGroup.' + g.key, { n: g.count }))}: ${esc((g.names || []).join(t('dash.chat.creditsSep')))}`).join('')
+      : esc(t('dash.chat.creditsNone'));
     follows.innerHTML = c.follows === 'on' ? esc(t('dash.chat.followsOn'))
       : c.follows === 'no-permission' ? `${esc(t('dash.chat.followsNoPermission'))} <a href="/setup?reauth=1">${esc(t('dash.chat.followsAuthorize'))}</a>`
       : c.follows === 'failed' ? esc(t('dash.chat.followsFailed')) : '';
@@ -3956,6 +4014,86 @@ async function loadCredits() {
     bits.textContent = '';
   }
 }
+
+// 📺 Sponsor roll (!tk / !endingtk, server/sponsor-roll.js): who the next !tk thanks; each roll's music (looped, faded
+// out) and voice (5 built in, none, or a sound in alert-media); the voice volume, the seconds a page shows; which
+// background pictures are used; ▶ Test plays sample names on the clip player.
+let rollView = null;
+async function loadRoll() {
+  try { rollView = await (await fetch('/api/sponsor-roll')).json(); } catch (_) { rollView = null; }
+  paintRoll();
+}
+function paintRoll() {
+  const box = document.getElementById('roll-box');
+  const tkLine = document.getElementById('roll-tk');
+  if (!rollView) { box.textContent = ''; tkLine.textContent = ''; return; }
+  const v = rollView, c = v.config;
+  const opts = (list, cur) => list.map(([val, label]) => `<option value="${esc(val)}"${val === cur ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  // a chosen file that left the folder stays chosen, marked missing
+  const files = (cur) => [...v.soundFiles, ...(cur && !cur.startsWith('@') && !v.soundFiles.includes(cur) ? [cur] : [])]
+    .map(f => [f, v.soundFiles.includes(f) ? f : t('dash.roll.missing', { file: f })]);
+  const voices = (cur) => [
+    ...v.voices.map(x => ['@' + x.key, t('dash.roll.voice.' + x.key) + (x.ready ? '' : ' ' + t('dash.roll.notMade'))]),
+    ['', t('dash.roll.none')], ...files(cur)];
+  const vol = (name, value) => `<input type="range" class="opacity-slider" min="0" max="100" step="5" value="${value}" data-roll-vol="${name}"> <span data-roll-vol-v="${name}">${value}%</span>`;
+  const part = (roll, label) => {
+    const r = c.rolls[roll];
+    return `<div class="roll-part"><h4>${esc(label)}</h4>`
+      + `<label class="setting"><span class="setting-name">${esc(t('dash.roll.music'))}</span> <select class="modes-input" data-roll="${roll}" data-roll-k="music">${opts([['', t('dash.roll.none')], ...files(r.music)], r.music)}</select></label>`
+      + `<label class="setting"><span class="setting-name">${esc(t('dash.roll.musicVolume'))}</span> ${vol(roll, r.musicVolume)}</label>`
+      + `<label class="setting"><span class="setting-name">${esc(t('dash.roll.voiceName'))}</span> <select class="modes-input" data-roll="${roll}" data-roll-k="voice">${opts(voices(r.voice), r.voice)}</select></label>`
+      + `<div><button class="btn" type="button" data-roll-test="${roll}">${esc(t('dash.roll.test'))}</button></div></div>`;
+  };
+  const tk = v.tk.length ? t('dash.roll.tkList', { n: v.tk.length, names: v.tk.map(b => b.displayName || b.login).join(t('dash.chat.creditsSep')) }) : t('dash.roll.tkNone');
+  const bgs = v.backgrounds.length
+    ? `<div class="roll-bgs">${v.backgrounds.map(b => `<label class="roll-bg${b.on ? '' : ' off'}"><img src="${esc(b.url)}" alt="" loading="lazy"><span><input type="checkbox" data-roll-bg="${esc(b.file)}"${b.on ? ' checked' : ''}> ${esc(b.file)}</span></label>`).join('')}</div>`
+      + (v.backgrounds.some(b => b.on) ? '' : `<p class="setting-hint">${esc(t('dash.roll.bgsNone'))}</p>`)
+    : `<p class="setting-hint">${esc(t('dash.roll.bgsEmpty'))}</p>`;
+  box.className = 'roll-box';
+  tkLine.textContent = tk;
+  box.innerHTML = part('tk', t('dash.roll.tk')) + part('ending', t('dash.roll.ending'))
+    + `<p class="setting-hint">${esc(t('dash.roll.soundsHint'))}</p>`
+    + `<div class="roll-part"><h4>${esc(t('dash.roll.both'))}</h4>`
+      + `<label class="setting"><span class="setting-name">${esc(t('dash.roll.voiceVolume'))}</span> ${vol('voice', c.voiceVolume)}</label>`
+      + `<label class="setting"><span class="setting-name">${esc(t('dash.roll.pageSeconds'))}</span> <input type="number" class="cooldown-input" data-roll-n="pageSeconds" min="${v.limits.page.min}" max="${v.limits.page.max}" step="1" value="${c.pageSeconds}"></label>`
+      + `<label class="setting"><span class="setting-name">${esc(t('dash.roll.lastSeconds'))}</span> <input type="number" class="cooldown-input" data-roll-n="lastSeconds" min="${v.limits.last.min}" max="${v.limits.last.max}" step="1" value="${c.lastSeconds}"></label>`
+      + `<span class="setting-name">${esc(t('dash.roll.bgs'))}</span>${bgs}</div>`
+    + `<p class="setting-hint">${esc(t('dash.roll.testHint'))}</p>`;
+}
+async function saveRoll(body) {
+  try {
+    const res = await fetch('/api/sponsor-roll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(I18N.server(out, 'dash.toast.requestFailed'));
+    rollView = out;
+    showToast(t('dash.roll.saved'));
+  } catch (err) { showToast(err.message, true); }
+  paintRoll();
+}
+document.getElementById('roll-box').addEventListener('input', (e) => {   // the % follows the slider
+  const k = e.target.dataset.rollVol;
+  if (k) document.querySelector(`[data-roll-vol-v="${k}"]`).textContent = e.target.value + '%';
+});
+document.getElementById('roll-box').addEventListener('change', (e) => {
+  const el = e.target, d = el.dataset;
+  if (d.roll) saveRoll({ rolls: { [d.roll]: { [d.rollK]: el.value } } });
+  else if (d.rollVol === 'voice') saveRoll({ voiceVolume: Number(el.value) });
+  else if (d.rollVol) saveRoll({ rolls: { [d.rollVol]: { musicVolume: Number(el.value) } } });
+  else if (d.rollN) saveRoll({ [d.rollN]: Number(el.value) });
+  else if (d.rollBg !== undefined) {
+    const off = new Set(rollView.config.bgsOff);
+    if (el.checked) off.delete(d.rollBg); else off.add(d.rollBg);
+    saveRoll({ bgsOff: [...off] });
+  }
+});
+document.getElementById('roll-box').addEventListener('click', async (e) => {
+  const roll = e.target.closest('[data-roll-test]')?.dataset.rollTest;
+  if (!roll) return;
+  try {
+    const out = await (await fetch('/api/sponsor-roll/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roll }) })).json();
+    showToast(t(out.held ? 'dash.roll.testHeld' : 'dash.roll.testSent'));
+  } catch (err) { showToast(err.message, true); }
+});
 
 // 🎟️ Rewards tab: every reward, what it's for (one main use: 🎤 / 🎲 / 👕, server/reward-uses.js) and its
 // 🎟️ effect (on top of any use; set up in the Alerts tab). Taking over one made on Twitch
@@ -3994,7 +4132,11 @@ function paintRewards() {
       `<option value="${u}"${r.role === u ? ' selected' : ''}>${esc(t('dash.rewards.use.' + (u || 'none')))}</option>`).join('');
     const go = (tab, label) => `<a class="btn reward-go" href="#${tab}" data-rw-go="${tab}" title="${esc(t(label))}" aria-label="${esc(t(label))}">⚙</a>`;
     // name · cost · use · effect · manage, then the lines under the row
-    const cells = `<span class="reward-cell"><span class="reward-name">${esc(r.title)}</span>`
+    // ✏️ A reward the app made is edited here; one made on Twitch only on Twitch
+    const edit = r.manageable
+      ? `<button class="btn reward-edit" type="button" data-rw-edit title="${esc(t('dash.rewards.edit'))}" aria-label="${esc(t('dash.rewards.edit'))}">✏️</button>`
+      : `<a class="btn reward-edit" href="${esc(page)}" target="_blank" rel="noopener" title="${esc(t('dash.rewards.editOnTwitch'))}" aria-label="${esc(t('dash.rewards.editOnTwitch'))}">✏️ ↗</a>`;
+    const cells = `<span class="reward-cell"><span class="reward-name">${esc(r.title)}</span>${edit}`
         + (r.enabled ? '' : `<span class="chat-tag">${esc(t('dash.chat.rewardOff'))}</span>`) + '</span>'
       + `<span class="reward-cost">${r.cost}</span>`
       + (r.role === 'giveaway'
@@ -4030,12 +4172,65 @@ function paintRewards() {
     } else {
       manage = `<span class="reward-state">${esc(t('dash.chat.rewardOnTwitch'))}</span>` + btn('start', 'dash.chat.rewardTakeOver');
     }
-    return `<div class="reward-row" data-rw="${esc(r.id)}">${cells}<span class="reward-cell">${manage}</span>${under}${steps}</div>`;
+    return `<div class="reward-row" data-rw="${esc(r.id)}">${cells}<span class="reward-cell">${manage}</span>${under}${steps}`
+      + (rwEditing === r.id && r.manageable ? rewardEditForm(r) : '') + '</div>';
   }).join('');
   document.getElementById('reward-rows').innerHTML = rows
     ? `<div class="reward-head" aria-hidden="true">${['name', 'cost', 'use', 'effect', 'manage'].map(c => `<span>${esc(t('dash.rewards.col.' + c))}</span>`).join('')}</div>` + rows
     : esc(t('dash.chat.rewardsNone'));
 }
+
+// ✏️ Editing a reward the app made: everything Twitch lets an app change. Same id, so its use, effect, weather and
+// animations stay. A limit or cooldown of 0 = off.
+let rwEditing = null;
+function rewardEditForm(r) {
+  const e = r.edit || {};
+  const num = (name, v, max) => `<input type="number" class="cooldown-input" name="${name}" min="0" max="${max}" step="1" value="${Number(v) || 0}">`;
+  const check = (name, on, label) => `<label><input type="checkbox" name="${name}"${on ? ' checked' : ''}> <span>${esc(t(label))}</span></label>`;
+  return `<form class="rw-new rw-edit" data-rw-form>`
+    + `<div class="al-row">`
+      + `<label><span>${esc(t('dash.rewards.newName'))}</span> <input class="modes-input" name="title" maxlength="45" required value="${esc(r.title)}"></label>`
+      + `<label><span>${esc(t('dash.rewards.newCost'))}</span> <input type="number" class="cooldown-input" name="cost" min="1" step="1" required value="${r.cost}"></label>`
+      // the reward's own color on Twitch (any theme); Twitch's purple when it has none
+      + `<label><span>${esc(t('dash.rewards.editColor'))}</span> <input type="color" name="color" value="${esc(/^#[0-9a-f]{6}$/i.test(e.color) ? e.color : '#9147FF')}"></label>`
+    + `</div>`
+    + `<label class="rw-new-wide"><span>${esc(t('dash.rewards.newPrompt'))}</span> <input class="modes-input" name="prompt" maxlength="200" value="${esc(e.prompt || '')}"></label>`
+    + `<div class="al-row">${check('enabled', r.enabled, 'dash.rewards.editOn')}${check('paused', e.paused, 'dash.rewards.editPaused')}${check('textRequired', r.needsText, 'dash.rewards.newText')}</div>`
+    + `<div class="al-row"><span class="setting-hint">${esc(t('dash.rewards.editLimits'))}</span>`
+      + `<label>${num('maxPerStream', e.maxPerStream, 1000000)} <span>${esc(t('dash.rewards.editPerStream'))}</span></label>`
+      + `<label>${num('maxPerUser', e.maxPerUser, 1000000)} <span>${esc(t('dash.rewards.editPerUser'))}</span></label>`
+      + `<label>${num('cooldown', e.cooldown, 604800)} <span>${esc(t('dash.rewards.editCooldown'))}</span></label></div>`
+    + check('skipQueue', r.skipsQueue, 'dash.rewards.editSkip')
+    + (r.role ? `<p class="setting-hint rw-skip-warn" data-rw-skip-warn${r.skipsQueue ? '' : ' hidden'}>${esc(t('dash.rewards.editSkipWarn', { why: t('dash.rewards.why.' + r.role) }))}</p>` : '')
+    + `<div class="al-row"><button class="btn add" type="submit">${esc(t('dash.rewards.editSave'))}</button>`
+      + `<button class="btn" type="button" data-rw-edit-cancel>${esc(t('dash.rewards.newCancel'))}</button></div>`
+    + `</form>`;
+}
+document.getElementById('reward-rows').addEventListener('submit', async (ev) => {
+  const form = ev.target.closest('[data-rw-form]');
+  if (!form) return;
+  ev.preventDefault();
+  const id = form.closest('[data-rw]').dataset.rw;
+  const f = form.elements;
+  const body = {
+    id, title: f.title.value.trim(), cost: Number(f.cost.value), prompt: f.prompt.value.trim(), color: f.color.value,
+    enabled: f.enabled.checked, paused: f.paused.checked, textRequired: f.textRequired.checked, skipQueue: f.skipQueue.checked,
+    maxPerStream: Number(f.maxPerStream.value), maxPerUser: Number(f.maxPerUser.value), cooldown: Number(f.cooldown.value),
+  };
+  const btn = form.querySelector('[type="submit"]');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/rewards/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(I18N.server(out, 'dash.toast.requestFailed'));
+    showToast(t('dash.rewards.editDone', { name: out.title }));
+    rwEditing = null;
+    await loadRewards();
+  } catch (err) {
+    showToast(err.message, true);
+    btn.disabled = false;
+  }
+});
 
 // ＋ New reward: made on Twitch by the app (so the app manages it), with its main use. 🎤 and 🎭 need the
 // viewer's words, so choosing them ticks "must type something".
@@ -4076,6 +4271,12 @@ rwNew.addEventListener('submit', async (e) => {
 
 // A row's main use, its 🎲 tabs, its 🎟️ effect
 document.getElementById('reward-rows').addEventListener('change', async (e) => {
+  if (e.target.name === 'skipQueue') {   // ✏️ the warning follows the box
+    const w = e.target.closest('[data-rw-form]').querySelector('[data-rw-skip-warn]');
+    if (w) w.hidden = !e.target.checked;
+    return;
+  }
+  if (e.target.closest('[data-rw-form]')) return;
   const row = e.target.closest('[data-rw]');
   const r = row && rewardsView && rewardsView.rewards.find(x => x.id === row.dataset.rw);
   if (!r) return;
@@ -4110,6 +4311,14 @@ function onRewardsChanged() {
 }
 
 document.getElementById('reward-rows').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-rw-edit]')) {   // ✏️ opens (or closes) this reward's form; one at a time
+    const id = e.target.closest('[data-rw]').dataset.rw;
+    rwEditing = rwEditing === id ? null : id;
+    paintRewards();
+    document.querySelector(`[data-rw="${CSS.escape(id)}"] [data-rw-form] [name=title]`)?.focus();
+    return;
+  }
+  if (e.target.closest('[data-rw-edit-cancel]')) { rwEditing = null; paintRewards(); return; }
   const go = e.target.closest('[data-rw-go]');
   if (go) {   // → the effect's settings: the Alerts tab, scrolled to them
     e.preventDefault();
@@ -5060,7 +5269,8 @@ function paintBot() {
     ? st.timers.map(botTimerCard).join('') : `<p class="setting-hint">${esc(t('dash.bot.noTimers'))}</p>`;
   document.getElementById('bot-vars').innerHTML = BOT_VARS.map(v =>
     `<dt>${esc(t('dash.bot.var.' + v + 'Code'))}</dt><dd>${esc(t('dash.bot.var.' + v))}</dd>`).join('')
-    + `<dt>${esc(t('dash.bot.reservedCode'))}</dt><dd>${esc(t('dash.bot.reserved', { list: st.reserved.join(' ') }))}</dd>`;
+    + `<dt>${esc(t('dash.bot.reservedCode'))}</dt><dd>${esc(t('dash.bot.reserved', { list: st.reserved.join(' ') }))}`
+      + ` <a href="#chat" data-bot-go-roll>${esc(t('dash.bot.reservedWhere'))}</a></dd>`;
 }
 
 // Timers' "next at" and chat lines, while the tab is open

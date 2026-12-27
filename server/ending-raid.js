@@ -9,6 +9,7 @@ const chatMod = require('./chat-mod');
 const credits = require('./ending-credits');
 const mediaQueue = require('./media-queue');
 const { pickBgUrl } = require('./commands/thanks');
+const sponsorRoll = require('./sponsor-roll');
 const { UserError, errorBody } = require('./messages');
 
 const RAID_MS = 90000;   // Twitch's countdown before a raid goes
@@ -75,7 +76,7 @@ async function start(login) {
 
 function playRoll() {
   credits.saveRunAt(Date.now());
-  run.mediaId = mediaQueue.playNow({ type: 'media', kind: 'sponsor-card', title: 'Ending Roll', bgUrl: pickBgUrl(), groups: run.groups });
+  run.mediaId = mediaQueue.playNow({ type: 'media', kind: 'sponsor-card', title: 'Ending Roll', bgUrl: pickBgUrl(), roll: sponsorRoll.playback('ending'), groups: run.groups });
   console.log(`[ending-raid] Playing the ending roll (${run.people} people)`);
   update();
 }

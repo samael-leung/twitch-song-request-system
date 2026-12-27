@@ -83,3 +83,36 @@ test('redemptions made while disconnected: those since the drop, oldest first, a
     redeemed_at: '2026-11-18T16:28:40Z', reward: { id: 'song', title: '點歌券', prompt: '', cost: 500 },
   });
 });
+
+test('✏️ an edited reward: everything Twitch lets an app change; a limit or cooldown of 0 = off', () => {
+  assert.deepStrictEqual(redemptions.editRewardBody({
+    title: ' 下大雪 ', cost: '300', prompt: '讓畫面下雪', color: '#33aaff', enabled: true, paused: true, textRequired: false,
+    skipQueue: false, maxPerStream: 10, maxPerUser: 0, cooldown: 90,
+  }), {
+    title: '下大雪', cost: 300, prompt: '讓畫面下雪', background_color: '#33AAFF',
+    is_enabled: true, is_paused: true, is_user_input_required: false, should_redemptions_skip_request_queue: false,
+    is_max_per_stream_enabled: true, max_per_stream: 10, is_max_per_user_per_stream_enabled: false,
+    is_global_cooldown_enabled: true, global_cooldown_seconds: 90,
+  });
+  const code = (input) => { try { redemptions.editRewardBody({ title: 'x', cost: 1, ...input }); } catch (err) { return err.messageCode; } return null; };
+  assert.strictEqual(code({ title: '' }), 'rewardTitleMissing');
+  assert.strictEqual(code({ color: 'red' }), 'rewardColorBad');
+  assert.strictEqual(code({ maxPerUser: -1 }), 'rewardLimitBad');
+  assert.strictEqual(code({ cooldown: 7 * 24 * 3600 + 1 }), 'rewardCooldownBad');
+  assert.strictEqual(code({}), null);
+});
+
+test('✏️ only a reward the app made is sent to Twitch; one made on Twitch is refused', async () => {
+  const axios = require('axios');
+  const { get, patch } = axios;
+  const sent = [];
+  axios.get = async () => ({ data: { data: [{ id: 'mine' }] } });   // the app's own rewards (fake Twitch)
+  axios.patch = async (url, body, opts) => { sent.push([opts.params.id, body.title]); return { data: { data: [{ id: opts.params.id, title: body.title, cost: body.cost }] } }; };
+  try {
+    assert.deepStrictEqual(await redemptions.editReward('mine', { title: '新名字', cost: 50 }), { id: 'mine', title: '新名字' });
+    await assert.rejects(redemptions.editReward('theirs', { title: 'x', cost: 1 }), (err) => err.messageCode === 'rewardNotOurs');
+    assert.deepStrictEqual(sent, [['mine', '新名字']]);
+  } finally {
+    Object.assign(axios, { get, patch });
+  }
+});

@@ -27,9 +27,23 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   一個在頭像後面，一個在頭像前面飄幾片大雪
   （說明：[docs/features/overlays_zh_TW.md](docs/features/overlays_zh_TW.md#️-天氣)）。
   - 觀眾也能改天氣：在「🎟️ 獎勵」把一個獎勵的用途設為「**🌦️ 天氣**」，選天氣、多少和秒數（例如「下大雪」60 秒）。
-    同樣的天氣會加時間，不同的天氣排隊等，結束後回到原本的天氣；「⏹ 停止」會退還排隊中的點數。
+    同樣的天氣會加時間，不同的天氣排隊等（比較大的雪會先下，較小的雪剩下的時間接在後面），結束後回到原本的天氣；「⏹ 停止」會退還排隊中的點數。
   - 觀眾的天氣開始時，會在聊天室說一句話（可以自己寫，也可以關掉）。
   - ⛄ 積雪：下雪時畫面下面會越積越高（大雪積得快），停了之後慢慢融化。頭像前面和後面可以分開開關，各自最高積到多高也可以調，配合背景。
+- **✏️ 在「🎟️ 獎勵」編輯兌換項目**：點歌系統建立的項目可以直接改名稱、點數、顏色、說明、開啟／暫停、輸入文字、限制、冷卻和跳過佇列。還是同一個項目，用途、特效和天氣都會保留。在 Twitch 建立的項目要在 Twitch 改（「✏️ ↗」）
+  （說明：[docs/tabs/rewards_zh_TW.md](docs/tabs/rewards_zh_TW.md#️-編輯兌換項目)）。
+- **📺 `!tk`／`!endingtk` 感謝名單的設定**：在「💬 聊天室 → ⚙ → 📺 感謝名單」看得到下次 `!tk` 和 `!endingtk` 會感謝誰（列出名字；原本的「片尾感謝名單」併進這一區）。
+  兩種名單可以各自選**背景音樂**（alert-media 裡的聲音檔，重複播放、結束時淡出）和**開頭語音**（5 個內建：日文「提供」、中文、英文、
+  「感謝支持」、「下次見」，也可以選「無」或用自己的聲音檔）；每頁秒數、語音音量、要用哪些背景圖片也能在這裡改，還有「▶ 測試」。
+  新的內建語音會在下次啟動時產生（說明：[docs/features/clips-and-rolls_zh_TW.md](docs/features/clips-and-rolls_zh_TW.md#-設定與名單)）。
+
+#### 修正
+
+- **💬 直播畫面的聊天室偶爾出現亂碼**（中文字缺一塊或拼錯）：中文字型是分很多小塊下載的，聊天室一出現新的字就會載入新的一塊，
+  Streamlabs 的瀏覽器這時可能把畫面上的字畫錯。現在每載入一塊就重畫一次，正在滑進來的訊息會繼續滑。
+  點歌歌單也一樣（新的歌名），重畫時歌單照常捲動，不會跳回開頭。
+- **💬 直播畫面的聊天室重新整理後少了幾句**：來源重新整理或切換場景時，載入中說的幾句話會不見，留下一個缺口。現在會補回來。
+  控制台的「💬 聊天室」和提詞頁也一樣：重新整理或斷線重連時說的話（和那時兌換的 ✓ 完成／↩ 退還）不會再不見。
 
 ### English
 
@@ -49,11 +63,32 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   🌦️ Weather. Add two Browser Sources: one behind your avatar, one in front of it for a few big flakes
   ([docs/features/overlays.md](docs/features/overlays.md#️-weather)).
   - Viewers can change it too: give a reward the use **🌦️ Weather** in 🎟️ Rewards and choose its weather, amount
-    and seconds (e.g. "Blizzard", 60 s). The same weather again adds time, a different one waits its turn, then
-    yours comes back; ⏹ Stop refunds the waiting ones.
+    and seconds (e.g. "Blizzard", 60 s). The same weather again adds time, a different one waits its turn (heavier
+    snow goes first, and the lighter snow's time left plays after), then yours comes back; ⏹ Stop refunds the waiting ones.
   - A line goes in chat when a viewer's weather starts (write your own, or turn it off).
   - ⛄ Snow piles up along the bottom while it snows (faster when heavy) and melts slowly after. In front of the
     avatar and behind it turn on separately, each with its own highest point to fit your background.
+- **✏️ Edit rewards in 🎟️ Rewards**: change a reward the app made right there: name, points, color, description,
+  on / paused, typing, limits, cooldown and skipping the queue. It stays the same reward, so its use, effect and
+  weather stay. A reward made on Twitch is edited on Twitch (✏️ ↗)
+  ([docs/tabs/rewards.md](docs/tabs/rewards.md#️-edit-a-reward)).
+- **📺 Settings for the `!tk` / `!endingtk` rolls**: 💬 Chat → ⚙ → 📺 Sponsor roll shows who the next `!tk` and
+  `!endingtk` would thank (by name; the old Ending roll part is merged into it). Each roll gets its own **music** (a sound from alert-media, looped, faded out at
+  the end) and **voice** at the start (5 built in: Japanese 「提供」, Chinese, English, a thank-you and a goodbye; or
+  none, or your own sound). The seconds a page shows, the voice volume and which background pictures are used are
+  set there too, with ▶ Test. The new built-in voices are made on the next start
+  ([docs/features/clips-and-rolls.md](docs/features/clips-and-rolls.md#-settings-and-lists)).
+
+#### Fixed
+
+- **💬 The chat on stream sometimes showed garbled Chinese text** (wrong pieces of letters): a Chinese font downloads
+  in many small pieces, and new characters in chat load new pieces; Streamlabs' browser could then draw the text on
+  screen wrong. The lines are drawn again after each piece loads; a line sliding in keeps sliding. The song list
+  overlay does the same for new song titles, and its lists keep scrolling instead of jumping back to the top.
+- **💬 The chat on stream lost a few lines after a refresh**: when the source refreshed or the scene changed, the
+  lines said while it loaded went missing and left a gap. They're kept now. The same for the dashboard's 💬 Chat
+  tab and the prompter page: lines said during a refresh or reconnect (and redemptions marked ✓ Done / ↩ Refunded
+  then) no longer go missing.
 
 ---
 
