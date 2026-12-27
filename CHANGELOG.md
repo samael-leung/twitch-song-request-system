@@ -9,9 +9,17 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 ---
 
-## 2026.12-4 — unreleased
+## 2026.12-4 — 2026-12-27
 
 ### 繁體中文
+
+#### ⚠ 需要動手
+
+- **這次要手動更新**（最後一次）：照[手動更新](docs/STARTER_GUIDE_zh_TW.md#手動更新)的步驟。之後就能在控制台按「⬇ 立即更新」。
+- **重新啟動**程式（關掉後再執行 `start.bat`／`start_zh.bat`），並重新整理控制台。
+  第一次啟動會產生 `!tk`／`!endingtk` 的新內建語音（需要網路）。
+- 在 OBS 裡**重新整理**聊天室、點歌歌單和 Clip Player 的瀏覽器來源，也重新整理提詞頁（網址不用改）。
+- 想用天氣的話：加兩個瀏覽器來源，一個在頭像後面、一個在前面（網址在[天氣的說明](docs/features/overlays_zh_TW.md#️-天氣)）。
 
 #### 新功能
 
@@ -26,11 +34,11 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 - **🌦️ 直播畫面的天氣（先有 ❄️ 下雪）**：在「🎨 外觀與疊加層 → 🌦️ 天氣」選天氣、多少和風。加兩個瀏覽器來源：
   一個在頭像後面，一個在頭像前面飄幾片大雪
   （說明：[docs/features/overlays_zh_TW.md](docs/features/overlays_zh_TW.md#️-天氣)）。
-  - 觀眾也能改天氣：在「🎟️ 獎勵」把一個獎勵的用途設為「**🌦️ 天氣**」，選天氣、多少和秒數（例如「下大雪」60 秒）。
+  - 觀眾也能改天氣：在「🎟️ 兌換」把一個兌換項目的用途設為「**🌦️ 天氣**」，選天氣、多少和秒數（例如「下大雪」60 秒）。
     同樣的天氣會加時間，不同的天氣排隊等（比較大的雪會先下，較小的雪剩下的時間接在後面），結束後回到原本的天氣；「⏹ 停止」會退還排隊中的點數。
   - 觀眾的天氣開始時，會在聊天室說一句話（可以自己寫，也可以關掉）。
   - ⛄ 積雪：下雪時畫面下面會越積越高（大雪積得快），停了之後慢慢融化。頭像前面和後面可以分開開關，各自最高積到多高也可以調，配合背景。
-- **✏️ 在「🎟️ 獎勵」編輯兌換項目**：點歌系統建立的項目可以直接改名稱、點數、顏色、說明、開啟／暫停、輸入文字、限制、冷卻和跳過佇列。還是同一個項目，用途、特效和天氣都會保留。在 Twitch 建立的項目要在 Twitch 改（「✏️ ↗」）
+- **✏️ 在「🎟️ 兌換」編輯兌換項目**：點歌系統建立的項目可以直接改名稱、點數、顏色、說明、開啟／暫停、輸入文字、限制、冷卻和跳過佇列。還是同一個項目，用途、特效和天氣都會保留。在 Twitch 建立的項目要在 Twitch 改（「✏️ ↗」）
   （說明：[docs/tabs/rewards_zh_TW.md](docs/tabs/rewards_zh_TW.md#️-編輯兌換項目)）。
 - **📺 `!tk`／`!endingtk` 感謝名單的設定**：在「💬 聊天室 → ⚙ → 📺 感謝名單」看得到下次 `!tk` 和 `!endingtk` 會感謝誰（列出名字；原本的「片尾感謝名單」併進這一區）。
   兩種名單可以各自選**背景音樂**（alert-media 裡的聲音檔，重複播放、結束時淡出）和**開頭語音**（5 個內建：日文「提供」、中文、英文、
@@ -46,6 +54,17 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   控制台的「💬 聊天室」和提詞頁也一樣：重新整理或斷線重連時說的話（和那時兌換的 ✓ 完成／↩ 退還）不會再不見。
 
 ### English
+
+#### ⚠ Action needed
+
+- **Update by hand this time** (the last time): follow [Updating by hand](docs/STARTER_GUIDE.md#updating-by-hand).
+  From then on, use ⬇ Update now in the dashboard.
+- **Restart** the app (close it, then run `start.bat` / `start_zh.bat`) and reload the dashboard. The first start
+  makes the new built-in voices for `!tk` / `!endingtk` (needs the internet).
+- In OBS, **refresh** the chat, song list and clip player Browser Sources, and reload the prompter page (the URLs
+  stay the same).
+- To use the weather: add two Browser Sources, one behind your avatar and one in front (URLs in
+  [the weather guide](docs/features/overlays.md#️-weather)).
 
 #### What's new
 
