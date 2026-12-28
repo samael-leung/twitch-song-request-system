@@ -37,13 +37,21 @@ function createWindowPoll({ base, lang, get = request, openUrl, openDashboard })
   };
 }
 
+// Read only launcher settings. Do not load tokens into the parent environment: each
+// restarted server must read the current .env after setup or Twitch token rotation.
+function readPort(root, env = process.env) {
+  let config = {};
+  try { config = require('dotenv').parse(fs.readFileSync(path.join(root, '.env'))); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+  const port = Number(env.PORT || config.PORT || 3000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535');
+  return port;
+}
+
 async function main({ root = path.resolve(__dirname, '..'), platform = process.platform } = {}) {
   if (platform !== 'darwin') throw new Error('Start-Mac requires macOS');
   root = fs.realpathSync(root);
-  require('dotenv').config({ path: path.join(root, '.env'), quiet: true });
   const lang = process.argv.includes('--en') ? 'en' : 'zh-TW';
-  const port = Number(process.env.PORT || 3000);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535');
+  const port = readPort(root);
   const base = `http://localhost:${port}`;
   const runtime = require('../server/macos-runtime');
   const poll = createWindowPoll({ base, lang, openUrl: runtime.openUrl, openDashboard: runtime.openDashboard });
@@ -94,4 +102,4 @@ async function main({ root = path.resolve(__dirname, '..'), platform = process.p
 }
 
 if (require.main === module) main().catch(err => { console.error(err.message); process.exitCode = 1; });
-module.exports = { request, createWindowPoll, main };
+module.exports = { request, createWindowPoll, readPort, main };

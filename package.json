@@ -38,6 +38,6 @@
   "macosDistribution": {
     "repository": "samael-leung/twitch-song-request-system",
     "branch": "macos-upstream",
-    "build": 1
+    "build": 2
   }
 }

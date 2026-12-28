@@ -2,13 +2,22 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm');
 const { EventEmitter } = require('events');
 const { createRuntime } = require('../server/macos-runtime');
-const { createWindowPoll } = require('../tools/start-mac');
+const { createWindowPoll, readPort } = require('../tools/start-mac');
 const U = require('../server/update');
 
 function folder(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'song-mac-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true })); return root;
 }
+test('launcher reads the configured port without caching credentials in the parent process', t => {
+  const root = folder(t), hadToken = Object.hasOwn(process.env, 'MACOS_TEST_TOKEN');
+  fs.writeFileSync(path.join(root, '.env'), 'PORT=3101\nMACOS_TEST_TOKEN=first-fixture-token\n');
+  assert.equal(readPort(root, {}), 3101);
+  fs.writeFileSync(path.join(root, '.env'), 'PORT=3102\nMACOS_TEST_TOKEN=second-fixture-token\n');
+  assert.equal(readPort(root, {}), 3102);
+  assert.equal(readPort(root, { PORT: '3200' }), 3200);
+  assert.equal(Object.hasOwn(process.env, 'MACOS_TEST_TOKEN'), hadToken);
+});
 test('Mac browser app mode uses argument arrays and an independent per-user profile, including spaces', async t => {
   const home = path.join(folder(t), 'user name'); fs.mkdirSync(home);
   let call;

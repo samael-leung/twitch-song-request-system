@@ -169,8 +169,8 @@ if (require.main === module && process.platform !== 'darwin') {
   console.error('Update-Mac requires macOS'); process.exitCode = 1;
 } else if (require.main === module) {
   const root = path.resolve(__dirname, '..');
-  require('dotenv').config({ path: path.join(root, '.env'), quiet: true });
-  const stopped = require('./start-mac').request(`http://localhost:${Number(process.env.PORT || 3000)}/api/macos/runtime`)
+  const launcher = require('./start-mac');
+  const stopped = launcher.request(`http://localhost:${launcher.readPort(root)}/api/macos/runtime`)
     .then(r => { if (r.status === 200 && JSON.parse(r.body).root === root) throw new Error('Stop the song queue before updating'); }, () => {});
   stopped.then(() => require('../server/update').createUpdater({ root, launcher: 'macos' }).check()).then(async status => {
     if (!status.latest) { console.log(status.error || 'Already up to date'); return; }

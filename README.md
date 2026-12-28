@@ -1,6 +1,6 @@
 # VTuber 點歌系統 — macOS 版
 
-來自原始上游 [sheng7337/twitch-song-request-system](https://github.com/sheng7337/twitch-song-request-system) **2026.12-4**（`cbe86a3`），分支 **macos-upstream**，Mac build **1**，支援 **Apple Silicon arm64 與 Intel x64**。
+來自原始上游 [sheng7337/twitch-song-request-system](https://github.com/sheng7337/twitch-song-request-system) **2026.12-4**（`cbe86a3`），分支 **macos-upstream**，Mac build **2**，支援 **Apple Silicon arm64 與 Intel x64**。
 
 本分支只保留上游功能與必要 macOS 適配；不加入 Windows 整合分支的雙向選歌相容 API、原有通知引擎、Clip 修補工具或其他自訂功能。原始上游的點歌／佇列、聊天室、獎勵、動畫／錄音、天氣、抽獎、模式、OBS／Streamlabs、VTube Studio、原生練唱台分頁與感謝名單均保留。
 
@@ -16,4 +16,4 @@
 
 測試：`npm ci --ignore-scripts` 後執行 `npm test`。新增 Mac 開窗、設定完成後開窗、原生 Python 路徑、更新來源及更新／失敗還原測試。原生 Apple Silicon／Intel CI 見 [macOS 工作流程](https://github.com/samael-leung/twitch-song-request-system/actions/workflows/macos.yml?query=branch%3Amacos-upstream)。實際瀏覽器開窗、麥克風、音訊路由與直播軟體仍需 Mac 實機確認。
 
-目前 Linux 驗證：310 項測試全數通過；Chromium／Node／Flask 驗證天氣畫面、感謝名單設定、兌換編輯、Mac 控制台／設定入口、原生練唱台配對及合成音訊播放／暫停，沒有頁面程式錯誤。OS 邊界採替身；Apple Silicon／Intel 原生 CI 與實機仍需另外確認。
+目前 Linux 驗證：311 項測試全數通過；Chromium／Node／Flask 驗證天氣畫面、感謝名單設定、兌換編輯、Mac 控制台／設定入口、原生練唱台配對及合成音訊播放／暫停，沒有頁面程式錯誤。OS 邊界採替身；Apple Silicon／Intel 原生 CI 與實機仍需另外確認。
