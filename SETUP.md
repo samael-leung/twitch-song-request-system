@@ -85,12 +85,12 @@ Open `http://localhost:3000/dashboard` (`start.bat` opens it for you). How each 
 |---|---|
 | 🎵 Song Queue | [docs/tabs/queue.md](docs/tabs/queue.md): panels, Pending Review, matching, random picks, practice tab |
 | 🎤 Leihu Singsing | [docs/tabs/leihu.md](docs/tabs/leihu.md): backing tracks, YouTube link finder, 📱 prompter, Leihu's sound in OBS |
-| 💬 Chat | [docs/tabs/chat.md](docs/tabs/chat.md): to announce, posting, moderating, Shoutout, Raid, Pin |
+| 💬 Chat | [docs/tabs/chat.md](docs/tabs/chat.md): to announce, posting, moderating, Shoutout, Raid and 🚀 raid suggestions, Pin, 📺 sponsor roll |
 | 🎛 Modes | [docs/tabs/modes.md](docs/tabs/modes.md): connecting Streamlabs / OBS, making and editing modes |
 | 🐯 Avatars | [docs/tabs/outfits.md](docs/tabs/outfits.md): veadotube mini, VTube Studio |
 | 🔔 Alerts | [docs/tabs/alerts.md](docs/tabs/alerts.md): alerts and 🎟️ reward effects |
-| 🎟️ Rewards | [docs/tabs/rewards.md](docs/tabs/rewards.md): each reward's use, new rewards, handing rewards over |
-| 🎁 Giveaway | [docs/tabs/giveaway.md](docs/tabs/giveaway.md): keyword and ticket giveaways, prizes, the draw on stream |
+| 🎟️ Rewards | [docs/tabs/rewards.md](docs/tabs/rewards.md): each reward's use (🌦️ weather too), new and ✏️ edited rewards, handing rewards over |
+| 🎁 Giveaway | [docs/tabs/giveaway.md](docs/tabs/giveaway.md): keyword and ticket giveaways, prizes, the draw on stream, 🏆 tournament |
 | 🤖 Bot | [docs/tabs/bot.md](docs/tabs/bot.md): commands and timers, instead of Nightbot |
 
 Across tabs: [🎭 Mood requests](docs/features/mood-requests.md) ·
@@ -114,6 +114,7 @@ sizes: [Overlays](docs/features/overlays.md).
 | Your own animations (optional) | 🔔 Alerts tab → ⚙ | 1920 × 1080, on top |
 | 🎁 Giveaway (optional) | `/overlay/giveaway.html` | 1600 × 900, scaled to 50% |
 | On break / Starting soon (optional) | `/overlay/break.html` (`?card=opening`) | 960 × 260, scaled to 50% |
+| 🌦️ Weather (optional) | `/overlay/weather.html?layer=back` (behind the avatar), `?layer=front` (in front) | your canvas size, not scaled |
 
 The dashboard lists each with **Copy**: 🎨 Look & overlays.
 
@@ -187,6 +188,11 @@ vtuber-song-queue/
 ├── mood-tags.json            ← 🎭 songs' mood tags and the running cost
 ├── mood-picks.jsonl          ← 🎭 the pick log (viewers' words: don't share it)
 ├── giveaways.json            ← 🎁 giveaways, their tickets, entries and draws
+├── raids.json                ← 🚀 who raided you and whom you raided (for raid suggestions)
+├── sponsor-roll.json         ← 📺 the rolls' music, voice, timing and background settings
+├── weather.json              ← 🌦️ weather settings
+├── update-state.json         ← 🆕 in-app update progress (update-request.json is used during an update)
+├── backup/                   ← the old files from before each update, one folder per version (delete once it works)
 ├── docs/                     ← how to use each tab (docs/README.md)
 ├── server/                   ← the server (see CLAUDE.md for every file)
 │   └── commands/             ← chat commands (!so, !watch, !replay, !stop, !tk, !endingtk)
@@ -194,13 +200,22 @@ vtuber-song-queue/
 ├── overlay/index.html        ← OBS song overlay
 ├── clip-player/
 │   ├── index.html            ← OBS clip player (shoutouts, !watch, sponsor roll)
-│   └── sponsor-bgs/          ← !tk background images
+│   ├── sponsor-bgs/          ← !tk background images
+│   └── voices/               ← 📺 built-in voices, made on the first start
 ├── dashboard/
 │   ├── index.html            ← streamer control panel
 │   ├── links.html            ← YouTube link finder
 │   └── prompter.html         ← 📱 lyrics and chat on a tablet (/prompter)
 └── tools/find-videos.py      ← link finder search helper (runs with Leihu's Python)
 ```
+
+---
+
+## Updating
+
+From 2026.12-4 on, press **⬇ Update now** when the dashboard says **🆕 a new version is out**; the old files are
+backed up to `backup\<old version>` and the dashboard lists any steps for you. From 2026.12-3 or earlier, or if the
+update fails: [Starter guide, chapter 12](docs/STARTER_GUIDE.md#12-updating-to-a-new-version).
 
 ---
 

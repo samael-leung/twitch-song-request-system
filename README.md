@@ -54,10 +54,17 @@
 - `!so` 送出 Shoutout 並播放對方的 Clip；`!watch` 播放 Twitch Clip 或 YouTube。
 - `!tk` 感謝名單、`!endingtk` 片尾名單：揪團、訂閱、小奇點、新追隨、兌換、點歌和最活躍的觀眾。
 - **搭配片尾名單揪團**：系統算好時間播片尾名單，名單結束 10 秒後剛好出發。
+- **📺 名單的設定**：每種名單各自的音樂和開頭語音（內建「提供」等 5 句）、每頁秒數、要用哪些背景圖，在「💬 聊天室 → ⚙」設定，可以先 ▶ 測試。
+- **🚀 揪團建議**：「💬 聊天室」的「🚀 揪團」列出現在有在直播、可以揪團的頻道（你追隨的、以前揪團過你的）；聊天室有好幾位觀眾說晚安時會自己打開。
 
 ### 🎁 抽獎
 在聊天室打關鍵字，或用頻道點數買抽獎券（可以跨好幾週，每種抽獎券給你選的群組，每人有上限）。每個獎品從自己的抽獎池抽，機率依張數，
 在直播畫面上用 🎰 拉霸或 🎡 輪盤抽出；已經中過的人再被抽到就是 🍀 LUCKY。
+也可以改打 **🏆 淘汰賽**：抽獎池裡的人在直播畫面上一場一場對戰，勝率看抽獎券張數，一場淘汰賽決定這個獎品的所有得獎人。
+
+### 🌦️ 天氣
+讓直播畫面的背景下雪（之後會有更多天氣）。觀眾兌換「下雪了！」這類項目就開始下；同樣的天氣會加時間，不同的排隊等。
+雪會在畫面下面越積越高，停了之後慢慢融化；觀眾的天氣開始時，聊天室會說一句你寫的話。
 
 ### 🎭 情境點歌
 觀眾寫下心情，Claude（Anthropic 的 AI）從你的歌單挑一首，並寫一句要發到聊天室的話（中文和英文）。你看過才會送出。
@@ -90,9 +97,9 @@ VTube Studio：在控制台按快捷鍵、開關表情、換模型；兌換特�
 
 - Windows 電腦，以及 [Node.js LTS](https://nodejs.org)
 - Twitch 帳號（要開啟雙重驗證，才能建立 Twitch 應用程式）
-- Google 帳號：歌單放在 Google 試算表
+- Google 帳號：**點歌才需要**（歌單放在 Google 試算表）。只用聊天室、通知、抽獎這些功能的話不用
 - OBS Studio 或 Streamlabs Desktop
-- 選用：[雷虎練唱台](https://github.com/LeihuTW/Leihu-singsing)、veadotube mini
+- 選用：[雷虎練唱台](https://github.com/LeihuTW/Leihu-singsing)、veadotube mini、VTube Studio
 
 ---
 
@@ -124,6 +131,9 @@ VTube Studio：在控制台按快捷鍵、開關表情、換模型；兌換特�
 | 自己做的動畫 | 「🔔 通知」分頁 → ⚙ | 1920×1080，蓋住整個場景 |
 | 休息中卡片 | `http://localhost:3000/overlay/break.html` | 960×260，縮小到 50% |
 | 準備中卡片 | `http://localhost:3000/overlay/break.html?card=opening` | 960×260，縮小到 50% |
+| 🎁 抽獎 | `http://localhost:3000/overlay/giveaway.html` | 1600×900，縮小到 50% |
+| 🌦️ 天氣（頭像後面） | `http://localhost:3000/overlay/weather.html?layer=back` | 和畫布一樣大（1920×1080），不縮小，放在頭像下面 |
+| 🌦️ 天氣（頭像前面） | `http://localhost:3000/overlay/weather.html?layer=front` | 和畫布一樣大，不縮小，放在頭像上面 |
 
 歌單的自訂 CSS：
 ```css
@@ -144,7 +154,7 @@ body { background-color: rgba(0, 0, 0, 0) !important; margin: 0px auto; overflow
 | `!stop` | 立即停止目前的播放 |
 
 **感謝名單的背景圖**：把圖片（jpg／png／gif／webp）放進 `clip-player/sponsor-bgs/`，可以放很多張，每次隨機選一張；
-重新啟動後生效。資料夾裡沒有圖片時，背景是深色。
+在「💬 聊天室 → ⚙ → 📺 感謝名單」看得到縮圖，不想用的取消勾選。沒有可用的圖片時，背景是深色。
 
 ---
 

@@ -125,7 +125,7 @@ authorize it from any browser:
 ```powershell
 $res = Invoke-RestMethod -Method Post -Uri "https://id.twitch.tv/oauth2/device" -Body @{
   client_id = "YOUR_CLIENT_ID"
-  scopes    = "channel:read:redemptions channel:manage:redemptions user:read:chat user:write:chat moderator:read:followers moderator:manage:banned_users moderator:manage:shoutouts channel:manage:raids moderator:manage:chat_messages"
+  scopes    = "channel:read:redemptions channel:manage:redemptions user:read:chat user:write:chat moderator:read:followers moderator:manage:banned_users moderator:manage:shoutouts channel:manage:raids moderator:manage:chat_messages bits:read channel:read:subscriptions channel:read:vips moderation:read user:read:follows"
 }
 $res.user_code        # e.g. ABCD-1234
 ```

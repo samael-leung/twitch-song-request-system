@@ -13,12 +13,12 @@
 |---|---|
 | [🎵 點歌佇列](tabs/queue_zh_TW.md) | 點歌：正在演唱、待唱、待審核、已唱；隨機點歌；練習分頁 |
 | [🎤 雷虎練唱台](tabs/leihu_zh_TW.md) | 伴奏和歌詞；找 YouTube 連結；📱 平板上的提詞機 |
-| [💬 聊天室](tabs/chat_zh_TW.md) | 即時聊天室、要宣讀、發言、管理、Shoutout、揪團、置頂 |
+| [💬 聊天室](tabs/chat_zh_TW.md) | 即時聊天室、要宣讀、發言、管理、Shoutout、揪團和 🚀 揪團建議、置頂；📺 感謝名單的設定 |
 | [🎛 模式](tabs/modes_zh_TW.md) | 按一下就把 Streamlabs／OBS 和點歌系統切成唱歌、聊天或休息 |
 | [🐯 虛擬形象](tabs/outfits_zh_TW.md) | 用兌換換 veadotube mini 的服裝；VTube Studio 的快捷鍵、表情和模型 |
 | [🔔 通知](tabs/alerts_zh_TW.md) | 🎞️ 動畫：追隨／訂閱／小奇點／揪團通知、🎟️ 兌換特效，和自己做的（兌換時換圖） |
-| [🎟️ 兌換](tabs/rewards_zh_TW.md) | 每個頻道點數兌換項目的用途；新增項目；交給點歌系統管理 |
-| [🎁 抽獎](tabs/giveaway_zh_TW.md) | 關鍵字或抽獎券抽獎、獎品和抽獎池、直播畫面上的抽獎（🎰 拉霸、🎡 輪盤） |
+| [🎟️ 兌換](tabs/rewards_zh_TW.md) | 每個頻道點數兌換項目的用途（包括 🌦️ 天氣）；新增和 ✏️ 編輯項目；交給點歌系統管理 |
+| [🎁 抽獎](tabs/giveaway_zh_TW.md) | 關鍵字或抽獎券抽獎、獎品和抽獎池、直播畫面上的抽獎（🎰 拉霸、🎡 輪盤、🏆 淘汰賽） |
 | [🤖 機器人](tabs/bot_zh_TW.md) | 自己的聊天室指令和定時訊息，取代 Nightbot |
 
 ## 跨分頁的功能
@@ -27,4 +27,4 @@
 |---|---|
 | [🎭 情境點歌](features/mood-requests_zh_TW.md) | Claude 依觀眾的心情選歌；花費；選歌紀錄 |
 | [🎬 Clip、感謝名單和揪團](features/clips-and-rolls_zh_TW.md) | `!so`、`!watch`、`!tk`、`!endingtk`、統一 Clip 音量、搭配片尾名單揪團 |
-| [🖼 疊加層和 🎨 外觀](features/overlays_zh_TW.md) | OBS 的每個瀏覽器來源；主題、文字大小、疊加層語言 |
+| [🖼 疊加層和 🎨 外觀](features/overlays_zh_TW.md) | OBS 的每個瀏覽器來源；🌦️ 天氣；主題、文字大小、疊加層語言 |
