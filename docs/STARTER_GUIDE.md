@@ -37,7 +37,10 @@ and the next song comes up.
 - **Song Request**: viewers type a title; the system matches it even with typos, part of the title, or
   Japanese typed in romaji. Requests it isn't sure about wait in **Pending Review** for you.
 - **Random Song**: no typing; the system picks a song from your list (avoiding ones sung recently).
-- **Dashboard**: the queue, your chat and channel-point redemptions, on one page.
+- **Dashboard**: requests, chat and redemptions, plus Leihu Singsing, modes, avatars, alerts, giveaways and the bot: nine
+  tabs on one page.
+- **More than song requests**: chat on stream, alerts, reward effects and animations, giveaways, weather… They work
+  without song requests too (see [chapter 11](#11-extras-optional)).
 - Everything runs **on your own PC**: no server to rent, nothing to pay.
 
 ![The dashboard](images/dashboard-queue-en.png)
@@ -317,6 +320,10 @@ channel and type a title. It shows up on the dashboard within seconds.
 - **Posting in chat; timeout, ban, Shoutout, raid and pin buttons (click a viewer's name); completing /
   refunding redemptions**: see [💬 Chat](tabs/chat.md); **handing a reward made on Twitch over to the app**: [🎟️ Rewards](tabs/rewards.md)
 - **Modes (🎤 Singing / 💬 Talking / ☕ Break): one click switches Streamlabs Desktop or OBS (scene, what shows, sounds), holds clips and posts in chat**: see [🎛 Modes](tabs/modes.md)
+- **More on stream**: chat, alerts, reward effects, your own animations, giveaways, weather, break cards: see
+  [Overlays](features/overlays.md)
+- **Chat bot** (commands, timers): [🤖 Bot](tabs/bot.md); **outfit swaps by redeem**, VTube Studio: [🐯 Avatars](tabs/outfits.md);
+  **giveaways** (slots, wheel): [🎁 Giveaway](tabs/giveaway.md)
 - How each tab works: [docs/README.md](README.md) (or **❓** in the dashboard). Installing and fixing problems: [SETUP.md](../SETUP.md)
 
 ---
