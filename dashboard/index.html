@@ -2431,15 +2431,15 @@ async function loadVersion() {
 // ❓ The open tab's page (docs/tabs/<tab>.md, _zh_TW in 中文) on GitHub, at this copy's release tag, so it
 // describes the version that's running
 function openHelp() {
-  const ref = /^\d{4}\.\d{2}-\d+$/.test(appVersion) ? 'v' + appVersion : 'master';
+  const ref = 'macos-upstream';
   const page = currentTab + (I18N.getLang() === 'en' ? '' : '_zh_TW');
-  window.open(`https://github.com/sheng7337/twitch-song-request-system/blob/${ref}/docs/tabs/${page}.md`, '_blank', 'noopener');
+  window.open(`https://github.com/samael-leung/twitch-song-request-system/blob/${ref}/docs/tabs/${page}.md`, '_blank', 'noopener');
 }
 
 // 🆕 Updates (server/update.js). A newer release → the bar: Update now (two clicks) stops the app, the start window
 // downloads and copies the new version and starts it again; this page reloads once the new version answers.
 // Started another way (no start window), the bar links the guide instead. After an update → the ⚠ checklist.
-const REPO_URL = 'https://github.com/sheng7337/twitch-song-request-system';
+const REPO_URL = 'https://github.com/samael-leung/twitch-song-request-system';
 let update = null, updateLater = false, updating = 0;
 async function loadUpdate() {
   try { update = await (await fetch('/api/update')).json(); } catch(_) { return; }
@@ -2453,11 +2453,11 @@ function paintUpdate() {
     bar.hidden = false;
   } else if (update && update.latest && !updateLater) {
     const guide = I18N.getLang() === 'en' ? 'docs/STARTER_GUIDE.md#12-updating-to-a-new-version' : 'docs/STARTER_GUIDE_zh_TW.md#12-更新到新版本';
-    bar.innerHTML = `<span class="what">${tHtml('dash.update.available', { version: update.latest.version, current: update.current })}
+    bar.innerHTML = `<span class="what">${tHtml('dash.update.available', { version: update.latest.version, current: update.current })}${update.latest.build ? ` · Mac build ${update.latest.build}` : ''}
         <a href="${esc(update.latest.url)}" target="_blank" rel="noopener">${t('dash.update.whatsNew')}</a></span>
       ${update.canInstall
         ? `<button class="btn add" type="button" data-up="install" title="${esc(t('dash.update.installTip'))}">${t('dash.update.install')}</button>`
-        : `<a class="btn" href="${REPO_URL}/blob/v${esc(update.latest.version)}/${guide}" target="_blank" rel="noopener" title="${esc(t('dash.update.byHandTip'))}">${t('dash.update.byHand')}</a>`}
+        : `<a class="btn" href="${REPO_URL}/blob/macos-upstream/${guide}" target="_blank" rel="noopener" title="${esc(t('dash.update.byHandTip'))}">${t('dash.update.byHand')}</a>`}
       <button class="btn" type="button" data-up="later">${t('dash.update.later')}</button>`;
     bar.hidden = false;
   } else bar.hidden = true;
@@ -2465,11 +2465,11 @@ function paintUpdate() {
 }
 // A CHANGELOG line → HTML: **bold**, `code`, [links](…) (the repo's own files at the new version's tag)
 function changelogHtml(text, version) {
-  return esc(text)
+  return esc(String(text).replace(/start_zh\.bat|start\.bat/g, 'Start-Mac.command'))
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
-      const href = /^https:\/\//.test(url) ? url : `${REPO_URL}/blob/v${version}/${url}`;
+      const href = /^https:\/\//.test(url) ? url : `${REPO_URL}/blob/macos-upstream/${url}`;
       return `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
     });
 }
@@ -2488,7 +2488,7 @@ function paintUpdateNotice() {
       <span>${changelogHtml(st.text, n.to)}${many ? ` <small>${esc(st.version)}</small>` : ''}</span></label></li>`).join('')}</ul>` : ''}
     ${news.length ? `<p class="hint">${t('dash.update.news')}</p><ul class="update-news">${news.map(x =>
       `<li>${changelogHtml(x.text, n.to)}${many ? ` <small>${esc(x.version)}</small>` : ''}</li>`).join('')}</ul>` : ''}
-    <p class="foot"><a href="${REPO_URL}/releases" target="_blank" rel="noopener">${t('dash.update.allNotes')}</a>
+    <p class="foot"><a href="${REPO_URL}/blob/macos-upstream/CHANGELOG.md" target="_blank" rel="noopener">${t('dash.update.allNotes')}</a>
       ${steps.length ? `<span class="hint">${t('dash.update.tickAll')}</span>` : `<button class="btn" type="button" data-up="ok">${t('dash.update.ok')}</button>`}</p>`;
   box.hidden = false;
 }
@@ -2517,8 +2517,8 @@ document.getElementById('update-bar').addEventListener('click', async (e) => {
   // The old server stops, the new one starts: reload once it answers with the new version
   const wait = setInterval(async () => {
     try {
-      const { version } = await (await fetch('/api/version', { cache: 'no-store' })).json();
-      if (version && version !== update.current) { clearInterval(wait); location.reload(); }
+      const { version, macosBuild } = await (await fetch('/api/version', { cache: 'no-store' })).json();
+      if (version && (version !== update.current || macosBuild !== update.currentBuild)) { clearInterval(wait); location.reload(); }
     } catch(_) {}
     paintUpdate();
   }, 3000);
@@ -7378,5 +7378,6 @@ loadVersion();
 pollLeihu();
 setInterval(pollLeihu, 5000);
 </script>
+<script src="/shared/macos.js"></script>
 </body>
 </html>

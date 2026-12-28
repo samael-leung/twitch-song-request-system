@@ -11,6 +11,7 @@ const { stubModule } = require('./helpers');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'link-finder-test-'));
 fs.mkdirSync(path.join(tmp, 'python'));
 fs.writeFileSync(path.join(tmp, 'python', 'python.exe'), '');
+if (process.platform === 'darwin') { fs.mkdirSync(path.join(tmp,'.venv','bin'),{recursive:true}); fs.writeFileSync(path.join(tmp,'.venv','bin','python'),''); }
 Object.assign(process.env, {
   LINK_SEARCH_STATE: path.join(tmp, 'link-search.json'),
   GOOGLE_SHEET_ID: 'sheet', SHEET_SONG_COLUMN: 'title', SHEET_ARTIST_COLUMN: 'artist',
@@ -311,6 +312,10 @@ test('adding to the sheet explains a missing practice tab and needs Editor acces
 });
 
 test("Leihu's Python: packaged app first, then a source install's .venv; LEIHU_PYTHON replaces the search", async () => {
+  if (process.platform === 'darwin') {
+    assert.deepStrictEqual(await F.leihuPython(), {root:tmp,python:path.join(tmp,'.venv','bin','python')});
+    return;
+  }
   const packaged = path.join(tmp, 'python', 'python.exe');
   const venv = path.join(tmp, '.venv', 'Scripts', 'python.exe');
   const saved = process.env.LEIHU_PYTHON;

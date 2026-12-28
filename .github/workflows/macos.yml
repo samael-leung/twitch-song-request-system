@@ -1,0 +1,40 @@
+name: macOS song queue
+on:
+  push:
+    branches: [macos-upstream]
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: song-macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          architecture: ${{ matrix.arch }}
+          cache: npm
+      - run: node -e 'if(process.platform!=="darwin"||process.arch!=="${{ matrix.arch }}")process.exit(1)'
+      - run: command -v ffmpeg || brew install ffmpeg
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: bash -n setup/mac-env.sh setup/install-mac.sh setup/start-mac.sh setup/update-mac.sh
+      - name: Validate native installer and preserve existing settings
+        run: |
+          echo 'MAC_INSTALL_FIXTURE=1' > .env
+          bash setup/install-mac.sh
+          test "$(cat .env)" = 'MAC_INSTALL_FIXTURE=1'

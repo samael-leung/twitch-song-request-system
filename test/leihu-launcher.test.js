@@ -65,6 +65,7 @@ test("Leihu's folder is remembered, and Leihu starts there without its window an
 
 test('LEIHU_GPU picks the graphics card Leihu is started on (a UUID or an nvidia-smi number; anything else is ignored)', async () => {
   assert.deepStrictEqual(launcher.gpuEnv(''), {});
+  if (process.platform === 'darwin') { assert.deepStrictEqual(launcher.gpuEnv('1'), {}); return; }
   assert.deepStrictEqual(launcher.gpuEnv('1'), { CUDA_VISIBLE_DEVICES: '1', CUDA_DEVICE_ORDER: 'PCI_BUS_ID' });
   assert.deepStrictEqual(launcher.gpuEnv('0,1'), {});
   assert.deepStrictEqual(launcher.gpuEnv('RTX 5060 Ti'), {});

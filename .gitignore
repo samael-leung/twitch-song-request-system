@@ -13,7 +13,6 @@ queue-state.json
 song-links.json
 leihu-home.json
 link-search.json
-package-lock.json
 clip-player/sponsor-voice.wav
 clip-player/sponsor-voice.mp3
 clip-player/voices/
@@ -43,3 +42,8 @@ weather.json.tmp
 update-state.json
 update-request.json
 backup/
+
+# macOS update state
+.macos-installed.json
+macos-installer/out/
+.DS_Store

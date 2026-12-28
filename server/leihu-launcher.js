@@ -39,7 +39,7 @@ function remember(root) {
 
 function findRoot() {
   const local = process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'LeihuLiantai');
-  return [(process.env.LEIHU_ROOT || '').trim(), savedRoot(), local]
+  return [(process.env.LEIHU_ROOT || '').trim(), savedRoot(), local, ...(process.platform === 'darwin' ? require('./macos-runtime').leihuRoots() : [])]
     .find(r => r && fs.existsSync(path.join(r, 'app.py'))) || null;
 }
 
@@ -47,15 +47,18 @@ function findRoot() {
 // nobody sees, and the ffmpeg / pip runs Leihu starts share it. Under pythonw each of them would
 // flash a black window of its own. Packaged Leihu ships python\; a source install runs from .venv or venv.
 function findPython(root) {
+  const override = (process.env.LEIHU_PYTHON || '').trim();
+  if (override) return fs.existsSync(override) ? override : null;
   const candidates = process.platform === 'win32'
     ? ['python\\python.exe', '.venv\\Scripts\\python.exe', 'venv\\Scripts\\python.exe',
       'python\\pythonw.exe', '.venv\\Scripts\\pythonw.exe', 'venv\\Scripts\\pythonw.exe']
-    : ['.venv/bin/python', 'venv/bin/python'];
+    : ['.venv/bin/python', '.venv/bin/python3', 'venv/bin/python', 'venv/bin/python3'];
   return candidates.map(p => path.join(root, p)).find(p => fs.existsSync(p)) || null;
 }
 
 // LEIHU_GPU → the environment that points Leihu at that card ({} when unset or not a UUID / index)
 function gpuEnv(value = process.env.LEIHU_GPU) {
+  if (process.platform === 'darwin') return {};
   const gpu = String(value || '').trim();
   if (!gpu) return {};
   if (!/^(\d{1,2}|GPU-[0-9a-f-]{8,64})$/i.test(gpu)) {

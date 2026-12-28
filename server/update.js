@@ -1,6 +1,6 @@
 // server/update.js — 🆕 updates from inside the app.
 //
-// Check: at start and every 6 hours, GitHub's latest release (one public request to this repo, nothing about the
+// Check: at start and every 6 hours, the integration branch on GitHub (one public request to this repo, nothing about the
 // user sent). A newer one shows in the dashboard (🆕 bar) and the black window.
 // Install (click-only, never by itself): the dashboard asks, this writes update-request.json and the server exits;
 // start.ps1 / start_zh.ps1 see the file, run server/update.ps1 (download, back up, copy over) and start the app
@@ -12,7 +12,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const REPO = 'sheng7337/twitch-song-request-system';
+const REPO = 'samael-leung/twitch-song-request-system';
+const BRANCH = 'macos-upstream';
+const DEFAULT_API = `https://api.github.com/repos/${REPO}/commits/${BRANCH}`;
 const EVERY_MS = 6 * 3600 * 1000;
 
 // "2026.12-3", "v2026.11-1.1" → [2026, 12, 3, 0] / [2026, 11, 1, 1]; anything else → null
@@ -75,14 +77,14 @@ function trustedZip(url) {
 function createUpdater({
   root = path.join(__dirname, '..'),
   version = require('../package.json').version,
-  api = process.env.UPDATE_API_URL || `https://api.github.com/repos/${REPO}/releases/latest`,
+  build = require('../package.json').macosDistribution.build,
+  api = process.env.UPDATE_API_URL || DEFAULT_API,
   fetch: get = globalThis.fetch,
   launcher = process.env.SONGQUEUE_LAUNCHER || '',
   log = console,
 } = {}) {
   const STATE = path.join(root, 'update-state.json');
   const REQUEST = path.join(root, 'update-request.json');
-  const testApi = api !== `https://api.github.com/repos/${REPO}/releases/latest`;
   let latest = null, checkedAt = 0, error = '', told = '', timer = null;
 
   const readState = () => { try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { return null; } };
@@ -96,17 +98,35 @@ function createUpdater({
         signal: AbortSignal.timeout(15000),
       });
       if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
-      const j = await res.json();
+      let j = await res.json();
+      let remoteBuild = 0;
+      if (api === DEFAULT_API) {
+        // Resolve the branch once, then read/package the same commit. Upstream's release
+        // archive would remove the macOS platform adapters on the next update.
+        const sha = String(j.sha || '');
+        if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('invalid integration commit');
+        const pkgResponse = await get(`https://raw.githubusercontent.com/${REPO}/${sha}/package.json`, {
+          headers: { 'User-Agent': 'song-queue-updater' }, signal: AbortSignal.timeout(15000),
+        });
+        if (!pkgResponse.ok) throw new Error(`GitHub answered ${pkgResponse.status}`);
+        const pkg = await pkgResponse.json();
+        if (pkg.name !== 'vtuber-song-queue' || pkg.macosDistribution?.repository !== REPO || pkg.macosDistribution?.branch !== BRANCH || !Number.isInteger(pkg.macosDistribution.build) || pkg.macosDistribution.build < 1)
+          throw new Error('not the macOS upstream branch');
+        remoteBuild = pkg.macosDistribution.build;
+        j = { tag_name: pkg.version, zipball_url: `https://github.com/${REPO}/archive/${sha}.zip`,
+          html_url: `https://github.com/${REPO}/tree/${BRANCH}` };
+      }
       const v = String(j.tag_name || '').replace(/^v/, '');
       if (!parseVersion(v)) throw new Error(`not a version: ${j.tag_name}`);
-      if (!testApi && !trustedZip(j.zipball_url)) throw new Error(`unexpected download address: ${j.zipball_url}`);
-      latest = isNewer(v, version) ? { version: v, zip: j.zipball_url, url: j.html_url || `https://github.com/${REPO}/releases` } : null;
+      if (!trustedZip(j.zipball_url)) throw new Error(`unexpected download address: ${j.zipball_url}`);
+      latest = (isNewer(v, version) || (v === version && remoteBuild > build)) ? { version: v, ...(remoteBuild ? { build: remoteBuild } : {}), zip: j.zipball_url, url: j.html_url || `https://github.com/${REPO}/tree/${BRANCH}` } : null;
       error = '';
       if (latest && told !== v) {
         told = v;
         log.log(`[update] 🆕 ${v} is out (this is ${version}) — 控制台按「立即更新」/ click "Update now" in the dashboard`);
       }
     } catch (err) {
+      latest = null;
       error = err.message;
       log.error(`[update] Could not check for a new version: ${err.message}`);
     }
@@ -156,9 +176,9 @@ function createUpdater({
 
   function status() {
     return {
-      current: version, latest, checkedAt, error,
+      current: version, currentBuild: build, latest, checkedAt, error,
       // A git checkout (a developer's copy) updates with git, never by copying over its work
-      canInstall: !!launcher && process.platform === 'win32' && !fs.existsSync(path.join(root, '.git')),
+      canInstall: launcher === 'macos' && process.platform === 'darwin' && !fs.existsSync(path.join(root, '.git')),
     };
   }
 
@@ -166,7 +186,7 @@ function createUpdater({
   function requestInstall() {
     if (!latest) return { ok: false, code: 'noUpdate' };
     if (!status().canInstall) return { ok: false, code: 'notLauncher' };
-    fs.writeFileSync(REQUEST, JSON.stringify({ version: latest.version, zip: latest.zip, from: version, at: new Date().toISOString() }, null, 2));
+    fs.writeFileSync(REQUEST, JSON.stringify({ version: latest.version, build: latest.build, zip: latest.zip, from: version, at: new Date().toISOString() }, null, 2));
     log.log(`[update] Updating ${version} → ${latest.version}: the server stops, the start window downloads and copies it`);
     return { ok: true, version: latest.version };
   }
@@ -180,4 +200,4 @@ function createUpdater({
   return { check, onStart, notice, tick, status, requestInstall, start };
 }
 
-module.exports = { createUpdater, parseVersion, isNewer, parseChangelog, between, trustedZip, REPO };
+module.exports = { createUpdater, parseVersion, isNewer, parseChangelog, between, trustedZip, REPO, BRANCH, DEFAULT_API };

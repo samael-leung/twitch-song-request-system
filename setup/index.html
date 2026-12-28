@@ -51,5 +51,6 @@ if (location.protocol === 'file:') {
 </script>
 <script src="setup.js"></script>
 <script>fetch('/api/settings').then(r => r.json()).then(s => Theme.apply(s.dashboardTheme)).catch(() => {});   // the dashboard's theme</script>
+<script src="/shared/macos.js"></script>
 </body>
 </html>

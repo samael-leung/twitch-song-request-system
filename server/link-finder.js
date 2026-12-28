@@ -137,11 +137,10 @@ async function leihuPython() {
   if (override && !fs.existsSync(override)) {
     throw new UserError('leihuPythonEnvMissing', { path: override }, `LEIHU_PYTHON in .env points to ${override}, which does not exist`);
   }
-  const python = override || [
-    path.join(root || '', 'python', 'python.exe'),
-    path.join(root || '', '.venv', 'Scripts', 'python.exe'),
-    path.join(root || '', 'venv', 'Scripts', 'python.exe'),
-  ].find(p => fs.existsSync(p));
+  const candidates = process.platform === 'darwin'
+    ? ['.venv/bin/python', '.venv/bin/python3', 'venv/bin/python', 'venv/bin/python3']
+    : ['python/python.exe', '.venv/Scripts/python.exe', 'venv/Scripts/python.exe'];
+  const python = override || candidates.map(p => path.join(root || '', p)).find(p => fs.existsSync(p));
   if (!root || !python) throw new UserError('leihuPythonMissing', { root }, `Leihu Singsing's Python was not found in ${root}`);
   return { root, python };
 }

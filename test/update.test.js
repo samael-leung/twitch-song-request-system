@@ -88,6 +88,7 @@ function tempApp({ env = true, state } = {}) {
   if (state) fs.writeFileSync(path.join(dir, 'update-state.json'), JSON.stringify(state));
   return dir;
 }
+const RELEASE_API = `https://api.github.com/repos/${U.REPO}/releases/latest`;
 const quiet = { log() {}, error() {} };
 const fakeFetch = (body, status = 200) => async () => ({ ok: status < 300, status, json: async () => body });
 const readState = dir => JSON.parse(fs.readFileSync(path.join(dir, 'update-state.json'), 'utf8'));
@@ -122,19 +123,19 @@ test('🆕 the real CHANGELOG: TC and EN list as many ⚠ steps for each version
 
 test('🆕 check: a newer release on GitHub is offered; the same or an older one isn’t', async () => {
   const zip = `https://api.github.com/repos/${U.REPO}/zipball/v2026.12-4`;
-  const up = U.createUpdater({ root: tempApp(), version: '2026.12-3', log: quiet, launcher: 'start_zh',
+  const up = U.createUpdater({ root: tempApp(), version: '2026.12-3', log: quiet, api: RELEASE_API, launcher: 'start_zh',
     fetch: fakeFetch({ tag_name: 'v2026.12-4', zipball_url: zip, html_url: 'https://github.com/x/releases/tag/v2026.12-4' }) });
   const st = await up.check();
   assert.deepStrictEqual(st.latest, { version: '2026.12-4', zip, url: 'https://github.com/x/releases/tag/v2026.12-4' });
   assert.strictEqual(st.error, '');
 
-  const same = U.createUpdater({ root: tempApp(), version: '2026.12-4', log: quiet,
+  const same = U.createUpdater({ root: tempApp(), version: '2026.12-4', log: quiet, api: RELEASE_API,
     fetch: fakeFetch({ tag_name: 'v2026.12-4', zipball_url: zip }) });
   assert.strictEqual((await same.check()).latest, null);
 });
 
 test('🆕 check: a download address outside this repo on GitHub, or a failed answer, offers nothing', async () => {
-  const evil = U.createUpdater({ root: tempApp(), version: '2026.12-3', log: quiet,
+  const evil = U.createUpdater({ root: tempApp(), version: '2026.12-3', log: quiet, api: RELEASE_API,
     fetch: fakeFetch({ tag_name: 'v2026.12-4', zipball_url: 'https://example.com/x.zip' }) });
   const st = await evil.check();
   assert.strictEqual(st.latest, null);
@@ -147,10 +148,10 @@ test('🆕 check: a download address outside this repo on GitHub, or a failed an
 test('🆕 install: only with a newer release and a start window to run update.ps1; leaves update-request.json', async () => {
   const dir = tempApp();
   const zip = `https://api.github.com/repos/${U.REPO}/zipball/v2026.12-4`;
-  const make = launcher => U.createUpdater({ root: dir, version: '2026.12-3', log: quiet, launcher,
+  const make = launcher => U.createUpdater({ root: dir, version: '2026.12-3', log: quiet, api: RELEASE_API, launcher,
     fetch: fakeFetch({ tag_name: 'v2026.12-4', zipball_url: zip }) });
 
-  const none = make('start_zh');
+  const none = make('macos');
   assert.deepStrictEqual(none.requestInstall(), { ok: false, code: 'noUpdate' });
 
   const bare = make('');
@@ -158,8 +159,8 @@ test('🆕 install: only with a newer release and a start window to run update.p
   assert.strictEqual(bare.status().canInstall, false);
   assert.deepStrictEqual(bare.requestInstall(), { ok: false, code: 'notLauncher' });
 
-  if (process.platform !== 'win32') return;
-  const up = make('start_zh');
+  if (process.platform !== 'darwin') return;
+  const up = make('macos');
   await up.check();
   assert.deepStrictEqual(up.requestInstall(), { ok: true, version: '2026.12-4' });
   const req = JSON.parse(fs.readFileSync(path.join(dir, 'update-request.json'), 'utf8'));

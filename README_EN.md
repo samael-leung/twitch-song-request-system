@@ -1,3 +1,13 @@
+# macOS source preview
+
+This branch ports upstream 2026.12-4 to Apple Silicon and Intel Macs. It contains upstream features plus native Mac launch, browser, Leihu path and update adapters. It does not include Windows integration-branch custom features.
+
+Start with [README_MACOS.md](README_MACOS.md). In a trusted source checkout, use `bash setup/install-mac.sh`, then `bash setup/start-mac.sh --en`. Native Node.js 24 LTS and ffmpeg are required. Existing settings and media are retained.
+
+This is an unsigned, unnotarized source preview, not an Apple-verified app or installer. Native audio capture and streaming integrations still require device validation.
+
+---
+
 # 🎵 VTuber Song Queue
 
 A song request system for Twitch streamers: viewers request songs with channel points, the song list shows on

@@ -30,6 +30,7 @@ function findBrowser() {
 
 // Opening it again while it's open just brings up another window of the same copy
 function open(url) {
+  if (process.platform === 'darwin') return require('./macos-runtime').openDashboard(url);
   const browser = findBrowser();
   if (!browser) throw new UserError('streamWindowNoBrowser', {}, 'Chrome or Edge was not found on this PC');
   fs.mkdirSync(dataDir(), { recursive: true });
@@ -52,6 +53,7 @@ function isForUsualBrowser(url, port) {
 
 function openInUsualBrowser(url, port) {
   if (!isForUsualBrowser(url, port)) throw new UserError('streamWindowLink', {}, "That link can't be opened from here");
+  if (process.platform === 'darwin') return require('./macos-runtime').openUrl(url);
   if (process.platform !== 'win32') throw new UserError('streamWindowNoBrowser', {}, 'Chrome or Edge was not found on this PC');
   // Windows' "open this link" handler: the default browser. (explorer.exe <url> opens File Explorer
   // instead for some links.) No shell, so ? and & in the link stay as they are.

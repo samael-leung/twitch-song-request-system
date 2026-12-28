@@ -709,20 +709,20 @@ app.post('/api/leihu/launch', async (req, res) => {
 // alone (stream-window.js). The startup scripts open it at the song queue ({ tab: 'queue', lang }); until
 // setup is done they open the wizard in the default browser instead.
 // From the stream window: setup and Twitch links open in the usual browser, where Twitch is logged in
-app.post('/api/open-in-browser', (req, res) => {
+app.post('/api/open-in-browser', async (req, res) => {
   try {
-    res.json(streamWindow.openInUsualBrowser(String(req.body.url || ''), PORT));
+    res.json(await streamWindow.openInUsualBrowser(String(req.body.url || ''), server.address()?.port || PORT));
   } catch (err) {
     res.status(400).json(errorBody(err));
   }
 });
 
-app.post('/api/stream-window', (req, res) => {
+app.post('/api/stream-window', async (req, res) => {
   if (!isSetupComplete()) return res.status(409).json({ error: 'setup is not complete' });
   const lang = ['en', 'zh-TW'].includes(req.body.lang) ? `&lang=${req.body.lang}` : '';
   const tab = req.body.tab === 'queue' ? '' : '#leihu';
   try {
-    res.json(streamWindow.open(`http://localhost:${PORT}/dashboard?window=stream${lang}${tab}`));
+    res.json(await streamWindow.open(`http://localhost:${server.address()?.port || PORT}/dashboard?window=stream${lang}${tab}`));
   } catch (err) {
     res.status(400).json(errorBody(err));
   }
@@ -849,7 +849,16 @@ app.post('/api/pending/add-to-sheet', async (req, res) => {
 
 app.get('/api/history', (req, res) => res.json(getHistory()));
 app.get('/api/node-status', (req, res) => res.json(nodeStatus()));
-app.get('/api/version', (req, res) => res.json({ version: APP_VERSION }));
+app.get('/api/version', (req, res) => res.json({ version: APP_VERSION, macosBuild: require('../package.json').macosDistribution.build }));
+app.get('/api/macos/runtime', (req, res) => res.json({ target: 'darwin', platform: process.platform, arch: process.arch,
+  root: path.resolve(__dirname, '..'), build: require('../package.json').macosDistribution.build,
+  browser: require('./macos-runtime').browser()?.name || null }));
+// Close only a Leihu process this Mac server started; separately launched Leihu is left alone.
+if (process.platform === 'darwin') {
+  process.once('exit', () => leihu.closeLeihu());
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(0));
+}
+
 
 // 🆕 Updates (server/update.js): is a newer release out, install it (click-only), and after an update its ⚠ steps
 const updater = require('./update').createUpdater();
