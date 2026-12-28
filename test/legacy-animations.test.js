@@ -34,7 +34,7 @@ test('automatic animation pausing excludes rewards that retain an original playb
 });
 test('rewards API retains the original effect flag while distinguishing the animation checkbox',async()=>{
  const source=fs.readFileSync(path.join(__dirname,'../server/index.js'),'utf8');let handler,result;
- const start=source.indexOf("app.get('/api/rewards',");const end=source.indexOf("app.post('/api/rewards/use'",start);
+ const start=source.indexOf("app.get('/api/rewards',");const end=source.indexOf("// 🌦️ Weather (weather.js)",start);
  vm.runInNewContext(source.slice(start,end),{app:{get:(p,fn)=>handler=fn},Map,rewardIconUrls:new Map(),errorBody:e=>({error:e.message}),
   redemptions:{listRewards:async()=>({rewards:[{id:'voice'},{id:'animation'}]})},
   rewardEffects:{hasEffect:id=>id==='voice'},animations:{hasEffect:id=>id==='animation',machinesFor:()=>[]}});

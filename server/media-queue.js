@@ -28,7 +28,8 @@ function expectedDurationMs(payload) {
     // !tk: one list; !endingtk: groups, each starting on a new page under its heading
     const groups = payload.groups || [{ people: payload.broadcasters || [] }];
     const pages = groups.reduce((n, g) => n + Math.ceil(g.people.length / 4), 0);
-    return 2000 + pages * 11000 + groups.length * 1500; // a page shows at most ~10.5s, a heading change 1.2s
+    const { pageMs = 5000, lastMs = 10000 } = payload.roll || {};   // 💬 Chat → ⚙ → 📺 Sponsor roll
+    return 2000 + pages * (Math.max(pageMs, lastMs) + 1000) + groups.length * 1500; // a page fades in and out, a heading change 1.2s
   }
   return ((payload.duration || 30) + 3) * 1000;
 }

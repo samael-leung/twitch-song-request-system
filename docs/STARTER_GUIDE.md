@@ -323,6 +323,27 @@ channel and type a title. It shows up on the dashboard within seconds.
 
 ## 12. Updating to a new version
 
+From **2026.12-4** on, the app updates itself. When a new version is out, the top of the dashboard says
+"🆕 2026.12-x is out", and so does the black window.
+
+This integration updates only from the `leihu-song-request-sync` branch of `samael-leung/twitch-song-request-system`, pinned to one commit and checked for its integration marker and modules. It preserves bidirectional selection and original notification/recording effects. This first upgrade from 2026.12-3 is still manual.
+
+1. Click **⬇ Update now**, then click again to confirm. The app stops for about a minute, so don't update
+   during a stream
+2. The black window downloads the new version, saves the files it replaces to `backup\<old version>`, copies
+   the new files and starts the app again; the dashboard reloads by itself. Files the new version no longer uses
+   are moved into the same backup folder. Your settings, keys, logs and media aren't touched
+3. The dashboard lists this update's **⚠ Action needed** steps (all of them if you skipped versions). Tick
+   each one when it's done
+
+If the update fails, the black window says why, puts the old files back and starts the version you had.
+You can delete the `backup` folder once an update worked.
+
+### Updating by hand
+
+From **2026.12-3 or older**, when the update fails, or when the dashboard only offers **📖 How to update**
+(the app wasn't started with `start.bat`):
+
 1. Close the black window
 2. Download [the integration branch ZIP](https://github.com/samael-leung/twitch-song-request-system/archive/refs/heads/leihu-song-request-sync.zip), **Unblock** it, and extract it as in
    [chapter 5](#5-download-the-song-queue). Read CHANGELOG.md first: anything

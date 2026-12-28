@@ -1,3 +1,7 @@
+# 整合分支更新（2026-12-28）
+
+合併上游 2026.12-4（`a07da6a`），保留雙向選歌、配對／點歌者／KEY／佇列、原有通知／兌換錄音、Clip 暫停修正、獨立控制台視窗與 CLI 設定。加入天氣、兌換編輯、感謝名單設定與一鍵更新。一鍵更新固定到本整合分支的提交，驗證整合標記／必要模組，避免未來更新覆蓋自訂功能。這次先依手動步驟更新點歌系統；既有練唱台 2.4.6 不需重裝。
+
 # 整合分支更新（2026-12-20）
 
 合併上游 2026.12-3（a8ac555），保留全部既有功能並加入新動畫系統；原有通知／兌換錄音、播放佇列與同時播放、舊網址與設定檔完整保留。新內建動畫範本預設關閉，避免重複播放、誤暫停或誤退原錄音兌換。修復啟動時先進設定精靈、完成設定後未補開獨立視窗：記住開窗請求，完成後以原語言／分頁及實際連接埠補開一次。雙向同步、配對、點歌者／KEY、Clip 取消暫停修正、舊 CLI 與修復 ZIP 保留。323 項測試及新舊音訊瀏覽器檢查通過，依賴鎖定版本不變。
@@ -34,6 +38,108 @@
 Versions are `YYYY.MM-W`: the year, the month (two digits) and which release weekend of that month it
 is, counted by its Saturday. A hotfix between weekends adds `.N` (`2026.11-1.1`). The version shows in
 the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action needed** before updating.
+
+---
+
+## 2026.12-4 — 2026-12-27
+
+### 繁體中文
+
+#### ⚠ 需要動手
+
+- **這次要手動更新**（最後一次）：照[手動更新](docs/STARTER_GUIDE_zh_TW.md#手動更新)的步驟。之後就能在控制台按「⬇ 立即更新」。
+- **重新啟動**程式（關掉後再執行 `start.bat`／`start_zh.bat`），並重新整理控制台。
+  第一次啟動會產生 `!tk`／`!endingtk` 的新內建語音（需要網路）。
+- 在 OBS 裡**重新整理**聊天室、點歌歌單和 Clip Player 的瀏覽器來源，也重新整理提詞頁（網址不用改）。
+- 想用天氣的話：加兩個瀏覽器來源，一個在頭像後面、一個在前面（網址在[天氣的說明](docs/features/overlays_zh_TW.md#️-天氣)）。
+
+#### 新功能
+
+- **🆕 在控制台裡一鍵更新**：有新版本時，控制台最上面會出現「🆕 2026.12-x 推出了」（黑色視窗也會寫）。
+  按「**⬇ 立即更新**」再確認一次，程式會自己下載、把舊檔案備份到 `backup` 資料夾、複製新的檔案並重新啟動，控制台也會自己重新整理。
+  新版本不再用的檔案也會移到 `backup`，不會留在資料夾裡。
+  你的設定、金鑰、紀錄和素材都不會動到；更新失敗會放回原本的檔案，照常啟動目前的版本
+  （說明：[docs/STARTER_GUIDE_zh_TW.md](docs/STARTER_GUIDE_zh_TW.md#12-更新到新版本)）。
+  - 只有按了才會更新，不會自己更新，也不要在直播中按。
+  - 更新後，控制台會列出要做的「⚠ 需要動手」步驟（跳過好幾版的話全部列出），每一項打勾後才消失。
+  - **這次還是要手動更新**（照上面說明裡的「手動更新」），這是最後一次。
+- **🌦️ 直播畫面的天氣（先有 ❄️ 下雪）**：在「🎨 外觀與疊加層 → 🌦️ 天氣」選天氣、多少和風。加兩個瀏覽器來源：
+  一個在頭像後面，一個在頭像前面飄幾片大雪
+  （說明：[docs/features/overlays_zh_TW.md](docs/features/overlays_zh_TW.md#️-天氣)）。
+  - 觀眾也能改天氣：在「🎟️ 兌換」把一個兌換項目的用途設為「**🌦️ 天氣**」，選天氣、多少和秒數（例如「下大雪」60 秒）。
+    同樣的天氣會加時間，不同的天氣排隊等（比較大的雪會先下，較小的雪剩下的時間接在後面），結束後回到原本的天氣；「⏹ 停止」會退還排隊中的點數。
+  - 觀眾的天氣開始時，會在聊天室說一句話（可以自己寫，也可以關掉）。
+  - ⛄ 積雪：下雪時畫面下面會越積越高（大雪積得快），停了之後慢慢融化。頭像前面和後面可以分開開關，各自最高積到多高也可以調，配合背景。
+- **✏️ 在「🎟️ 兌換」編輯兌換項目**：點歌系統建立的項目可以直接改名稱、點數、顏色、說明、開啟／暫停、輸入文字、限制、冷卻和跳過佇列。還是同一個項目，用途、特效和天氣都會保留。在 Twitch 建立的項目要在 Twitch 改（「✏️ ↗」）
+  （說明：[docs/tabs/rewards_zh_TW.md](docs/tabs/rewards_zh_TW.md#️-編輯兌換項目)）。
+- **📺 `!tk`／`!endingtk` 感謝名單的設定**：在「💬 聊天室 → ⚙ → 📺 感謝名單」看得到下次 `!tk` 和 `!endingtk` 會感謝誰（列出名字；原本的「片尾感謝名單」併進這一區）。
+  兩種名單可以各自選**背景音樂**（alert-media 裡的聲音檔，重複播放、結束時淡出）和**開頭語音**（5 個內建：日文「提供」、中文、英文、
+  「感謝支持」、「下次見」，也可以選「無」或用自己的聲音檔）；每頁秒數、語音音量、要用哪些背景圖片也能在這裡改，還有「▶ 測試」。
+  新的內建語音會在下次啟動時產生（說明：[docs/features/clips-and-rolls_zh_TW.md](docs/features/clips-and-rolls_zh_TW.md#-設定與名單)）。
+
+#### 修正
+
+- **💬 直播畫面的聊天室偶爾出現亂碼**（中文字缺一塊或拼錯）：中文字型是分很多小塊下載的，聊天室一出現新的字就會載入新的一塊，
+  Streamlabs 的瀏覽器這時可能把畫面上的字畫錯。現在每載入一塊就重畫一次，正在滑進來的訊息會繼續滑。
+  點歌歌單也一樣（新的歌名），重畫時歌單照常捲動，不會跳回開頭。
+- **💬 直播畫面的聊天室重新整理後少了幾句**：來源重新整理或切換場景時，載入中說的幾句話會不見，留下一個缺口。現在會補回來。
+  控制台的「💬 聊天室」和提詞頁也一樣：重新整理或斷線重連時說的話（和那時兌換的 ✓ 完成／↩ 退還）不會再不見。
+
+### English
+
+#### ⚠ Action needed
+
+- **Update by hand this time** (the last time): follow [Updating by hand](docs/STARTER_GUIDE.md#updating-by-hand).
+  From then on, use ⬇ Update now in the dashboard.
+- **Restart** the app (close it, then run `start.bat` / `start_zh.bat`) and reload the dashboard. The first start
+  makes the new built-in voices for `!tk` / `!endingtk` (needs the internet).
+- In OBS, **refresh** the chat, song list and clip player Browser Sources, and reload the prompter page (the URLs
+  stay the same).
+- To use the weather: add two Browser Sources, one behind your avatar and one in front (URLs in
+  [the weather guide](docs/features/overlays.md#️-weather)).
+
+#### What's new
+
+- **🆕 One-click updates in the dashboard**: when a new version is out, the top of the dashboard says
+  "🆕 2026.12-x is out" (so does the black window). Click **⬇ Update now** and confirm: the app downloads it, saves
+  the old files to a `backup` folder, copies the new ones and starts again, and the dashboard reloads by itself.
+  Files the new version no longer uses are moved to `backup` too, so they don't pile up.
+  Your settings, keys, logs and media aren't touched; if it fails, the old files go back and the version you had
+  starts ([docs/STARTER_GUIDE.md](docs/STARTER_GUIDE.md#12-updating-to-a-new-version)).
+  - It only updates when you click, never by itself. Don't click it during a stream.
+  - After an update, the dashboard lists the **⚠ Action needed** steps (all of them if you skipped versions);
+    the list stays until every step is ticked.
+  - **This time you still update by hand** (see "Updating by hand" in the guide above). It's the last time.
+- **🌦️ Weather on stream (❄️ snow first)**: choose the weather, how much and the wind in 🎨 Look & overlays →
+  🌦️ Weather. Add two Browser Sources: one behind your avatar, one in front of it for a few big flakes
+  ([docs/features/overlays.md](docs/features/overlays.md#️-weather)).
+  - Viewers can change it too: give a reward the use **🌦️ Weather** in 🎟️ Rewards and choose its weather, amount
+    and seconds (e.g. "Blizzard", 60 s). The same weather again adds time, a different one waits its turn (heavier
+    snow goes first, and the lighter snow's time left plays after), then yours comes back; ⏹ Stop refunds the waiting ones.
+  - A line goes in chat when a viewer's weather starts (write your own, or turn it off).
+  - ⛄ Snow piles up along the bottom while it snows (faster when heavy) and melts slowly after. In front of the
+    avatar and behind it turn on separately, each with its own highest point to fit your background.
+- **✏️ Edit rewards in 🎟️ Rewards**: change a reward the app made right there: name, points, color, description,
+  on / paused, typing, limits, cooldown and skipping the queue. It stays the same reward, so its use, effect and
+  weather stay. A reward made on Twitch is edited on Twitch (✏️ ↗)
+  ([docs/tabs/rewards.md](docs/tabs/rewards.md#️-edit-a-reward)).
+- **📺 Settings for the `!tk` / `!endingtk` rolls**: 💬 Chat → ⚙ → 📺 Sponsor roll shows who the next `!tk` and
+  `!endingtk` would thank (by name; the old Ending roll part is merged into it). Each roll gets its own **music** (a sound from alert-media, looped, faded out at
+  the end) and **voice** at the start (5 built in: Japanese 「提供」, Chinese, English, a thank-you and a goodbye; or
+  none, or your own sound). The seconds a page shows, the voice volume and which background pictures are used are
+  set there too, with ▶ Test. The new built-in voices are made on the next start
+  ([docs/features/clips-and-rolls.md](docs/features/clips-and-rolls.md#-settings-and-lists)).
+
+#### Fixed
+
+- **💬 The chat on stream sometimes showed garbled Chinese text** (wrong pieces of letters): a Chinese font downloads
+  in many small pieces, and new characters in chat load new pieces; Streamlabs' browser could then draw the text on
+  screen wrong. The lines are drawn again after each piece loads; a line sliding in keeps sliding. The song list
+  overlay does the same for new song titles, and its lists keep scrolling instead of jumping back to the top.
+- **💬 The chat on stream lost a few lines after a refresh**: when the source refreshed or the scene changed, the
+  lines said while it loaded went missing and left a gap. They're kept now. The same for the dashboard's 💬 Chat
+  tab and the prompter page: lines said during a refresh or reconnect (and redemptions marked ✓ Done / ↩ Refunded
+  then) no longer go missing.
 
 ---
 

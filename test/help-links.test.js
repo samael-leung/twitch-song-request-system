@@ -4,7 +4,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 test('every dashboard tab opens its existing help page on the integration branch in either language', () => {
   const root = path.join(__dirname, '..');
   const source = fs.readFileSync(path.join(root, 'dashboard/index.html'), 'utf8');
-  const start = source.indexOf('function openHelp()'), end = source.indexOf('let nodeStatus', start);
+  const start = source.indexOf('function openHelp()'), end = source.indexOf('// 🆕 Updates', start);
   const opened = []; let language = 'en';
   const context = vm.createContext({ currentTab: '', I18N: { getLang: () => language },
     window: { open: (url, target, rel) => opened.push({ url, target, rel }) } });

@@ -46,9 +46,12 @@ const vtsOutfits = require('./vts-outfits');
 const animations = require('./animations');
 const alerts = require('./alerts');
 const rewardEffects = require('./reward-effects');
+const weather = require('./weather');
 const streamApp = require('./stream-app');
 const streamSession = require('./stream-session');
-const { generateIfMissing: generateSponsorVoice } = require('./sponsor-voice');
+const { generateIfMissing: generateSponsorVoice, voiceUrl: sponsorVoiceUrl } = require('./sponsor-voice');
+const sponsorRoll = require('./sponsor-roll');
+sponsorRoll.setDeps({ voiceUrl: sponsorVoiceUrl, soundFiles: () => animations.files().filter(f => /.(mp3|wav|ogg|m4a)$/i.test(f)) });
 const mediaQueue = require('./media-queue');
 const { init: initHistory, recordRequest, getHistory } = require('./history');
 const { pickRandom } = require('./random');
@@ -240,6 +243,8 @@ chatMod.setRaidListener(raidSuggest.onRaid);
 outfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 vtubeStudio.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
 vtsOutfits.init({ send: msg => sendChat(msg), saveEnv: values => setupRouter.writeEnvValues(values) });
+// 🌦️ Weather: the overlays and dashboards get what's showing; a viewer's weather is done when it starts, iRO's line in chat
+weather.init({ send: msg => sendWeather(msg), say: text => chatSend.send(text), settle: (r, action) => redemptions.settle(r, action), language: () => chatLanguage() });
 // 🎞️ Animations: a reward no animation can use from where it is now is paused on Twitch (app-made rewards only)
 alerts.init(msg => sendAlerts(msg));
 rewardEffects.init({ toOverlays: msg => sendEffects(msg), toDashboards: msg => sendChat(msg) });
@@ -292,6 +297,7 @@ setEventHandler(async (event) => {
   if (giveaway.onRedemption(event)) return;   // 🎁 a giveaway ticket: checked, entered or refunded
   if (outfits.onRedemption(event)) return;   // 👕 waits for the streamer's pick in the dashboard
   if (vtsOutfits.onRedemption(event)) return;   // 👕 VTube Studio: a cloth hotkey (its own, your pick, or a 🎡 wheel)
+  if (weather.onRedemption(event, id => require('./reward-uses').useOf(id) === 'weather')) return;   // 🌦️ now, or after the one showing
   if (require('./reward-uses').useOf(rewardId) === 'mood') { startMoodPick({ requester, text: requestText || '', redemption }); return; }
 
   // Random song reward(s) — each entry in TWITCH_RANDOM_REWARDS can restrict to specific sheet tabs.
@@ -874,6 +880,22 @@ app.post('/api/pending/add-to-sheet', async (req, res) => {
 app.get('/api/history', (req, res) => res.json(getHistory()));
 app.get('/api/node-status', (req, res) => res.json(nodeStatus()));
 app.get('/api/version', (req, res) => res.json({ version: APP_VERSION }));
+
+// 🆕 Updates (server/update.js): is a newer release out, install it (click-only), and after an update its ⚠ steps
+const updater = require('./update').createUpdater();
+app.get('/api/update', (req, res) => res.json({ ...updater.status(), notice: updater.notice() }));
+app.post('/api/update/check', async (req, res) => res.json(await updater.check()));
+app.post('/api/update/install', (req, res) => {
+  const r = updater.requestInstall();
+  if (!r.ok) return res.status(400).json(r);
+  res.json(r);
+  // After the history sheet's 1.5 s write delay; then the start window takes over: download, copy, start again
+  setTimeout(() => process.exit(0), 3000);
+});
+app.post('/api/update/notice', (req, res) => {
+  const { key, on } = req.body || {};
+  res.json({ notice: updater.tick(typeof key === 'string' ? key : null, on !== false) });
+});
 // This run's log folder (app-log.js): where it is, and open it in File Explorer for a bug report
 app.get('/api/logs', (req, res) => res.json({ folder: appLog.current() }));
 app.post('/api/logs/open', (req, res) => {
@@ -1170,7 +1192,25 @@ app.post('/api/modes/connection', modRoute(async (b) => {
 // !endingtk: whether new followers come in (needs moderator:read:followers), and who it would thank now
 app.get('/api/credits', async (req, res) => {
   const groups = await endingCredits.gather();
-  res.json({ follows: followStatus(), bits: bitsStatus(), lastAt: endingCredits.lastRunAt() || null, groups: groups.map(g => ({ key: g.key, count: g.people.length })) });
+  res.json({ follows: followStatus(), bits: bitsStatus(), lastAt: endingCredits.lastRunAt() || null,
+    groups: groups.map(g => ({ key: g.key, count: g.people.length, names: g.people.map(p => p.displayName || p.login) })) });
+});
+
+// 📺 Sponsor roll (sponsor-roll.js): music / voice per roll, timing, backgrounds; who the next !tk thanks
+app.get('/api/sponsor-roll', (req, res) => res.json({ ...sponsorRoll.status(), tk: require('./shoutout-history').peek() }));
+app.post('/api/sponsor-roll', (req, res) => {
+  try { res.json({ ...sponsorRoll.update(req.body || {}), tk: require('./shoutout-history').peek() }); }
+  catch (err) { res.status(err.status || 500).json(errorBody(err)); }
+});
+// ▶ Test: a short roll with sample names on the clip player (waits like any clip; nothing is taken off the lists)
+app.post('/api/sponsor-roll/test', (req, res) => {
+  const roll = req.body && req.body.roll === 'ending' ? 'ending' : 'tk';
+  const people = (n, from = 1) => Array.from({ length: n }, (_, i) => ({ login: `sample${from + i}`, displayName: `Sample ${from + i}` }));
+  const payload = { type: 'media', kind: 'sponsor-card', title: `🧪 Test ${roll === 'ending' ? '!endingtk' : '!tk'}`, bgUrl: sponsorRoll.pickBg(), roll: sponsorRoll.playback(roll) };
+  if (roll === 'ending') payload.groups = [{ key: 'raiders', people: people(2) }, { key: 'followers', people: people(5, 3) }];
+  else payload.broadcasters = people(6);
+  mediaQueue.enqueue(payload);
+  res.json({ ok: true, held: mediaQueue.isHeld() });
 });
 
 // ── Channel-point redemptions (redemptions.js) ─────────────────────────────────
@@ -1385,12 +1425,19 @@ app.get('/api/rewards', async (req, res) => {
   try {
     const list = await redemptions.listRewards();
     rewardIconUrls = new Map(list.rewards.map(r => [r.id, r.icon]));   // a changed icon on Twitch: the new one from now
-    res.json({ ...list, rewards: list.rewards.map(r => ({ ...r, effect: animations.hasEffect(r.id) || rewardEffects.hasEffect(r.id), animationEffect: animations.hasEffect(r.id), legacyEffect: rewardEffects.hasEffect(r.id), machines: animations.machinesFor(r.id) })) });
+    res.json({ ...list, rewards: list.rewards.map(r => ({ ...r, effect: animations.hasEffect(r.id) || rewardEffects.hasEffect(r.id), animationEffect: animations.hasEffect(r.id), legacyEffect: rewardEffects.hasEffect(r.id), machines: animations.machinesFor(r.id), ...(r.role === 'weather' ? { weather: weather.rewardSettings(r.id) } : {}) })) });
   } catch (err) {
     res.status(500).json(errorBody(err));
   }
 });
-// { id, title, use: '' | 'song' | 'random' | 'outfit' | 'vtsOutfit' | 'mood', tabs?: [sheet tab] (🎲) }
+// 🌦️ Weather (weather.js): what's showing, the base weather, the front layer, iRO's lines, each 🌦️ reward's weather
+app.get('/api/weather', (req, res) => res.json(weather.status()));
+app.post('/api/weather', (req, res) => {
+  try { res.json(weather.update(req.body || {})); } catch (err) { res.status(500).json(errorBody(err)); }
+});
+app.post('/api/weather/stop', (req, res) => res.json(weather.stop()));
+
+// { id, title, use: '' | 'song' | 'random' | 'outfit' | 'vtsOutfit' | 'mood' | 'weather', tabs?: [sheet tab] (🎲) }
 app.post('/api/rewards/use', (req, res) => {
   try {
     const { id, title, use, tabs } = req.body || {};
@@ -1420,6 +1467,23 @@ app.post('/api/rewards/create', async (req, res) => {
     const r = await redemptions.createReward(req.body || {});
     const values = use ? require('./reward-uses').change(r.id, r.title, use) : {};
     if (Object.keys(values).length) setupRouter.writeEnvValues(values);
+    sendChat({ type: 'rewards-changed' });
+    res.json({ ok: true, ...r });
+  } catch (err) {
+    res.status(err.messageCode ? 400 : 500).json(errorBody(err));
+  }
+});
+// ✏️ { id, title, cost, prompt, color, enabled, paused, textRequired, skipQueue, maxPerStream, maxPerUser, cooldown }:
+// a reward the app made, changed on Twitch (same id, so its use, effect and weather stay)
+app.post('/api/rewards/edit', async (req, res) => {
+  try {
+    const id = String(req.body?.id || '');
+    const r = await redemptions.editReward(id, req.body || {});
+    const uses = require('./reward-uses');
+    if (uses.useOf(id) === 'random') {   // 🎲 keeps its name in .env
+      const values = uses.change(id, r.title, 'random');
+      if (Object.keys(values).length) setupRouter.writeEnvValues(values);
+    }
     sendChat({ type: 'rewards-changed' });
     res.json({ ok: true, ...r });
   } catch (err) {
@@ -1456,6 +1520,11 @@ function sendEffects(msg) {
   for (const client of wss.clients) if (client.wantsEffects && client.readyState === 1) client.send(str);
 }
 
+// 🌦️ What's showing goes to the weather overlays (overlay/weather.html) and the dashboards
+function sendWeather(msg) {
+  const str = JSON.stringify(msg);
+  for (const client of wss.clients) if ((client.wantsWeather || client.wantsChat) && client.readyState === 1) client.send(str);
+}
 // 🎁 Giveaway draws go to the giveaway overlays (overlay/giveaway.html)
 function sendGiveaway(msg) {
   const str = JSON.stringify(msg);
@@ -1491,6 +1560,7 @@ wss.on('connection', (ws, req) => {
       if (msg.type === 'alerts-subscribe') ws.wantsAlerts = true;
       if (msg.type === 'reward-effects-subscribe') { ws.wantsEffects = true; countEffectOverlays(); }
       if (msg.type === 'reward-effect-ended') rewardEffects.ended(String(msg.id || ''));
+      if (msg.type === 'weather-subscribe') { ws.wantsWeather = true; ws.send(JSON.stringify(weather.view())); }
       if (msg.type === 'anim-subscribe' && typeof msg.machine === 'string') {
         ws.animMachine = msg.machine;
         const now = countAnimOverlays(msg.machine);   // what it shows now
@@ -1546,6 +1616,8 @@ async function start() {
   await raidSuggest.seed(chatLog).catch(err => console.error('[raid-suggest] Could not read raids from the chat logs:', err.message));
   fs.mkdirSync(animations.MEDIA_DIR, { recursive: true });
   leihu.start();
+  try { updater.onStart(); } catch (err) { console.error('[update] Could not read update-state.json:', err.message); }
+  updater.start();
 
   server.listen(PORT, () => {
     const listeningPort = server.address().port;

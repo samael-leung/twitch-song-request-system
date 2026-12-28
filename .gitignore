@@ -15,6 +15,9 @@ leihu-home.json
 link-search.json
 clip-player/sponsor-voice.wav
 clip-player/sponsor-voice.mp3
+clip-player/voices/
+sponsor-roll.json
+sponsor-roll.json.tmp
 chat-logs/
 logs/
 ending-credits.json
@@ -42,3 +45,13 @@ giveaways.json.tmp
 reward-effects.json
 animations.json
 alert-media/
+# 🌦️ weather (server/weather.js): the base weather, chat lines, each weather reward's settings
+weather.json
+weather.json.tmp
+# 🆕 updates (server/update.js): what this copy last ran, a pending request, the files an update replaced
+update-state.json
+update-request.json
+backup/
+
+# Last successful integration source, used only for optional unused-code cleanup
+.integration-installed.json

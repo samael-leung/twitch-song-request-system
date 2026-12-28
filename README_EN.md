@@ -112,7 +112,7 @@ and adjustable text sizes that keep the layout. The dashboard works on a phone t
 
 **Every stream**: double-click `start.bat`. The dashboard is at `http://localhost:3000/dashboard`.
 
-**Updating**: read **⚠ Action needed** in [the latest release](https://github.com/samael-leung/twitch-song-request-system/archive/refs/heads/leihu-song-request-sync.zip), then follow [Updating to a new version](docs/STARTER_GUIDE.md#12-updating-to-a-new-version) — your settings aren't overwritten.
+**Updating**: from 2026.12-4 on, click **⬇ Update now** when the dashboard says a new version is out; the steps to do show in the dashboard. From 2026.12-3 or older, update by hand one last time with [Updating to a new version](docs/STARTER_GUIDE.md#12-updating-to-a-new-version) — your settings aren't overwritten.
 
 > How each tab works: [docs/README.md](docs/README.md). Installing and configuration: [SETUP.md](SETUP.md); setting up by hand without the wizard: [SETUP_MANUAL.md](SETUP_MANUAL.md).
 
@@ -163,13 +163,21 @@ is picked at random each time. Restart to pick up new ones. With none there, the
 
 ## Integration branch
 
-This branch merges upstream 2026.12-3 (`a8ac555`) and retains bidirectional Leihu selection, saved links, requester and queue state, secure dependencies, the legacy CLI setup wizard, and the active-mode Clip hold fix. Turning off Hold clips on the active mode immediately resumes held `!so` clips without reapplying scenes or sending chat. Only `leihu-song-request-sync` is updated. See [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md).
+This branch merges upstream 2026.12-4 (`a07da6a`) and retains bidirectional Leihu selection, saved links, requester and queue state, secure dependencies, the legacy CLI setup wizard, and the active-mode Clip hold fix. Turning off Hold clips on the active mode immediately resumes held `!so` clips without reapplying scenes or sending chat. Only `leihu-song-request-sync` is updated. See [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md).
 
 2026-11-29: merged upstream 2026.11-4 and per-tab help. Bot commands/timers, reward roles and mood requests, the prompter, clip loudness and newest-clip selection coexist with all custom integrations and the independent-window fix. Help links target this integration branch.
 
 2026-12-08: merged upstream 2026.12-1 with keyword/ticket giveaways, reel/wheel overlays, VTube Studio controls/outfits, LEIHU_GPU selection and ordered mood logs. All previous integrations, bidirectional selection, persistent links, requester/key preservation, independent-window and immediate Clip-unhold fixes, legacy CLI setup and repair ZIPs remain. Restart and refresh after updating; subscriber/VIP ticket giveaways require the additional Twitch permissions described above.
 
 2026-12-14: merged upstream 2026.12-2 with tournament giveaways, per-prize BGM, fight sounds, isolated dry-run previews, raid suggestions and announcement fixes. All custom selection/linking, requester/key preservation, independent-window and Clip-unhold fixes, legacy CLI setup and repair ZIPs remain. Restart and refresh; reauthorize when prompted for followed-channel suggestions or moderator tickets.
+
+## Integration 2026.12-4 (2026-12-28)
+
+Merged upstream `a07da6a` into **leihu-song-request-sync** only. Adds in-app updates, snow/weather overlays and rewards, same-ID reward editing, sponsor roll music/voice/timing settings, and chat font/reconnect fixes. Keeps bidirectional Leihu selection, saved links, requester/KEY/queue, original notification and recording effects, overlay URLs, Clip hold fix, independent dashboard window and deferred startup, and CLI setup tools. Works with the existing Leihu 2.4.6 installation.
+
+**Update the song request app by hand this time:** [integration ZIP](https://github.com/samael-leung/twitch-song-request-system/archive/refs/heads/leihu-song-request-sync.zip), then follow [Updating by hand](docs/STARTER_GUIDE.md#updating-by-hand). Preserve .env, keys, settings, history and alert-media. Future dashboard updates use an immutable commit of this integration branch, verify the integration marker and modules, and back up program files; they never install the original upstream archive. Git checkouts and direct npm start use the manual guide.
+
+Validation: all 354 Node tests passed. Chromium/Node/Flask checks cover real synthetic audio for old effects and new animations, two-way selection/requester retention, weather rendering, sponsor settings, reward editing, and integration update links. Existing UI IDs/functions remain. Windows PowerShell installation/rollback and native streaming/Twitch services still need device validation.
 
 ## Integration 2026.12-3 (2026-12-20)
 

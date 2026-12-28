@@ -100,6 +100,16 @@
     text-transform: uppercase; color: var(--accent);
   }
   .setting { display: flex; align-items: center; gap: 10px; font-size: calc(14px * var(--ts)); color: var(--text); cursor: pointer; }
+  .weather-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: calc(14px * var(--ts)); color: var(--text-dim); }
+  .weather-now b { color: var(--text); }
+  .weather-line .modes-input { flex: 1; min-width: 0; }
+  #wx-wind-value { min-width: 6em; white-space: nowrap; }
+  .weather-piles { cursor: default; }
+  .weather-pile-row { padding-left: 1.6em; }
+  .weather-pile-height { padding-left: calc(1.6em + 26px); }
+  .weather-pile-height .setting-name { width: calc(94px * var(--ts)); }
+  .reward-weather { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .reward-weather input[type=number] { width: 5.5em; }
   .setting-name { width: calc(120px * var(--ts)); flex-shrink: 0; }
   /* 🎨 Look & overlays: a card per theme, drawn in that theme (data-theme-card, shared/themes.css) */
   .theme-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(132px * var(--ts)), 1fr)); gap: 8px; }
@@ -295,6 +305,10 @@
   .reward-row .reward-fx { display: inline-flex; align-items: center; gap: 4px; }
   .reward-row .reward-more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--text-dim); }
   .reward-row .reward-more label { display: inline-flex; align-items: center; gap: 3px; }
+  .reward-row .reward-edit { padding: 1px 6px; margin-left: 4px; }
+  .reward-row .rw-edit { grid-column: 1 / -1; }
+  .rw-edit input[type=color] { width: 3em; height: 1.8em; padding: 0; border: 1px solid var(--border); background: none; }
+  .rw-edit .rw-skip-warn { color: var(--warn); }
   .reward-row .reward-warn { grid-column: 1 / -1; color: var(--warn); line-height: 1.5; }
   #tab-rewards .reward-row .reward-steps { grid-column: 1 / -1; }
   #tab-rewards .reward-row .reward-state { flex: 1 1 auto; }
@@ -1009,6 +1023,26 @@
   .sing-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 16px;
     background: color-mix(in srgb, var(--warn) 18%, var(--bg-panel)); border-bottom: 2px solid var(--warn); color: var(--text); }
   .sing-warn[hidden] { display: none; }
+  /* 🆕 A newer release, and after an update its ⚠ steps (server/update.js) */
+  .update-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 16px;
+    background: color-mix(in srgb, var(--accent) 16%, var(--bg-panel)); border-bottom: 2px solid var(--accent); color: var(--text); }
+  .update-bar[hidden], .update-notice[hidden] { display: none; }
+  .update-bar .what { flex: 1 1 16em; }
+  .update-bar a { color: var(--accent); }
+  .update-notice { margin: 10px 16px 0; padding: 12px 16px; border: 2px solid var(--good); border-radius: 8px;
+    background: color-mix(in srgb, var(--good) 10%, var(--bg-panel)); color: var(--text); }
+  .update-notice h3 { margin: 0 0 6px; font-size: calc(16px * var(--ts)); }
+  .update-notice .hint { margin: 8px 0 4px; color: var(--text-dim); }
+  .update-notice ul { margin: 0; padding-left: 0; list-style: none; }
+  .update-notice .update-news { padding-left: 1.2em; list-style: disc; }
+  .update-notice li { margin: 4px 0; line-height: 1.5; }
+  .update-notice label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+  .update-notice input { margin-top: 0.35em; flex: none; }
+  .update-notice input:checked + span { color: var(--text-dim); text-decoration: line-through; }
+  .update-notice small { color: var(--text-dim); white-space: nowrap; }
+  .update-notice code { background: rgba(var(--shadow-rgb), calc(0.35 * var(--shadow-k))); padding: 1px 5px; border-radius: 3px; }
+  .update-notice a { color: var(--accent); }
+  .update-notice .foot { margin: 10px 0 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .songs-setup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 16px 0; padding: 12px 16px;
     border: 1px dashed var(--border); border-radius: 8px; background: var(--bg-panel); }
   .songs-setup[hidden] { display: none; }
@@ -1099,6 +1133,15 @@
   .gv-item .gv-line .modes-input { flex: 1; max-width: none; }
   .gv-cup { border-style: solid; border-color: var(--accent); }
   /* ⚙ the sounds: name · choice · ▶ */
+  .roll-box { display: flex; flex-direction: column; gap: 8px; }
+  .roll-part { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .roll-part h4 { margin: 0; font-size: 0.95em; }
+  .roll-part .modes-input { max-width: 100%; }
+  .roll-bgs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .roll-bg { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 120px; font-size: 0.8em; cursor: pointer; }
+  .roll-bg img { width: 120px; height: 68px; object-fit: cover; border-radius: 4px; border: 2px solid var(--border); }
+  .roll-bg.off img { opacity: 0.35; filter: grayscale(1); }
+  .roll-bg span { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gv-sounds { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; }
   .gv-sounds .modes-input { width: 100%; max-width: none; }
   .gv-sounds .btn { padding: 2px 10px; }
@@ -1225,6 +1268,10 @@
 <div class="sing-warn" id="sing-warn" role="alert" hidden></div>
 <!-- Twitch permissions the login lacks (authorized before the app asked for them): what waits, and authorize again -->
 <div class="sing-warn" id="perm-warn" role="alert" hidden></div>
+<!-- 🆕 A newer release (server/update.js): Update now, and the start window installs it -->
+<div class="update-bar" id="update-bar" role="status" hidden></div>
+<!-- After an update: what's new and the ⚠ steps of every version since the last one, until each step is ticked -->
+<div class="update-notice" id="update-notice" role="status" hidden></div>
 
 <!-- 🎨 Look & overlays (top bar): what isn't one tab's — the dashboard's and the overlays' themes and text
      sizes (shared/themes.css, server/look.js), the overlays' opacity / brightness / language, every overlay's
@@ -1287,6 +1334,44 @@
       </select>
     </label>
     <p class="setting-hint" data-i18n="dash.set.chatLangHint">Language of the app's own lines in chat.</p>
+  </section>
+  <!-- 🌦️ Weather on stream (server/weather.js, overlay/weather.html): the base weather, a viewer's for now, iRO's line -->
+  <section id="weather-card">
+    <h3 data-i18n="dash.weather.title">🌦️ Weather</h3>
+    <div class="weather-now" id="wx-now"></div>
+    <label class="setting">
+      <span class="setting-name" data-i18n="dash.weather.kind">Weather</span>
+      <select class="lang-select" id="wx-kind" data-wx="kind"></select>
+    </label>
+    <label class="setting">
+      <span class="setting-name" data-i18n="dash.weather.amount">How much</span>
+      <select class="lang-select" id="wx-amount" data-wx="amount"></select>
+    </label>
+    <label class="setting">
+      <span class="setting-name" data-i18n="dash.weather.wind">Wind</span>
+      <input type="range" class="opacity-slider" id="wx-wind" data-wx="wind" min="-2" max="2" step="1" />
+      <span class="opacity-value" id="wx-wind-value">0</span>
+    </label>
+    <label class="setting"><input type="checkbox" id="wx-front" data-wx="front" /> <span data-i18n="dash.weather.front">A few pieces in front of the avatar too</span></label>
+    <div class="setting weather-piles" data-i18n="dash.weather.pile">⛄ Snow piles up at the bottom</div>
+    <label class="setting weather-pile-row"><input type="checkbox" id="wx-pile-front" data-wx="pileFront" /> <span data-i18n="dash.weather.pileFront">In front of the avatar</span></label>
+    <div class="setting weather-pile-row weather-pile-height">
+      <span class="setting-name" data-i18n="dash.weather.pileHeight">Highest point</span>
+      <input type="range" class="opacity-slider" id="wx-pile-height-front" data-wx="pileHeightFront" min="3" max="40" step="1" />
+      <span class="opacity-value" id="wx-pile-height-front-value">12%</span>
+    </div>
+    <label class="setting weather-pile-row"><input type="checkbox" id="wx-pile-back" data-wx="pileBack" /> <span data-i18n="dash.weather.pileBack">Behind the avatar</span></label>
+    <div class="setting weather-pile-row weather-pile-height">
+      <span class="setting-name" data-i18n="dash.weather.pileHeight">Highest point</span>
+      <input type="range" class="opacity-slider" id="wx-pile-height-back" data-wx="pileHeightBack" min="3" max="40" step="1" />
+      <span class="opacity-value" id="wx-pile-height-back-value">15%</span>
+    </div>
+    <label class="setting"><input type="checkbox" id="wx-line-on" data-wx="lineOn" /> <span data-i18n="dash.weather.lineOn">A line in chat when a viewer's weather starts</span></label>
+    <label class="setting weather-line">
+      <span class="setting-name" data-i18n="dash.weather.lineSnow">❄️ Snow</span>
+      <input class="modes-input" id="wx-line-snow" data-wx-line="snow" maxlength="200" />
+    </label>
+    <p class="setting-hint" data-i18n="dash.weather.hint">Viewers change it with a reward whose use is 🌦️ Weather (🎟️ Rewards tab): the same weather again adds time, a different one waits its turn, then this weather comes back. {user} in the line is who redeemed it; empty = the default line. Add both weather Browser Sources below at 100%: behind the avatar and in front of it.</p>
   </section>
   <!-- Every overlay's address for a Browser Source, with its size (the chat's styles: 💬 Chat → ⚙) -->
   <section>
@@ -1503,13 +1588,16 @@
       </label>
       <p class="setting-hint" data-i18n="dash.chat.clipLevelHint"></p>
     </section>
-    <!-- !endingtk (server/ending-credits.js) -->
+    <!-- 📺 !tk / !endingtk, one section: who each would thank (shoutout-history.js, ending-credits.js), the Twitch
+         permissions !endingtk needs, then each roll's music and voice, timing, backgrounds (server/sponsor-roll.js) -->
     <section>
-      <h3 data-i18n="dash.chat.creditsTitle">Ending roll (!endingtk)</h3>
-      <p class="setting-hint" data-i18n="dash.chat.creditsHint"></p>
+      <h3 data-i18n="dash.roll.title">📺 Sponsor roll (!tk / !endingtk)</h3>
+      <p class="setting-hint" id="roll-tk"></p>
       <p class="setting-hint" id="credits-now"></p>
+      <p class="setting-hint" data-i18n="dash.chat.creditsHint"></p>
       <p class="setting-hint" id="credits-follows"></p>
       <p class="setting-hint" id="credits-bits"></p>
+      <div id="roll-box"></div>
     </section>
   </div>
 </div>
@@ -1917,6 +2005,7 @@ function connect() {
   ws.onmessage = (e) => {
     try {
       const m = JSON.parse(e.data);
+      if (chatCatchUp && CHAT_CATCH_UP.has(m.type)) chatCatchUp.push(m);   // played again once loadChat() is done
       if (m.type === 'state') { state = m; render(); pollLeihu(); }
       else if (m.type === 'chat') onChatRecord(m.record);
       else if (m.type === 'chat-delete') onChatDelete(m);
@@ -1935,6 +2024,7 @@ function connect() {
       else if (m.type === 'animations') onAnimations(m.status);
       else if (m.type === 'giveaways') onGiveaways(m.status);
       else if (m.type === 'rewards-changed') onRewardsChanged();
+      else if (m.type === 'weather') onWeather(m);
       else if (m.type === 'ending-raid') onEndingRaid(m);
       else if (m.type === 'raid-suggest') openRaidSuggest(m);   // chat is saying good night
       else if (m.type === 'settings') applyLook(m);
@@ -2409,6 +2499,105 @@ function openHelp() {
   window.open(`https://github.com/samael-leung/twitch-song-request-system/blob/${ref}/docs/tabs/${page}.md`, '_blank', 'noopener');
 }
 
+// 🆕 Updates (server/update.js). A newer release → the bar: Update now (two clicks) stops the app, the start window
+// downloads and copies the new version and starts it again; this page reloads once the new version answers.
+// Started another way (no start window), the bar links the guide instead. After an update → the ⚠ checklist.
+const REPO_URL = 'https://github.com/samael-leung/twitch-song-request-system';
+let update = null, updateLater = false, updating = 0;
+async function loadUpdate() {
+  try { update = await (await fetch('/api/update')).json(); } catch(_) { return; }
+  paintUpdate();
+}
+function paintUpdate() {
+  const bar = document.getElementById('update-bar');
+  if (updating) {
+    const slow = Date.now() - updating > 5 * 60000;
+    bar.innerHTML = `<span class="what">${t(slow ? 'dash.update.slow' : 'dash.update.updating', { version: update.latest.version })}</span>`;
+    bar.hidden = false;
+  } else if (update && update.latest && !updateLater) {
+    const guide = I18N.getLang() === 'en' ? 'docs/STARTER_GUIDE.md#12-updating-to-a-new-version' : 'docs/STARTER_GUIDE_zh_TW.md#12-更新到新版本';
+    bar.innerHTML = `<span class="what">${tHtml('dash.update.available', { version: update.latest.version, current: update.current })}
+        <a href="${esc(update.latest.url)}" target="_blank" rel="noopener">${t('dash.update.whatsNew')}</a></span>
+      ${update.canInstall
+        ? `<button class="btn add" type="button" data-up="install" title="${esc(t('dash.update.installTip'))}">${t('dash.update.install')}</button>`
+        : `<a class="btn" href="${REPO_URL}/blob/leihu-song-request-sync/${guide}" target="_blank" rel="noopener" title="${esc(t('dash.update.byHandTip'))}">${t('dash.update.byHand')}</a>`}
+      <button class="btn" type="button" data-up="later">${t('dash.update.later')}</button>`;
+    bar.hidden = false;
+  } else bar.hidden = true;
+  paintUpdateNotice();
+}
+// A CHANGELOG line → HTML: **bold**, `code`, [links](…) (the repo's own files at the new version's tag)
+function changelogHtml(text, version) {
+  return esc(text)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
+      const href = /^https:\/\//.test(url) ? url : `${REPO_URL}/blob/leihu-song-request-sync/${url}`;
+      return `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
+    });
+}
+function paintUpdateNotice() {
+  const box = document.getElementById('update-notice');
+  const n = update && update.notice;
+  if (!n) { box.hidden = true; return; }
+  const lang = I18N.getLang() === 'en' ? 'en' : 'zh';
+  const ticked = new Set(n.ticked);
+  const many = n.versions.length > 1;
+  const steps = n.versions.flatMap(v => v[lang].action.map((text, i) => ({ key: `${v.version}#${i}`, text, version: v.version })));
+  const news = n.versions.flatMap(v => v[lang].news.map(text => ({ text, version: v.version })));
+  box.innerHTML = `<h3>${tHtml('dash.update.done', { version: n.to, from: n.from })}</h3>
+    ${steps.length ? `<p class="hint">${t('dash.update.todo')}</p><ul>${steps.map(st => `<li><label>
+      <input type="checkbox" data-up-tick="${esc(st.key)}"${ticked.has(st.key) ? ' checked' : ''}>
+      <span>${changelogHtml(st.text, n.to)}${many ? ` <small>${esc(st.version)}</small>` : ''}</span></label></li>`).join('')}</ul>` : ''}
+    ${news.length ? `<p class="hint">${t('dash.update.news')}</p><ul class="update-news">${news.map(x =>
+      `<li>${changelogHtml(x.text, n.to)}${many ? ` <small>${esc(x.version)}</small>` : ''}</li>`).join('')}</ul>` : ''}
+    <p class="foot"><a href="${REPO_URL}/blob/leihu-song-request-sync/CHANGELOG.md" target="_blank" rel="noopener">${t('dash.update.allNotes')}</a>
+      ${steps.length ? `<span class="hint">${t('dash.update.tickAll')}</span>` : `<button class="btn" type="button" data-up="ok">${t('dash.update.ok')}</button>`}</p>`;
+  box.hidden = false;
+}
+async function postUpdate(url, body) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(I18N.server(out, 'dash.update.failed'));
+  return out;
+}
+document.getElementById('update-bar').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-up]');
+  if (!b) return;
+  if (b.dataset.up === 'later') { updateLater = true; paintUpdate(); return; }
+  if (b.dataset.up !== 'install') return;
+  // Two clicks: the app stops for about a minute
+  if (!b.dataset.armed) {
+    b.dataset.armed = '1'; b._at = Date.now(); b.textContent = t('dash.update.sure');
+    setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = t('dash.update.install'); } }, 4000);
+    return;
+  }
+  if (Date.now() - b._at < 500) return;   // a double click doesn't skip the question
+  b.disabled = true;
+  try { await postUpdate('/api/update/install'); } catch (err) { showToast(err.message, true); b.disabled = false; return; }
+  updating = Date.now();
+  paintUpdate();
+  // The old server stops, the new one starts: reload once it answers with the new version
+  const wait = setInterval(async () => {
+    try {
+      const { version } = await (await fetch('/api/version', { cache: 'no-store' })).json();
+      if (version && version !== update.current) { clearInterval(wait); location.reload(); }
+    } catch(_) {}
+    paintUpdate();
+  }, 3000);
+});
+document.getElementById('update-notice').addEventListener('click', async (e) => {
+  const tick = e.target.closest('[data-up-tick]'), ok = e.target.closest('[data-up="ok"]');
+  if (!tick && !ok) return;
+  try {
+    const out = await postUpdate('/api/update/notice', tick ? { key: tick.dataset.upTick, on: tick.checked } : {});
+    update.notice = out.notice;
+    if (!out.notice && tick) showToast(t('dash.update.allDone'));
+  } catch (err) { showToast(err.message, true); }
+  paintUpdateNotice();
+});
+setInterval(() => { if (!updating) loadUpdate(); }, 30 * 60000);
+
 let nodeStatus = null;
 async function loadNodeStatus() {
   try {
@@ -2480,6 +2669,8 @@ const OVERLAY_SOURCES = [
   ['alertsH', '/overlay/animation.html?m=alerts&layout=horizontal', '1600 × 300'],
   ['effects', '/overlay/animation.html?m=effects', '1920 × 1080'],
   ['giveaway', '/overlay/giveaway.html', '1600 × 900'],
+  ['weatherBack', '/overlay/weather.html?layer=back', '1920 × 1080 · 100%'],
+  ['weatherFront', '/overlay/weather.html?layer=front', '1920 × 1080 · 100%'],
 ];
 
 function paintOverlaySources() {
@@ -2492,6 +2683,7 @@ function paintOverlaySources() {
 
 function paintLook() {
   paintOverlaySources();
+  paintWeather();
   document.getElementById('look-dash-themes').innerHTML = themeCardsHtml(look.dashboardTheme || 'neon');
   document.getElementById('look-overlay-themes').innerHTML = themeCardsHtml(look.overlayTheme || 'neon');
   for (const [key, id] of Object.entries(LOOK_SIZES)) {
@@ -2528,13 +2720,98 @@ document.getElementById('config-app').addEventListener('change', (e) => {
 // Name colours follow the theme (Theme.nameColor)
 Theme.onChange(() => { if (typeof rerenderChat === 'function') rerenderChat(); });
 
+// ── 🌦️ Weather (server/weather.js): the base weather, the front layer, the chat line; what's showing now (a viewer's
+// weather counts down here) and ⏹ Stop. Every change saves at once; the overlays follow through the 'weather' message.
+let weatherView = null, weatherTick = null;
+async function loadWeather() {
+  try { const res = await fetch('/api/weather'); if (res.ok) { weatherView = await res.json(); weatherView.at = Date.now(); paintWeather(); } } catch {}
+}
+function onWeather(m) {
+  if (!weatherView) return loadWeather();
+  Object.assign(weatherView, m, { at: Date.now() });
+  paintWeather();
+}
+const wxKind = (k) => t('dash.weather.kinds.' + k);
+const wxAmount = (a) => t('dash.weather.amounts.' + a);
+function paintWeatherNow() {
+  const box = document.getElementById('wx-now');
+  const v = weatherView;
+  if (!box || !v) return;
+  const c = v.chat;
+  const left = c ? Math.max(0, c.left - Math.floor((Date.now() - v.at) / 1000)) : 0;
+  // ⛄ How deep the pile is now (it grows / melts between messages)
+  const p = v.pile, pileOn = p && (p.front || p.back);
+  const level = pileOn ? Math.min(1, Math.max(0, p.level + p.rate * (Date.now() - v.at) / 1000)) : 0;
+  const pileText = level >= 0.01 ? ' · ' + esc(t('dash.weather.pileNow', { n: Math.round(level * 100) })) : '';
+  box.innerHTML = c
+    ? esc(t('dash.weather.nowChat', { kind: wxKind(c.kind), amount: wxAmount(c.amount), user: c.user, left }))
+      + (v.waiting.length ? ' · ' + esc(t('dash.weather.waiting', { n: v.waiting.length })) : '') + pileText
+      + ` <button class="btn" type="button" id="wx-stop">${esc(t('dash.weather.stop'))}</button>`
+    : esc(t('dash.weather.nowBase', { kind: wxKind(v.config.base.kind), amount: v.config.base.kind === 'none' ? '' : wxAmount(v.config.base.amount) })) + pileText;
+  const changing = pileOn && ((p.rate > 0 && level < 1) || (p.rate < 0 && level > 0));
+  clearInterval(weatherTick);
+  weatherTick = c || changing ? setInterval(paintWeatherNow, 1000) : null;
+}
+function paintWeather() {
+  const v = weatherView;
+  if (!v || !document.getElementById('wx-kind')) return;
+  const cfg = v.config;
+  const opts = (list, fn, sel) => list.map(x => `<option value="${x}"${x === sel ? ' selected' : ''}>${esc(fn(x))}</option>`).join('');
+  document.getElementById('wx-kind').innerHTML = opts(v.kinds, wxKind, cfg.base.kind);
+  document.getElementById('wx-amount').innerHTML = opts(v.amounts, wxAmount, cfg.base.amount);
+  document.getElementById('wx-wind').value = cfg.base.wind;
+  document.getElementById('wx-wind-value').textContent = t('dash.weather.winds.' + cfg.base.wind);
+  document.getElementById('wx-front').checked = cfg.front;
+  document.getElementById('wx-pile-front').checked = cfg.pileFront;
+  document.getElementById('wx-pile-back').checked = cfg.pileBack;
+  for (const [side, Side] of [['front', 'Front'], ['back', 'Back']]) {   // each pile's highest point
+    const s = document.getElementById('wx-pile-height-' + side);
+    s.value = cfg['pileHeight' + Side];
+    s.disabled = !cfg['pile' + Side];
+    document.getElementById(`wx-pile-height-${side}-value`).textContent = cfg['pileHeight' + Side] + '%';
+  }
+  document.getElementById('wx-line-on').checked = cfg.lineOn;
+  const line = document.getElementById('wx-line-snow');
+  if (document.activeElement !== line) line.value = cfg.lines.snow || '';
+  line.placeholder = v.defaultLines.snow || '';
+  line.disabled = !cfg.lineOn;
+  paintWeatherNow();
+}
+async function saveWeather(changes) {
+  try {
+    const res = await fetch('/api/weather', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(I18N.server(out, 'dash.toast.requestFailed'));
+    weatherView = { ...out, at: Date.now() };
+    paintWeather();
+  } catch (err) { showToast(err.message, true); }
+}
+document.getElementById('weather-card').addEventListener('input', (e) => {
+  if (e.target.id === 'wx-wind') document.getElementById('wx-wind-value').textContent = t('dash.weather.winds.' + e.target.value);
+  if (e.target.id.startsWith('wx-pile-height-')) document.getElementById(e.target.id + '-value').textContent = e.target.value + '%';
+});
+document.getElementById('weather-card').addEventListener('change', (e) => {
+  const k = e.target.dataset.wx;
+  if (k === 'kind' || k === 'amount') saveWeather({ base: { [k]: e.target.value } });
+  else if (k === 'wind') saveWeather({ base: { wind: Number(e.target.value) } });
+  else if (k === 'pileHeightFront' || k === 'pileHeightBack') saveWeather({ [k]: Number(e.target.value) });
+  else if (k === 'front' || k === 'lineOn' || k === 'pileFront' || k === 'pileBack') saveWeather({ [k]: e.target.checked });
+  else if (e.target.dataset.wxLine) saveWeather({ lines: { [e.target.dataset.wxLine]: e.target.value.trim() } }).then(() => showToast(t('dash.weather.lineSaved')));
+});
+document.getElementById('weather-card').addEventListener('click', async (e) => {
+  if (e.target.id !== 'wx-stop') return;
+  try { const res = await fetch('/api/weather/stop', { method: 'POST' }); weatherView = { ...await res.json(), config: weatherView.config, kinds: weatherView.kinds, amounts: weatherView.amounts, defaultLines: weatherView.defaultLines, at: Date.now() }; paintWeather(); showToast(t('dash.weather.stopped')); }
+  catch (err) { showToast(err.message, true); }
+});
+loadWeather();
+
 // Each tab's settings panel (#config-<tab>), from ⚙ at the right end of the tab's top row.
 // `open` undefined toggles. ✕, Esc and switching tabs close it.
 function toggleTabConfig(tab, open) {
   const panel = document.getElementById('config-' + tab);
   if (!panel) return;   // a tab without settings
   panel.hidden = open === undefined ? !panel.hidden : !open;
-  if (tab === 'chat' && !panel.hidden) loadCredits();
+  if (tab === 'chat' && !panel.hidden) { loadCredits(); loadRoll(); }
   if (tab === 'leihu' && !panel.hidden) loadPrompterAddresses();
   if (tab === 'queue' && !panel.hidden) loadMood();
   if (tab === 'alerts' && !panel.hidden) paintAnimConfig();
@@ -3007,6 +3284,14 @@ function onTabKey(e) {
 }
 
 window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+// 🤖 Bot → "!so, !tk and !endingtk: 💬 Chat → ⚙": opens that panel at the sponsor roll
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-bot-go-roll]')) return;
+  e.preventDefault();
+  showTab('chat');
+  toggleTabConfig('chat', true);
+  document.getElementById('roll-tk').closest('section').scrollIntoView({ block: 'start' });
+});
 
 // Leihu's own screen in the Leihu tab: loaded the first time the tab is shown while Leihu runs,
 // and again when Leihu comes back after being closed. Leihu only listens on its own PC, so a
@@ -3281,14 +3566,46 @@ const chat = {
 };
 try { chat.hideBots = localStorage.getItem('chatHideBots') !== '0'; } catch(_) {}
 
+// Chat messages from the server while loadChat() is on its way are kept here and played again on top of the new
+// lists: without that, lines said during the wait (and their ✓ / ↩ / deletes) vanished until the next reload.
+// Only the newest load counts.
+const CHAT_CATCH_UP = new Set(['chat', 'chat-delete', 'chat-redeem', 'chat-first', 'chat-announced']);
+let chatCatchUp = null;
 async function loadChat() {
+  const mine = chatCatchUp = [];
   await Promise.all([loadManageable(), loadChatSend(), loadChatSession(), loadChatMod()]);
-  try {
-    const data = await (await fetch('/api/chat/recent')).json();
+  let data = null;
+  try { data = await (await fetch('/api/chat/recent')).json(); } catch(_) {}
+  if (chatCatchUp !== mine) return;   // a newer load (a reconnect) is on its way
+  chatCatchUp = null;
+  if (data) {
     chat.live = data.records || [];
     chat.channel = data.channel || chat.channel;
-  } catch(_) {}
+  }
   linkSession();
+  // Lines from the wait: added where missing; in the session they go back in the order they came
+  const byId = new Map(chat.live.map(r => [r.id, r]));
+  const caught = [];
+  for (const m of mine) {
+    if (m.type !== 'chat') continue;
+    let rec = byId.get(m.record.id);
+    if (!rec) { rec = m.record; chat.live.push(rec); byId.set(rec.id, rec); }
+    caught.push(rec);
+  }
+  if (caught.length && chat.session.since !== null) {
+    const ids = new Set(caught.map(r => r.id));
+    chat.session.records = chat.session.records.filter(r => !ids.has(r.id))
+      .concat(caught.filter(r => r.at >= chat.session.since));
+    chat.session.seen = markGreets(chat.session.records);
+  }
+  // then what happened to them (deleted, done / refunded, first chat, announced), in order
+  for (const m of mine) {
+    if (m.type === 'chat-delete') onChatDelete(m);
+    else if (m.type === 'chat-redeem') onChatRedeem(m);
+    else if (m.type === 'chat-first') onChatFirst(m);
+    else if (m.type === 'chat-announced') applyAnnounced(m.ids, m.done);
+  }
+  if (chat.live.length > 1000) chat.live = chat.live.slice(-1000);
   if (!chat.day) renderChat();
 }
 
@@ -3743,9 +4060,10 @@ async function loadCredits() {
   const bits = document.getElementById('credits-bits');
   try {
     const c = await (await fetch('/api/credits')).json();
-    now.textContent = c.groups.length
-      ? t('dash.chat.creditsNow', { list: c.groups.map(g => t('dash.chat.creditsGroup.' + g.key, { n: g.count })).join(t('dash.chat.creditsSep')) })
-      : t('dash.chat.creditsNone');
+    // each heading with its names (📺 who the roll would thank)
+    now.innerHTML = c.groups.length
+      ? esc(t('dash.chat.creditsWho')) + c.groups.map(g => `<br>· ${esc(t('dash.chat.creditsGroup.' + g.key, { n: g.count }))}: ${esc((g.names || []).join(t('dash.chat.creditsSep')))}`).join('')
+      : esc(t('dash.chat.creditsNone'));
     follows.innerHTML = c.follows === 'on' ? esc(t('dash.chat.followsOn'))
       : c.follows === 'no-permission' ? `${esc(t('dash.chat.followsNoPermission'))} <a href="/setup?reauth=1">${esc(t('dash.chat.followsAuthorize'))}</a>`
       : c.follows === 'failed' ? esc(t('dash.chat.followsFailed')) : '';
@@ -3759,6 +4077,86 @@ async function loadCredits() {
     bits.textContent = '';
   }
 }
+
+// 📺 Sponsor roll (!tk / !endingtk, server/sponsor-roll.js): who the next !tk thanks; each roll's music (looped, faded
+// out) and voice (5 built in, none, or a sound in alert-media); the voice volume, the seconds a page shows; which
+// background pictures are used; ▶ Test plays sample names on the clip player.
+let rollView = null;
+async function loadRoll() {
+  try { rollView = await (await fetch('/api/sponsor-roll')).json(); } catch (_) { rollView = null; }
+  paintRoll();
+}
+function paintRoll() {
+  const box = document.getElementById('roll-box');
+  const tkLine = document.getElementById('roll-tk');
+  if (!rollView) { box.textContent = ''; tkLine.textContent = ''; return; }
+  const v = rollView, c = v.config;
+  const opts = (list, cur) => list.map(([val, label]) => `<option value="${esc(val)}"${val === cur ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  // a chosen file that left the folder stays chosen, marked missing
+  const files = (cur) => [...v.soundFiles, ...(cur && !cur.startsWith('@') && !v.soundFiles.includes(cur) ? [cur] : [])]
+    .map(f => [f, v.soundFiles.includes(f) ? f : t('dash.roll.missing', { file: f })]);
+  const voices = (cur) => [
+    ...v.voices.map(x => ['@' + x.key, t('dash.roll.voice.' + x.key) + (x.ready ? '' : ' ' + t('dash.roll.notMade'))]),
+    ['', t('dash.roll.none')], ...files(cur)];
+  const vol = (name, value) => `<input type="range" class="opacity-slider" min="0" max="100" step="5" value="${value}" data-roll-vol="${name}"> <span data-roll-vol-v="${name}">${value}%</span>`;
+  const part = (roll, label) => {
+    const r = c.rolls[roll];
+    return `<div class="roll-part"><h4>${esc(label)}</h4>`
+      + `<label class="setting"><span class="setting-name">${esc(t('dash.roll.music'))}</span> <select class="modes-input" data-roll="${roll}" data-roll-k="music">${opts([['', t('dash.roll.none')], ...files(r.music)], r.music)}</select></label>`
+      + `<label class="setting"><span class="setting-name">${esc(t('dash.roll.musicVolume'))}</span> ${vol(roll, r.musicVolume)}</label>`
+      + `<label class="setting"><span class="setting-name">${esc(t('dash.roll.voiceName'))}</span> <select class="modes-input" data-roll="${roll}" data-roll-k="voice">${opts(voices(r.voice), r.voice)}</select></label>`
+      + `<div><button class="btn" type="button" data-roll-test="${roll}">${esc(t('dash.roll.test'))}</button></div></div>`;
+  };
+  const tk = v.tk.length ? t('dash.roll.tkList', { n: v.tk.length, names: v.tk.map(b => b.displayName || b.login).join(t('dash.chat.creditsSep')) }) : t('dash.roll.tkNone');
+  const bgs = v.backgrounds.length
+    ? `<div class="roll-bgs">${v.backgrounds.map(b => `<label class="roll-bg${b.on ? '' : ' off'}"><img src="${esc(b.url)}" alt="" loading="lazy"><span><input type="checkbox" data-roll-bg="${esc(b.file)}"${b.on ? ' checked' : ''}> ${esc(b.file)}</span></label>`).join('')}</div>`
+      + (v.backgrounds.some(b => b.on) ? '' : `<p class="setting-hint">${esc(t('dash.roll.bgsNone'))}</p>`)
+    : `<p class="setting-hint">${esc(t('dash.roll.bgsEmpty'))}</p>`;
+  box.className = 'roll-box';
+  tkLine.textContent = tk;
+  box.innerHTML = part('tk', t('dash.roll.tk')) + part('ending', t('dash.roll.ending'))
+    + `<p class="setting-hint">${esc(t('dash.roll.soundsHint'))}</p>`
+    + `<div class="roll-part"><h4>${esc(t('dash.roll.both'))}</h4>`
+      + `<label class="setting"><span class="setting-name">${esc(t('dash.roll.voiceVolume'))}</span> ${vol('voice', c.voiceVolume)}</label>`
+      + `<label class="setting"><span class="setting-name">${esc(t('dash.roll.pageSeconds'))}</span> <input type="number" class="cooldown-input" data-roll-n="pageSeconds" min="${v.limits.page.min}" max="${v.limits.page.max}" step="1" value="${c.pageSeconds}"></label>`
+      + `<label class="setting"><span class="setting-name">${esc(t('dash.roll.lastSeconds'))}</span> <input type="number" class="cooldown-input" data-roll-n="lastSeconds" min="${v.limits.last.min}" max="${v.limits.last.max}" step="1" value="${c.lastSeconds}"></label>`
+      + `<span class="setting-name">${esc(t('dash.roll.bgs'))}</span>${bgs}</div>`
+    + `<p class="setting-hint">${esc(t('dash.roll.testHint'))}</p>`;
+}
+async function saveRoll(body) {
+  try {
+    const res = await fetch('/api/sponsor-roll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(I18N.server(out, 'dash.toast.requestFailed'));
+    rollView = out;
+    showToast(t('dash.roll.saved'));
+  } catch (err) { showToast(err.message, true); }
+  paintRoll();
+}
+document.getElementById('roll-box').addEventListener('input', (e) => {   // the % follows the slider
+  const k = e.target.dataset.rollVol;
+  if (k) document.querySelector(`[data-roll-vol-v="${k}"]`).textContent = e.target.value + '%';
+});
+document.getElementById('roll-box').addEventListener('change', (e) => {
+  const el = e.target, d = el.dataset;
+  if (d.roll) saveRoll({ rolls: { [d.roll]: { [d.rollK]: el.value } } });
+  else if (d.rollVol === 'voice') saveRoll({ voiceVolume: Number(el.value) });
+  else if (d.rollVol) saveRoll({ rolls: { [d.rollVol]: { musicVolume: Number(el.value) } } });
+  else if (d.rollN) saveRoll({ [d.rollN]: Number(el.value) });
+  else if (d.rollBg !== undefined) {
+    const off = new Set(rollView.config.bgsOff);
+    if (el.checked) off.delete(d.rollBg); else off.add(d.rollBg);
+    saveRoll({ bgsOff: [...off] });
+  }
+});
+document.getElementById('roll-box').addEventListener('click', async (e) => {
+  const roll = e.target.closest('[data-roll-test]')?.dataset.rollTest;
+  if (!roll) return;
+  try {
+    const out = await (await fetch('/api/sponsor-roll/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roll }) })).json();
+    showToast(t(out.held ? 'dash.roll.testHeld' : 'dash.roll.testSent'));
+  } catch (err) { showToast(err.message, true); }
+});
 
 // 🎟️ Rewards tab: every reward, what it's for (one main use: 🎤 / 🎲 / 👕, server/reward-uses.js) and its
 // 🎟️ effect (on top of any use; set up in the Alerts tab). Taking over one made on Twitch
@@ -3793,11 +4191,15 @@ function paintRewards() {
   const page = `https://dashboard.twitch.tv/${ch ? `u/${encodeURIComponent(ch)}/` : ''}viewer-rewards/channel-points/rewards`;
   const rows = rewardsView.rewards.map(r => {
     const song = r.role === 'song';
-    const uses = ['', 'song', 'random', 'outfit', 'vtsOutfit', 'mood'].map(u =>
+    const uses = ['', 'song', 'random', 'outfit', 'vtsOutfit', 'mood', 'weather'].map(u =>
       `<option value="${u}"${r.role === u ? ' selected' : ''}>${esc(t('dash.rewards.use.' + (u || 'none')))}</option>`).join('');
     const go = (tab, label) => `<a class="btn reward-go" href="#${tab}" data-rw-go="${tab}" title="${esc(t(label))}" aria-label="${esc(t(label))}">⚙</a>`;
     // name · cost · use · effect · manage, then the lines under the row
-    const cells = `<span class="reward-cell"><span class="reward-name">${esc(r.title)}</span>`
+    // ✏️ A reward the app made is edited here; one made on Twitch only on Twitch
+    const edit = r.manageable
+      ? `<button class="btn reward-edit" type="button" data-rw-edit title="${esc(t('dash.rewards.edit'))}" aria-label="${esc(t('dash.rewards.edit'))}">✏️</button>`
+      : `<a class="btn reward-edit" href="${esc(page)}" target="_blank" rel="noopener" title="${esc(t('dash.rewards.editOnTwitch'))}" aria-label="${esc(t('dash.rewards.editOnTwitch'))}">✏️ ↗</a>`;
+    const cells = `<span class="reward-cell"><span class="reward-name">${esc(r.title)}</span>${edit}`
         + (r.enabled ? '' : `<span class="chat-tag">${esc(t('dash.chat.rewardOff'))}</span>`) + '</span>'
       + `<span class="reward-cost">${r.cost}</span>`
       + (r.role === 'giveaway'
@@ -3810,6 +4212,10 @@ function paintRewards() {
     const elsewhere = (r.machines || []).filter(x => x.builtIn !== 'effects').map(anMName);
     const under = (r.role === 'random' || song ? `<div class="reward-more">${esc(t(song ? 'dash.rewards.songTabs' : 'dash.rewards.tabs'))} ${offeredTabs().map(n =>
           `<label><input type="checkbox" data-rw-tab="${esc(n)}"${(r.tabs || []).includes(n) ? ' checked' : ''}> ${esc(n)}</label>`).join('')}</div>` : '')
+      + (r.role === 'weather' && r.weather ? `<div class="reward-more reward-weather">${esc(t('dash.rewards.weatherIs'))}`
+          + `<select class="modes-input" data-rw-wx="kind">${['snow'].map(k => `<option value="${k}"${r.weather.kind === k ? ' selected' : ''}>${esc(t('dash.weather.kinds.' + k))}</option>`).join('')}</select>`
+          + `<select class="modes-input" data-rw-wx="amount">${['light', 'normal', 'heavy'].map(a => `<option value="${a}"${r.weather.amount === a ? ' selected' : ''}>${esc(t('dash.weather.amounts.' + a))}</option>`).join('')}</select>`
+          + `<label><input type="number" class="modes-input" data-rw-wx="seconds" min="5" max="600" step="5" value="${r.weather.seconds}"> ${esc(t('dash.rewards.weatherSeconds'))}</label></div>` : '')
       + (song && !r.needsText ? `<div class="reward-warn">${esc(t('dash.rewards.needsText'))}</div>` : '')
       + (r.role === 'mood' && !r.needsText ? `<div class="reward-warn">${esc(t('dash.rewards.moodNeedsText'))}</div>` : '')
       + (song ? `<div class="reward-more">${esc(t('dash.rewards.songFixed'))}</div>` : '')
@@ -3829,12 +4235,65 @@ function paintRewards() {
     } else {
       manage = `<span class="reward-state">${esc(t('dash.chat.rewardOnTwitch'))}</span>` + btn('start', 'dash.chat.rewardTakeOver');
     }
-    return `<div class="reward-row" data-rw="${esc(r.id)}">${cells}<span class="reward-cell">${manage}</span>${under}${steps}</div>`;
+    return `<div class="reward-row" data-rw="${esc(r.id)}">${cells}<span class="reward-cell">${manage}</span>${under}${steps}`
+      + (rwEditing === r.id && r.manageable ? rewardEditForm(r) : '') + '</div>';
   }).join('');
   document.getElementById('reward-rows').innerHTML = rows
     ? `<div class="reward-head" aria-hidden="true">${['name', 'cost', 'use', 'effect', 'manage'].map(c => `<span>${esc(t('dash.rewards.col.' + c))}</span>`).join('')}</div>` + rows
     : esc(t('dash.chat.rewardsNone'));
 }
+
+// ✏️ Editing a reward the app made: everything Twitch lets an app change. Same id, so its use, effect, weather and
+// animations stay. A limit or cooldown of 0 = off.
+let rwEditing = null;
+function rewardEditForm(r) {
+  const e = r.edit || {};
+  const num = (name, v, max) => `<input type="number" class="cooldown-input" name="${name}" min="0" max="${max}" step="1" value="${Number(v) || 0}">`;
+  const check = (name, on, label) => `<label><input type="checkbox" name="${name}"${on ? ' checked' : ''}> <span>${esc(t(label))}</span></label>`;
+  return `<form class="rw-new rw-edit" data-rw-form>`
+    + `<div class="al-row">`
+      + `<label><span>${esc(t('dash.rewards.newName'))}</span> <input class="modes-input" name="title" maxlength="45" required value="${esc(r.title)}"></label>`
+      + `<label><span>${esc(t('dash.rewards.newCost'))}</span> <input type="number" class="cooldown-input" name="cost" min="1" step="1" required value="${r.cost}"></label>`
+      // the reward's own color on Twitch (any theme); Twitch's purple when it has none
+      + `<label><span>${esc(t('dash.rewards.editColor'))}</span> <input type="color" name="color" value="${esc(/^#[0-9a-f]{6}$/i.test(e.color) ? e.color : '#9147FF')}"></label>`
+    + `</div>`
+    + `<label class="rw-new-wide"><span>${esc(t('dash.rewards.newPrompt'))}</span> <input class="modes-input" name="prompt" maxlength="200" value="${esc(e.prompt || '')}"></label>`
+    + `<div class="al-row">${check('enabled', r.enabled, 'dash.rewards.editOn')}${check('paused', e.paused, 'dash.rewards.editPaused')}${check('textRequired', r.needsText, 'dash.rewards.newText')}</div>`
+    + `<div class="al-row"><span class="setting-hint">${esc(t('dash.rewards.editLimits'))}</span>`
+      + `<label>${num('maxPerStream', e.maxPerStream, 1000000)} <span>${esc(t('dash.rewards.editPerStream'))}</span></label>`
+      + `<label>${num('maxPerUser', e.maxPerUser, 1000000)} <span>${esc(t('dash.rewards.editPerUser'))}</span></label>`
+      + `<label>${num('cooldown', e.cooldown, 604800)} <span>${esc(t('dash.rewards.editCooldown'))}</span></label></div>`
+    + check('skipQueue', r.skipsQueue, 'dash.rewards.editSkip')
+    + (r.role ? `<p class="setting-hint rw-skip-warn" data-rw-skip-warn${r.skipsQueue ? '' : ' hidden'}>${esc(t('dash.rewards.editSkipWarn', { why: t('dash.rewards.why.' + r.role) }))}</p>` : '')
+    + `<div class="al-row"><button class="btn add" type="submit">${esc(t('dash.rewards.editSave'))}</button>`
+      + `<button class="btn" type="button" data-rw-edit-cancel>${esc(t('dash.rewards.newCancel'))}</button></div>`
+    + `</form>`;
+}
+document.getElementById('reward-rows').addEventListener('submit', async (ev) => {
+  const form = ev.target.closest('[data-rw-form]');
+  if (!form) return;
+  ev.preventDefault();
+  const id = form.closest('[data-rw]').dataset.rw;
+  const f = form.elements;
+  const body = {
+    id, title: f.title.value.trim(), cost: Number(f.cost.value), prompt: f.prompt.value.trim(), color: f.color.value,
+    enabled: f.enabled.checked, paused: f.paused.checked, textRequired: f.textRequired.checked, skipQueue: f.skipQueue.checked,
+    maxPerStream: Number(f.maxPerStream.value), maxPerUser: Number(f.maxPerUser.value), cooldown: Number(f.cooldown.value),
+  };
+  const btn = form.querySelector('[type="submit"]');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/rewards/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(I18N.server(out, 'dash.toast.requestFailed'));
+    showToast(t('dash.rewards.editDone', { name: out.title }));
+    rwEditing = null;
+    await loadRewards();
+  } catch (err) {
+    showToast(err.message, true);
+    btn.disabled = false;
+  }
+});
 
 // ＋ New reward: made on Twitch by the app (so the app manages it), with its main use. 🎤 and 🎭 need the
 // viewer's words, so choosing them ticks "must type something".
@@ -3844,7 +4303,7 @@ function openNewReward(open) {
   document.getElementById('rw-new-open').hidden = open;
   if (!open) return;
   rwNew.reset();
-  rwNew.elements.use.innerHTML = ['', 'song', 'random', 'outfit', 'vtsOutfit', 'mood'].map(u =>
+  rwNew.elements.use.innerHTML = ['', 'song', 'random', 'outfit', 'vtsOutfit', 'mood', 'weather'].map(u =>
     `<option value="${u}">${esc(t('dash.rewards.use.' + (u || 'none')))}</option>`).join('');
   rwNew.elements.title.focus();
 }
@@ -3875,6 +4334,12 @@ rwNew.addEventListener('submit', async (e) => {
 
 // A row's main use, its 🎲 tabs, its 🎟️ effect
 document.getElementById('reward-rows').addEventListener('change', async (e) => {
+  if (e.target.name === 'skipQueue') {   // ✏️ the warning follows the box
+    const w = e.target.closest('[data-rw-form]').querySelector('[data-rw-skip-warn]');
+    if (w) w.hidden = !e.target.checked;
+    return;
+  }
+  if (e.target.closest('[data-rw-form]')) return;
   const row = e.target.closest('[data-rw]');
   const r = row && rewardsView && rewardsView.rewards.find(x => x.id === row.dataset.rw);
   if (!r) return;
@@ -3886,6 +4351,9 @@ document.getElementById('reward-rows').addEventListener('change', async (e) => {
     url = '/api/rewards/use'; body = { id: r.id, title: r.title, use: r.role, tabs };
   } else if (e.target.matches('[data-rw-fx]')) {
     url = '/api/rewards/effect'; body = { id: r.id, title: r.title, on: e.target.checked, engine: 'animation' };
+  } else if (e.target.matches('[data-rw-wx]')) {   // 🌦️ this reward's weather, amount, seconds (weather.js)
+    const k = e.target.dataset.rwWx;
+    url = '/api/weather'; body = { rewards: { [r.id]: { [k]: k === 'seconds' ? Number(e.target.value) : e.target.value } } };
   } else return;
   try {
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -3906,6 +4374,14 @@ function onRewardsChanged() {
 }
 
 document.getElementById('reward-rows').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-rw-edit]')) {   // ✏️ opens (or closes) this reward's form; one at a time
+    const id = e.target.closest('[data-rw]').dataset.rw;
+    rwEditing = rwEditing === id ? null : id;
+    paintRewards();
+    document.querySelector(`[data-rw="${CSS.escape(id)}"] [data-rw-form] [name=title]`)?.focus();
+    return;
+  }
+  if (e.target.closest('[data-rw-edit-cancel]')) { rwEditing = null; paintRewards(); return; }
   const go = e.target.closest('[data-rw-go]');
   if (go) {   // → the effect's settings: the Alerts tab, scrolled to them
     e.preventDefault();
@@ -4701,6 +5177,7 @@ I18N.onChange(() => {
     paintChatMore, paintRewards,
     () => { if (filteredSongs.length) renderSuggest(); },
     () => { if (!document.getElementById('node-warn').hidden) paintNodeWarning(); },
+    paintUpdate,
     paintModeBar,
     () => { if (currentTab === 'modes') paintModes(); },
     () => { if (currentTab === 'alerts') paintAnimations(); },
@@ -4856,7 +5333,8 @@ function paintBot() {
     ? st.timers.map(botTimerCard).join('') : `<p class="setting-hint">${esc(t('dash.bot.noTimers'))}</p>`;
   document.getElementById('bot-vars').innerHTML = BOT_VARS.map(v =>
     `<dt>${esc(t('dash.bot.var.' + v + 'Code'))}</dt><dd>${esc(t('dash.bot.var.' + v))}</dd>`).join('')
-    + `<dt>${esc(t('dash.bot.reservedCode'))}</dt><dd>${esc(t('dash.bot.reserved', { list: st.reserved.join(' ') }))}</dd>`;
+    + `<dt>${esc(t('dash.bot.reservedCode'))}</dt><dd>${esc(t('dash.bot.reserved', { list: st.reserved.join(' ') }))}`
+      + ` <a href="#chat" data-bot-go-roll>${esc(t('dash.bot.reservedWhere'))}</a></dd>`;
 }
 
 // Timers' "next at" and chat lines, while the tab is open
@@ -7255,6 +7733,7 @@ loadSongList();
 loadHistory();
 loadSettings();
 loadNodeStatus();
+loadUpdate();
 loadVersion();
 pollLeihu();
 setInterval(pollLeihu, 5000);

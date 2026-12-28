@@ -81,4 +81,19 @@ Start-Job -ScriptBlock {
     }
 } -ArgumentList $openUrl | Out-Null
 
-npm start
+# The server runs until Ctrl+C. When the dashboard's "Update now" stopped it (update-request.json,
+# server/update.js), server/update.ps1 installs the new version and the server starts again.
+$env:SONGQUEUE_LAUNCHER = 'start_zh'
+while ($true) {
+    npm start
+    if (-not (Test-Path (Join-Path $PSScriptRoot 'update-request.json'))) { break }
+    try {
+        & (Join-Path $PSScriptRoot 'server/update.ps1') -AppDir $PSScriptRoot -Lang 'zh-TW'
+    } catch {
+        Write-Err ("更新失敗：" + $_.Exception.Message)
+        Remove-Item (Join-Path $PSScriptRoot 'update-request.json') -ErrorAction SilentlyContinue
+    }
+    Write-Step "檢查 npm 套件..."
+    npm install --silent
+    Write-Step "啟動伺服器..."
+}

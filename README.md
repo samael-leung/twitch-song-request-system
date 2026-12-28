@@ -104,7 +104,7 @@ VTube Studio：在控制台按快捷鍵、開關表情、換模型；兌換特�
 
 **每次直播**：雙擊 `start_zh.bat`，就這樣。控制台在 `http://localhost:3000/dashboard`。
 
-**更新到新版本**：到[最新版本](https://github.com/samael-leung/twitch-song-request-system/archive/refs/heads/leihu-song-request-sync.zip)先看「⚠ 需要動手」，再照[新手入門第 12 章](docs/STARTER_GUIDE_zh_TW.md#12-更新到新版本)的步驟 —— 你的設定不會被覆蓋。
+**更新到新版本**：從 2026.12-4 開始，控制台出現「🆕 新版本」時按「**⬇ 立即更新**」就好，要做的步驟會列在控制台裡。2026.12-3 以前的版本要照[新手入門第 12 章](docs/STARTER_GUIDE_zh_TW.md#12-更新到新版本)手動更新最後一次 —— 你的設定不會被覆蓋。
 
 > 每個分頁怎麼用：[docs/README_zh_TW.md](docs/README_zh_TW.md)。安裝和設定：[SETUP_zh_TW.md](SETUP_zh_TW.md)；不用安裝精靈的手動設定見 [SETUP_MANUAL.md](SETUP_MANUAL.md)。
 
@@ -152,6 +152,18 @@ body { background-color: rgba(0, 0, 0, 0) !important; margin: 0px auto; overflow
 
 [MIT](LICENSE)。雷虎練唱台（Leihu Singsing）是另一個軟體，有它自己的授權。
 
+
+## 整合版 2026.12-4（2026-12-28）
+
+已合併上游 **2026.12-4**（`a07da6a`），只更新本 repo 的 `leihu-song-request-sync` 分支。新增控制台一鍵更新、前後兩層天氣／下雪與積雪、觀眾兌換天氣、兌換項目原 ID 編輯、`!tk`／`!endingtk` 感謝名單的音樂／語音／時間設定，以及聊天室／提詞頁重連補訊息與字型修正。
+
+**全部自訂功能保留**：練唱台雙向選歌、永久配對、點歌者／KEY／佇列、原有通知與兌換錄音、原有顯示層網址、Clip 即時取消暫停修正、獨立控制台視窗與設定完成後補開、原命令列設定工具。新舊動畫及錄音可並存，既有設定不遷移、不重設。練唱台 2.4.6 可繼續搭配，不需再執行練唱台 Update.exe。
+
+**這次仍需手動更新點歌系統**：[下載整合分支 ZIP](https://github.com/samael-leung/twitch-song-request-system/archive/refs/heads/leihu-song-request-sync.zip)，依[手動更新](docs/STARTER_GUIDE_zh_TW.md#手動更新)關閉程式後複製新版程式到原資料夾，再執行 `start_zh.bat`。ZIP 不包含 `.env`、金鑰、個人設定、歷史紀錄或 `alert-media`；請保留這些資料。
+
+之後使用 Windows 啟動腳本，遇到新版可在控制台按「立即更新」。**更新來源固定為這個整合分支**：先取得提交 SHA，再讀取同一提交的版本與下載 ZIP，檢查整合標記及必要自訂模組；不會改裝原作者 ZIP。更新先備份程式，保留資料，並記住成功安裝的來源以便下次清理已淘汰的程式。使用 Git／直接 `npm start` 時依說明更新。
+
+驗證：354 項 Node 測試全部通過。Chromium／Node／Flask 使用合成音訊驗證新天氣前後畫面、感謝名單設定、兌換原 ID 編輯、整合更新連結、原有兌換錄音及新動畫實際播放／結束、雙向選歌與點歌者、舊分頁及自訂設定。既有 220 個 UI ID 與全部具名前端函式保留，沒有頁面程式錯誤。Twitch、AI、開窗與外部服務使用受控測試資料；Windows PowerShell 更新／還原、實際直播軟體及 Twitch 權限仍需實機驗收。
 
 ## 整合版 2026.12-3（2026-12-20）
 

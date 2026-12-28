@@ -5,6 +5,7 @@
 const mediaQueue = require('../media-queue');
 const credits = require('../ending-credits');
 const { pickBgUrl } = require('./thanks');
+const sponsorRoll = require('../sponsor-roll');
 
 module.exports = function register(registerCommand) {
   registerCommand({
@@ -26,6 +27,7 @@ module.exports = function register(registerCommand) {
         kind: 'sponsor-card',
         title: 'Ending Roll',
         bgUrl: pickBgUrl(),
+        roll: sponsorRoll.playback('ending'),   // music, voice, timing
         groups,
       }, { onDrop: () => credits.saveRunAt(before) });   // not played: the next !endingtk covers them again
     },

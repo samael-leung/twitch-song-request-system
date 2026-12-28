@@ -441,6 +441,21 @@ function esc(s) {
   return String(s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+// Garbled Chinese in Streamlabs (Chromium 128): Google Fonts sends a Chinese font in many small pieces, loaded as new
+// characters show up, and a piece loading under a title already on screen can leave it drawn wrong (same as the chat
+// overlay). Once a piece has loaded, each bit of text is put back as a fresh copy, so it's drawn again with the
+// font; the elements stay, so the lists keep scrolling where they were.
+let refontTimer;
+function redrawText() {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement.closest('script, style') || !n.data.trim() ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const n of nodes) n.replaceWith(document.createTextNode(n.data));
+}
+document.fonts?.addEventListener('loadingdone', () => { clearTimeout(refontTimer); refontTimer = setTimeout(redrawText, 30); });
+
 // The language is the server's overlay setting; English until it arrives
 I18N.setLang('en', { save: false, tagPage: false });
 I18N.onChange(() => { if (lastState) renderState(lastState); paintNotes(); });

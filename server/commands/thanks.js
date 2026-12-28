@@ -2,27 +2,12 @@
 // !tk — plays the Japanese-TV-style sponsor roll for all !so'd broadcasters
 // since the last time !tk was used. Mods and broadcaster only.
 
-const fs = require('fs');
-const path = require('path');
 const mediaQueue = require('../media-queue');
+const sponsorRoll = require('../sponsor-roll');
 const { getAndClear, restore } = require('../shoutout-history');
 
-const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif']);
-const BG_DIR = path.join(__dirname, '..', '..', 'clip-player', 'sponsor-bgs');
-
-function pickBgUrl() {
-  let files = [];
-  try {
-    files = fs.readdirSync(BG_DIR).filter(f => IMAGE_EXTS.has(path.extname(f).toLowerCase()));
-  } catch (_) {}
-
-  if (files.length === 0) return '';
-
-  const chosen = files[Math.floor(Math.random() * files.length)];
-  console.log(`[thanks] Background: ${chosen} (pool: ${files.length})`);
-  // Relative: the clip player is served by this same server, on whatever PORT.
-  return `/clip-player/sponsor-bgs/${encodeURIComponent(chosen)}`;
-}
+// A random background of the ones turned on in 💬 Chat → ⚙ → 📺 Sponsor roll ('' = dark)
+const pickBgUrl = () => sponsorRoll.pickBg();
 
 module.exports = function register(registerCommand) {
   registerCommand({
@@ -44,6 +29,7 @@ module.exports = function register(registerCommand) {
         kind: 'sponsor-card',
         title: '提供 Sponsor Roll',
         bgUrl,
+        roll: sponsorRoll.playback('tk'),   // music, voice, timing
         broadcasters,
       }, { onDrop: () => restore(broadcasters) });   // not played: a later !tk thanks them
     },

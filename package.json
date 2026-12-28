@@ -1,6 +1,6 @@
 {
   "name": "vtuber-song-queue",
-  "version": "2026.12-3",
+  "version": "2026.12-4",
   "license": "MIT",
   "description": "Twitch Channel Points song request system for VTubers",
   "main": "server/index.js",
@@ -29,5 +29,9 @@
     "22": "22.23.4",
     "24": "24.22.1",
     "26": "26.12.1"
+  },
+  "integration": {
+    "repository": "samael-leung/twitch-song-request-system",
+    "branch": "leihu-song-request-sync"
   }
 }

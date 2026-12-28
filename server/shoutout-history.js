@@ -11,6 +11,11 @@ function addShoutout(login, displayName, avatarUrl) {
   }
 }
 
+// Who the next !tk thanks (💬 Chat → ⚙ → 📺 Sponsor roll), without clearing
+function peek() {
+  return history.map(h => ({ login: h.login, displayName: h.displayName }));
+}
+
 function getAndClear() {
   return history.splice(0);
 }
@@ -23,4 +28,4 @@ function restore(list) {
   if (back.length) console.log(`[shoutout-history] Back on the !tk list: ${back.map(b => b.displayName).join(', ')} (${history.length} total)`);
 }
 
-module.exports = { addShoutout, getAndClear, restore };
+module.exports = { addShoutout, getAndClear, restore, peek };
