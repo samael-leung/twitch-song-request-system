@@ -491,3 +491,50 @@ test('canceled while a ticket is being checked: that ticket is refunded', async 
   assert.deepStrictEqual(fake.settled, [['red1', 'refund']]);
 });
 
+// T07: a keyword typed before the close counts, even if Twitch's check finishes after it
+test('keyword typed in the last second, checked after the close: still in', async () => {
+  setup({ groups: { a: ['follower'], b: ['follower'], c: ['follower'] } });
+  const g = gv.create({ name: '最後機會', method: 'keyword' });
+  gv.update(g.id, { keyword: { text: '+1', groups: ['follower'] } });
+  gv.addPrize(g.id, { name: '貼圖', pool: ['follower'] });
+  await gv.open(g.id);
+  let go; fake.groupsWait = new Promise(r => { go = r; });
+  for (const u of ['a', 'b', 'c']) gv.onChat(chat(u, '+1'));
+  await gv.close(g.id);
+  gv.onChat(chat('late', '+1'));        // after the close: not in
+  go();
+  await settle(g);
+  assert.deepStrictEqual(get(g.id).entries.map(e => e.name), ['A', 'B', 'C']);
+});
+
+// T08: a subscriber who follows is in a prize drawn from followers only
+test('a subscriber who follows is in the followers\' pool', async () => {
+  setup({ groups: { sub: ['follower'] } });
+  const g = gv.create({ name: '快抽', method: 'keyword' });
+  gv.update(g.id, { keyword: { text: '+1', groups: ['follower', 't1', 't2', 't3', 'vip'] } });
+  gv.addPrize(g.id, { name: '追隨者限定', pool: ['follower'] });
+  await gv.open(g.id);
+  gv.onChat(chat('sub', '+1', [{ set_id: 'subscriber', id: '6' }]));
+  await settle(g);
+  await gv.close(g.id);
+  const v = get(g.id);
+  assert.deepStrictEqual(v.entries[0].groups.sort(), ['follower', 't1']);
+  assert.deepStrictEqual(gv.poolOf(v, v.prizes[0]).map(x => x.name), ['SUB']);
+});
+
+// T27: ▶ twice at once draws one winner, not two
+test('two draws at once: one winner, the second is refused', async () => {
+  setup({ groups: { a: ['follower'], b: ['follower'], c: ['follower'] } });
+  const g = gv.create({ name: '雙人獎', method: 'keyword' });
+  gv.update(g.id, { keyword: { text: '+1', groups: ['follower'] } });
+  const p = gv.addPrize(g.id, { name: '貼圖', pool: ['follower'], winners: 2 });
+  await gv.open(g.id);
+  for (const u of ['a', 'b', 'c']) gv.onChat(chat(u, '+1'));
+  await settle(g);
+  await gv.close(g.id);
+  await gv.draw(g.id, p.id);              // the board first
+  const both = await Promise.allSettled([gv.draw(g.id, p.id), gv.draw(g.id, p.id)]);
+  assert.deepStrictEqual(both.map(x => x.status).sort(), ['fulfilled', 'rejected']);
+  assert.strictEqual(both.find(x => x.status === 'rejected').reason.messageCode, 'giveawayDrawBusy');
+  assert.strictEqual(get(g.id).rounds.length, 1);
+});

@@ -111,6 +111,10 @@ vtuber-song-queue/
 │                          retries refunds / dones that failed: ended giveaways' unsettled entries and unchecked, refused
 │                          `refundFailed`; view `refundsLeft`; ↻ Try again = catch-up; deleteRewards → giveawayUnsettled
 │                          until all are through; finish / cancel wait for tickets still being checked); giveaways.json.
+│                          Keyword: the typing time counts (inTime: open, or typed before closedAt); chatGroups asks Twitch
+│                          for follower (and a founder's tier) even when a badge already lets them in. draw(): one at a time
+│                          per giveaway (`drawing` until the round has played → giveawayDrawBusy), after the entry queue.
+│                          Dashboard: a button in a "Sure?" step (data-armed) holds repaints (gvBusy).
 │                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'.
 │                          Dashboard: gvBusy() also holds repaints while a change is saving (gvView.saving) and the
 │                          focusout repaint waits 300 ms — a date picker's change can land after blur, on a replaced

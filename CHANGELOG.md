@@ -39,6 +39,11 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   圖片會留在畫面上，其他兌換一直排隊。現在 5 秒後就離開。
 - **程式關閉或重新啟動期間的點歌兌換，不會進歌單**：直播中更新或程式當掉重開時，觀眾在這段時間兌換的 🎤、🎲、🎭 會留在 Twitch 自己的佇列，歌單和待審核都看不到。
   現在重新連上 Twitch 時會補收（程式關閉不到 6 小時的話），已經在歌單或聊天紀錄裡的不會重複加。
+- **🎁 截止前打了關鍵字的觀眾被丟掉**：最後一刻很多人同時輸入關鍵字時，每個人要先問 Twitch 是否追隨，截止時還沒問完的全部作廢。
+  現在截止前輸入的都算數；第一次抽之前會等他們都加進來。
+- **🎁 有追隨的訂閱者、VIP、管理員，抽不到「追隨者」獎品**：他們顯示已參加，卻不在只從追隨者抽的獎品裡。現在有追隨就算追隨者（創始訂閱者也會查訂閱等級）。
+- **🎁 連點 ▶ 一次抽出兩位得獎者**：獎品有 2 位以上得獎者時，連點兩下或還在轉時再按，會抽出兩位（聊天室恭喜兩位，畫面只演一位）。現在上一輪演完才能再抽。
+- **🎁 一直有人參加時，抽獎截止不了**：「⏹ 截止」要按三次確認，但每有一個人參加畫面就重畫，確認又從頭開始。現在確認中不會被打斷。
 
 ### English
 
@@ -78,6 +83,15 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   🎤, 🎲 and 🎭 redeemed meanwhile stayed in Twitch's own queue, missing from the queue and Pending review. They're now
   picked up when the app connects again (if it was closed for less than 6 hours); ones already in the queue or the
   chat log aren't added twice.
+- **🎁 Viewers who typed the keyword before the close were dropped**: when many typed it at the last moment, each one
+  was checked with Twitch first, and the ones not checked yet when you closed were thrown away. Everyone who typed
+  it before the close now counts; the first draw waits until they're all in.
+- **🎁 Subscribers, VIPs and mods who follow couldn't win a followers-only prize**: they showed as entered but weren't
+  in that prize's pool. Following now counts for them too (and a founder's tier is checked).
+- **🎁 A double click on ▶ drew two winners**: with 2+ winners, clicking twice (or again while it spun) drew two, chat
+  congratulated both and the stream showed one. The next draw now waits until the last one has played.
+- **🎁 A busy giveaway couldn't be closed**: ⏹ Close takes three clicks, and every new entrant repainted the tab and
+  reset them. The "Sure?" steps now hold.
 
 ---
 

@@ -669,8 +669,10 @@ async function chatGroups(event, needed) {
     }
   }
   const founder = badges.some(b => b.set_id === 'founder');
-  const ask = new Set([...needed].filter(x => x === 'follower' || (founder && ['t1', 't2', 't3'].includes(x))));
-  if (ask.size && ![...needed].some(x => groups.has(x))) {
+  // Asked even when a badge already lets them in: a prize drawn from 追隨者 only must find a subscriber who follows
+  // (T08), and a founder who is also a VIP still gets their tier
+  const ask = new Set([...needed].filter(x => !groups.has(x) && (x === 'follower' || (founder && ['t1', 't2', 't3'].includes(x)))));
+  if (ask.size) {
     for (const x of await deps.groupsOf(event.chatter_user_id, ask)) groups.add(x);
   }
   return groups;
@@ -687,19 +689,23 @@ function onChat(event) {
   if (mine.on && word === mine.name.toLowerCase()) return myTickets(who);
   for (const g of data.giveaways) {
     if (g.method !== 'keyword' || !collecting(g) || word !== g.keyword.text.toLowerCase()) continue;
-    queued(g, () => takeKeyword(g, who, event)).catch(err => console.error('[giveaway] A keyword entry:', err.message));
+    const at = Date.now();   // typed now: counts if before the close, however long the check takes (T07)
+    queued(g, () => takeKeyword(g, who, event, at)).catch(err => console.error('[giveaway] A keyword entry:', err.message));
   }
 }
 
-async function takeKeyword(g, who, event) {
-  if (!collecting(g) || g.entries.some(e => e.userId === who.userId)) return;
+const inTime = (g, at) => collecting(g) || (['closed', 'drawing'].includes(g.state) && g.closedAt && at <= g.closedAt);
+
+async function takeKeyword(g, who, event, at = Date.now()) {
+  if (!inTime(g, at) || g.entries.some(e => e.userId === who.userId)) return;
   let groups;
   try { groups = await chatGroups(event, new Set(g.keyword.groups)); } catch (err) {
     console.error(`[giveaway] Could not check ${who.name} (keyword):`, err.message);
     return;   // they can type it again
   }
+  if (!inTime(g, at) || g.entries.some(e => e.userId === who.userId)) return;   // canceled meanwhile
   if (!g.keyword.groups.some(x => groups.has(x))) return;
-  g.entries.push({ id: newId('e'), ...who, ticket: 'keyword', groups: [...groups], at: Date.now() });
+  g.entries.push({ id: newId('e'), ...who, ticket: 'keyword', groups: [...groups], at });
   changed();
   if (g.keyword.confirm) confirmLater(g, who.name);
 }
@@ -807,9 +813,27 @@ function pick(pool, rand = crypto.randomInt) {
 
 // One draw for a prize: a winner, or 🍀 LUCKY (someone who already won something here: shown, not
 // given it; the streamer draws again when ready)
+// A draw on its way, per giveaway (T27): a second ▶ (a double click, or while the wheel turns) is refused
+const drawing = new Map();   // giveaway id → until (ms); Infinity while the draw itself runs
+
 async function draw(id, prizeId, rand) {
   const g = find(id);
   if (!['closed', 'drawing'].includes(g.state)) throw bad('Close the giveaway first: the pools are fixed then.', {}, 'giveawayNotClosed');
+  if ((drawing.get(g.id) || 0) > Date.now()) throw bad('The last draw is still playing.', {}, 'giveawayDrawBusy');
+  drawing.set(g.id, Infinity);
+  let until = 0;
+  try {
+    await queues.get(g.id);   // entries typed before the close, still being checked, are in first (T07)
+    const out = await drawOnce(g, prizeId, rand);
+    if (out && out.round && out.showMs) until = Date.now() + out.showMs;
+    if (out) delete out.showMs;
+    return out;
+  } finally {
+    drawing.set(g.id, until);
+  }
+}
+
+async function drawOnce(g, prizeId, rand) {
   const prize = g.prizes.find(p => p.id === prizeId);
   if (!prize) throw bad('No such prize.', {}, 'giveawayNotFound');
   if (winnersOf(g, prize.id).length >= prize.winners) throw bad(`"${prize.name}" has all its winners.`, { name: prize.name }, 'giveawayPrizeFull');
@@ -847,16 +871,17 @@ async function draw(id, prizeId, rand) {
   stage = { show: 'round', id: g.id, round: show };
   sendStage();
   save();
+  const showMs = deps.revealDelay ? deps.revealDelay(show.ms) : show.ms + 800;   // the next ▶ waits for this one (T27)
   if (round.lucky) {
     console.log(`[giveaway] 🍀 ${p.name} drawn again for "${prize.name}" (already won "${had ? had.name : '?'}")`);
   } else {
     console.log(`[giveaway] ${p.name} wins "${prize.name}" (${p.tickets} of ${round.of} tickets)`);
     // posted once the overlay shows who it is, so chat doesn't give it away
     const line = winnerLine(g, prize, p.name, round.text);
-    const t = setTimeout(() => post(line), deps.revealDelay ? deps.revealDelay(show.ms) : show.ms + 800);
+    const t = setTimeout(() => post(line), showMs);
     t.unref?.();
   }
-  return { round, giveaway: view(g) };
+  return { round, giveaway: view(g), showMs };
 }
 
 // Everyone in a prize's pool, on stream (by name, so each finds theirs); pictures when there aren't too many
@@ -1770,6 +1795,7 @@ function showWheel(opts) {
 function _reset() {
   data = blank();
   queues.clear();
+  drawing.clear();
   for (const c of confirmations.values()) clearTimeout(c.timer);
   confirmations.clear();
   askedMine.clear();

@@ -5927,7 +5927,8 @@ function onGiveaways(st) {
 const gvTab = () => document.getElementById('tab-giveaway');
 // Busy: a field has focus, or a change is still being saved. Drawing the tab again then would throw away what was just
 // picked: a date picker's choice can arrive after its field lost focus, on a field that was already replaced.
-const gvBusy = () => gvView.saving > 0 || (gvTab().contains(document.activeElement) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
+const gvBusy = () => gvView.saving > 0 || !!gvTab().querySelector('[data-gv][data-armed]')   // a "Sure?" step waits (T29)
+  || (gvTab().contains(document.activeElement) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
 gvTab().addEventListener('focusout', () => setTimeout(() => { if (gvView.later && !gvBusy()) paintGiveaways(); }, 300));
 
 // datetime-local ⇄ ms, in this PC's time
@@ -6286,10 +6287,14 @@ gvTab().addEventListener('click', async (e) => {
     b._sureAt = Date.now();
     b.textContent = sure[armed];
     clearTimeout(b._sureT);
-    b._sureT = setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = b.dataset.was; } }, 4000);
+    b._sureT = setTimeout(() => {
+      if (b.isConnected) { delete b.dataset.armed; b.textContent = b.dataset.was; }
+      if (gvView.later && !gvBusy()) paintGiveaways();   // what came meanwhile
+    }, 4000);
     return;
   }
   if (sure.length && Date.now() - b._sureAt < 500) return;
+  if (sure.length) { clearTimeout(b._sureT); delete b.dataset.armed; }   // confirmed: repaints may go on
   const act = b.dataset.gv;
   if (act === 'new') {
     const out = await gvDo('POST', '/api/giveaways', { method: b.dataset.method, name: t('dash.gv.newName') + ' ' + (gvView.status.giveaways.length + 1) });
