@@ -314,9 +314,12 @@ function connectEventSub(url) {
         // what came while the connection was down
         if (connectedBefore && !url && reconnectHandler) {
           Promise.resolve(reconnectHandler({ since: heardBefore })).catch(err => console.error('[twitch] After reconnecting:', err.message));
-        } else if (!connectedBefore && heardAtStart && Date.now() - heardAtStart < HEARD_MAX_MS && reconnectHandler) {
-          // The first connection since the app started: what came while it was closed (T03)
-          Promise.resolve(reconnectHandler({ since: heardAtStart, startup: true })).catch(err => console.error('[twitch] After starting:', err.message));
+        } else if (!connectedBefore && reconnectHandler) {
+          // The first connection since the app started: what came while it was closed (T03; since 0 = not looked
+          // for: never heard, or over HEARD_MAX_MS ago). Always called: a start without network couldn't do its
+          // own checks (N02)
+          const since = heardAtStart && Date.now() - heardAtStart < HEARD_MAX_MS ? heardAtStart : 0;
+          Promise.resolve(reconnectHandler({ since, startup: true })).catch(err => console.error('[twitch] After starting:', err.message));
         }
         saveHeard(lastMessageAt);
         connectedBefore = true;

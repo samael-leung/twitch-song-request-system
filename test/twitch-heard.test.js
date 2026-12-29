@@ -57,5 +57,6 @@ test('closed for over 6 hours: an old backlog is left in Twitch\'s queue', async
   await twitch.connect();
   welcome(sockets[0]);
   await settle();
-  assert.deepStrictEqual(backs, []);
+  // no backlog asked for, but the handler still runs the start's own checks (N02)
+  assert.deepStrictEqual(backs, [{ since: 0, startup: true }]);
 });

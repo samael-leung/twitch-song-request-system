@@ -32,8 +32,10 @@
     --bg-card: rgba(var(--card-rgb), 0.95);
     --list-height: 240px;
     --scroll-speed: 16;   /* px a second while a long list scrolls */
-    /* All three can be set in the OBS source's Custom CSS (an update replaces this file):
-       :root[data-surface="overlay"] { --list-height: 320px; --panel-bg-alpha: 0.8; --scroll-speed: 24; } */
+    /* --list-height and --scroll-speed can be set in the OBS source's Custom CSS (an update replaces this file):
+       :root[data-surface="overlay"] { --list-height: 320px; --scroll-speed: 24; }
+       A taller list needs a taller source: +40 px Height per +10 px (320px → 1790). --panel-bg-alpha is 🎨's (set
+       on the page, so Custom CSS can't change it) */
   }
 
   html, body {

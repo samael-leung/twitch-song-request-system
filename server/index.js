@@ -220,17 +220,31 @@ setStreamHandler(streamSession.onEvent);
 // in-memory "seen" list is empty, so ones the restored queue or today's chat log already has are skipped.
 let chatLogLoaded;
 const chatLogReady = new Promise(r => { chatLogLoaded = r; });   // start() reads today's chat log after connecting
+// N02: the start's own live check and 🎁 catch-up fail without network, so the first connection runs them too
+// (giveaway.catchUp runs one at a time and skips what's done). N09: of what came while the app was closed, only
+// song requests count; the rest is refunded.
 setReconnectHandler(async ({ since, startup }) => {
-  if (!startup) streamSession.refresh();
+  streamSession.refresh();
+  if (startup) giveaway.catchUp().then(() => giveaway.setLive()).catch(err => console.error('[giveaway] Catching up:', err.message));
   if (!since) return;
   if (startup) await chatLogReady;
-  const missed = await redemptions.missedSince(since - 30000);
+  let missed = await redemptions.missedSince(since - 30000);
   const { nowPlaying, queue, pending } = getState();
   const known = new Set([nowPlaying, ...queue, ...pending].map(e => e && e.redemption && e.redemption.id).filter(Boolean));
   for (const r of chatLog.getRecent().records) if (r.kind === 'redeem') known.add(r.id);
-  const handed = missed.filter(ev => !known.has(ev.id)).filter(replayRedemption);
+  missed = missed.filter(ev => !known.has(ev.id));
+  if (startup) {
+    const { handle, refund } = redemptions.startupSplit(missed, {
+      isTicket: id => giveaway.isTicketReward(id),
+      isMood: id => require('./reward-uses').useOf(id) === 'mood',
+    });
+    for (const ev of refund) redemptions.settle({ id: ev.id, rewardId: ev.reward.id }, 'refund');
+    if (refund.length) console.log(`[event] ${refund.length} redemption(s) made while the app was closed (not song requests): refunded`);
+    missed = handle;
+  }
+  const handed = missed.filter(replayRedemption);
   if (handed.length) console.log(`[event] ${handed.length} redemption(s) made while ${startup ? 'the app was closed' : 'disconnected'}, handled now`);
-  if (!startup) giveaway.catchUp().catch(err => console.error('[giveaway] Catching up:', err.message));   // a start runs its own
+  if (!startup) giveaway.catchUp().catch(err => console.error('[giveaway] Catching up:', err.message));   // a start: above
 });
 streamSession.init((session) => {
   sendChat({ type: 'chat-session', ...session });

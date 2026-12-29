@@ -440,7 +440,22 @@ function songRewardIds() {
   return ids;
 }
 
+// What the first connection after a start does with redemptions made while the app was closed (N09):
+// 🎤 🎲 🎭 song requests are handled as if just made; 🎁 tickets are left to giveaway.js (its own catch-up checks
+// them); everything else (effects, outfits, weather…) doesn't count then and is refunded.
+function startupSplit(events, { isTicket = () => false, isMood = () => false } = {}) {
+  const songs = songRewardIds();
+  const out = { handle: [], refund: [] };
+  for (const ev of events) {
+    const id = ev.reward?.id;
+    if (songs.has(id) || isMood(id)) out.handle.push(ev);
+    else if (!isTicket(id)) out.refund.push(ev);
+  }
+  return out;
+}
+
 module.exports = {
+  startupSplit,
   manageableIds, channelLogin, setStatus, settle, setFailureHandler, listRewards, newRewardBody, createReward,
   startTakeover, finishTakeover, cancelTakeover, onRewardRemoved, originalsOf, songRewardIds, copyOf, tempTitle,
   missedSince, missedFrom, setRewardPaused, deleteReward, unfulfilledOf, manageableRewards, editRewardBody, editReward,

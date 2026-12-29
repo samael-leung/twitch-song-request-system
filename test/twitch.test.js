@@ -50,13 +50,15 @@ test('quiet, half-subscribed and dropped connections come back, and the redempti
   const handled = [];
   const backs = [];
   twitch.setEventHandler(e => handled.push(e.id));
-  twitch.setReconnectHandler(info => backs.push(info));
+  const starts = [];
+  twitch.setReconnectHandler(info => (info.startup ? starts : backs).push(info));
 
   await twitch.connect();
   welcome(sockets[0]);
   await settle();
   assert.ok(posts.includes('channel.chat.message'));
   assert.strictEqual(backs.length, 0, 'the first connection is not a reconnect');
+  assert.deepStrictEqual(starts, [{ since: 0, startup: true }], 'it runs the start\'s checks (N02), no backlog to fetch');
 
   // Keepalives keep it; a redemption comes in
   t.mock.timers.tick(9000);

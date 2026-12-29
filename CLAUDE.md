@@ -53,7 +53,10 @@ vtuber-song-queue/
 │                          after a drop (index.js: stream-session refresh + redemptions.missedSince → replayRedemption);
 │                          also ({ since, startup: true }) on the first connection after a start, from twitch-heard.json
 │                          (last heard, saved ≤ 1/min; skipped after 6 h). index.js skips redemptions the restored queue or
-│                          today's chat log has. A start-up token refresh that fails for network reasons retries every 5 s
+│                          today's chat log has. A start-up token refresh that fails for network reasons retries every 5 s.
+│                          The first connection always calls the handler ({ since: 0 } = no backlog): it reruns
+│                          stream-session refresh + giveaway.catchUp/setLive (a start without network couldn't; N02).
+│                          Startup backlog: redemptions.startupSplit → 🎤 🎲 🎭 replayed, 🎁 left to giveaway, rest refunded (N09)
 │   ├── env-file.js        .env lines as dotenv reads them: values with # or quotes are quoted (setup-routes, twitch.js)
 │   ├── safe-write.js      writeFileSafe: <file>.tmp then rename (.env, queue-state.json, song-cache.json, bot.json)
 │   ├── twitch-clips.js    Clip lookup + signed playback URLs for !so / !watch
@@ -120,7 +123,10 @@ vtuber-song-queue/
 │                          per giveaway (`drawing` until the round has played → giveawayDrawBusy), after the entry queue.
 │                          Dashboard: a button in a "Sure?" step (data-armed) holds repaints (gvBusy).
 │                          Round 2: draw() rechecks the state after its waits (N04); a chatter whose badge already
-│                          qualifies enters when groupsOf fails (N06); `redemptionNotManageable` counts as handled (N13;
+│                          qualifies enters when groupsOf fails (N06); catchUp runs one at a time and keeps unchecked
+│                          entries until Twitch's waiting list was read; refused refunds are saved as `refunding`
+│                          before Twitch is asked; ↩ removeEntry whose refund fails → refused `why: 'removed'`;
+│                          remove() refuses while unsettled (N01); `redemptionNotManageable` counts as handled (N13;
 │                          redemptions.js only says so after a fresh look at Twitch)
 │                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'.
 │                          Dashboard: gvBusy() also holds repaints while a change is saving (gvView.saving) and the
@@ -890,7 +896,8 @@ See `.env.example` for full descriptions.
 
 ## Tuneable settings (server/config.js)
 
-Streamers put their own values in `config.local.json` (repo root, gitignored); config.js merges them over the defaults.
+Streamers put their own values in `config.local.json` (repo root, gitignored); config.js merges them over the defaults,
+one key at a time: an object value (`LEIHU_TAB_LANGUAGES`) replaces the default object whole.
 
 - `YT_LINK_HEADER` — header of the YouTube link column the link finder creates and fills (`YTLink`)
 - `LINK_CONFIDENT_FAN_VIEWS` — views a fan upload needs to count as a confident pick (1,000,000; 0 = never)
@@ -906,8 +913,10 @@ Streamers put their own values in `config.local.json` (repo root, gitignored); c
 
 ## Overlay settings (overlay/index.html)
 
-- `--scroll-speed` — list auto-scroll speed in px a second (16), read when a scroll starts. It, `--list-height` and
-  `--panel-bg-alpha` are meant to be set in the OBS source's Custom CSS (`:root[data-surface="overlay"] {…}`), not here
+- `--scroll-speed` — list auto-scroll speed in px a second (16), read when a scroll starts. It and `--list-height` are
+  meant to be set in the OBS source's Custom CSS (`:root[data-surface="overlay"] {…}`), not here; each +10 px of
+  list height needs +40 px source Height (two lists, 2×; measured: 320px → 1784). `--panel-bg-alpha` can't be: 🎨 sets
+  it as an inline style on <html>, which wins over Custom CSS
 - `--list-height` — height of Up Next and Played scroll areas. Now Playing has a fixed height too, so the panel is
   always 960 × 1465 at 2× (Browser Source 960 × 1470 in the docs and setup wizard): change those if the layout changes
 - `--panel-bg-alpha` — background opacity (set via dashboard WebSocket message)

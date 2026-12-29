@@ -150,8 +150,8 @@ says so. Undo it in Google Sheets, then restart the app.
 | File | What to change |
 |---|---|
 | `.env` | Credentials, IDs, URLs — see `.env.example` for descriptions |
-| `config.local.json` (you make it, next to `.env`) | Your own values for the settings in `server/config.js` (matching thresholds, random weights, Leihu recognition language per tab), e.g. `{ "MATCH_THRESHOLD": 0.5 }`; restart after. Don't edit `server/config.js` itself: an update replaces it |
-| The song list source's **Custom CSS** in OBS | List height, see-through, scroll speed: [Overlays → Song list](docs/features/overlays.md#song-list) |
+| `config.local.json` (you make it, next to `.env`) | Your own values for the settings in `server/config.js` (matching thresholds, random weights, Leihu recognition language per tab), e.g. `{ "MATCH_THRESHOLD": 0.5 }`; restart after. `LEIHU_TAB_LANGUAGES` replaces the whole list, so write every tab, e.g. `{ "LEIHU_TAB_LANGUAGES": { "國語": "zh", "日語": "ja", "粵語": "zh" } }`. Don't edit `server/config.js` itself: an update replaces it |
+| The song list source's **Custom CSS** in OBS | List height and scroll speed: [Overlays → Song list](docs/features/overlays.md#song-list) (see-through: 🎨 Look & overlays) |
 
 ---
 
