@@ -23,7 +23,7 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 #### 修正
 
 - **連點兩下「✓ 唱完了」或 ✕，下一首也被處理**：按 ✓ 會把還沒唱的下一首也算唱完（兌換被標成完成），按 ✕ 會連下一首一起移除並退點。
-  現在每個按鈕和拖曳都指定那一首，第二下不會動到別首；拖曳途中清單變了，也不會移到別首。
+  現在按一下之後的半秒內不會再處理第二下，待審核的 ✓、🎭 的送出和 🎲 重抽也一樣；拖曳途中清單變了，也不會移到別首。
 - **名稱有「#」時，重新啟動後所有 🎲 隨機點歌都失效**：兌換項目或分頁名稱有「#」（例如「隨機點歌 #1」），存進設定時「#」後面會被當成註解，
   重新啟動後 🎲 不出歌也不退點，再設一次 🎲 還會清掉其他 🎲。欄位名稱、OBS 密碼裡的「#」也一樣。現在這些設定會原封不動保留。
   之前因為這樣壞掉的 🎲，要在「🎟️ 兌換」重新設定一次。
@@ -71,8 +71,8 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 #### Fixed
 
 - **Double-clicking "✓ Finished" or ✕ also hit the next song**: ✓ marked the next, unsung song as done too (its
-  redemption completed), and ✕ removed and refunded the next one as well. Every button and drag now names its song,
-  so a second click does nothing; a list that changes mid-drag no longer moves another song.
+  redemption completed), and ✕ removed and refunded the next one as well. A second click within half a second now
+  does nothing, on Pending ✓, 🎭 send and 🎲 redraw too; a list that changes mid-drag no longer moves another song.
 - **A "#" in a name broke every 🎲 random request after a restart**: with a "#" in a reward or tab name (like
   "Random #1"), the settings file read everything after it as a comment, so after a restart the 🎲 rewards gave no
   song and no refund, and setting a 🎲 again cleared the others. The same happened to a "#" in a column name or the

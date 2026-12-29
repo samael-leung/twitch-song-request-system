@@ -278,6 +278,9 @@ vtuber-song-queue/
   now playing / queue / pending, or when a random reward has nothing left to draw. Clear All leaves
   them waiting. Only rewards this app's Client ID created can be changed (Twitch's rule); others are
   skipped silently and stay in Twitch's own queue
+- Dashboard song actions (✓, ✕, Pending accept / pick, 🎭 send / 🔁, 🎲 redraw) go through `songActOk()`: one per
+  500 ms, since the list redraws at once and a double click's second click lands on the next song's new button (T01).
+  accept-pending, mood/repick and redraw also take `addedAt` (409 `songGone` when it moved).
 - Every queue entry's `addedAt` is unique (queue.js `stamp()`) and is its id: the dashboard sends it with
   ✓ (`/api/skip`), ✕ (`/api/delete`) and drags (`/api/move`); a song no longer at that place → 409 `songGone`,
   so a double click never acts on the next song

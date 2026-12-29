@@ -2002,8 +2002,8 @@ function render() {
         </div>
         ${nowPlaying.key != null && nowPlaying.key !== '' ? `<span class="key-badge">${nowPlaying.key >= 0 ? '+' : ''}${esc(nowPlaying.key)}</span>` : ''}
         <button class="copy-btn" onclick="copyTitle('${esc(nowPlaying.title)}')" title="${esc(t('dash.card.copy'))}">⧉</button>
-        ${nowPlaying.isRandom ? `<button class="redraw-btn" onclick="callRedraw('nowPlaying',0)" title="${esc(t('dash.card.redraw'))}">🎲</button>` : ''}
-        <button class="finish-btn" onclick="api('skip', {addedAt: ${JSON.stringify(nowPlaying.addedAt ?? null)}})" title="${esc(t('dash.card.finishedTitle'))}">${esc(t('dash.card.finished'))}</button>
+        ${nowPlaying.isRandom ? `<button class="redraw-btn" onclick="callRedraw('nowPlaying',0,${JSON.stringify(nowPlaying.addedAt ?? null)})" title="${esc(t('dash.card.redraw'))}">🎲</button>` : ''}
+        <button class="finish-btn" onclick="finishSong(${JSON.stringify(nowPlaying.addedAt ?? null)})" title="${esc(t('dash.card.finishedTitle'))}">${esc(t('dash.card.finished'))}</button>
         <button class="del-btn" onclick="deleteSong('nowPlaying',0,${JSON.stringify(nowPlaying.addedAt ?? null)})" title="${esc(t('dash.card.remove'))}">✕</button>
       </div>`;
   } else {
@@ -2035,7 +2035,7 @@ function render() {
       </div>
       ${item.key != null && item.key !== '' ? `<span class="key-badge">${item.key >= 0 ? '+' : ''}${esc(item.key)}</span>` : ''}
       <button class="copy-btn" onclick="copyTitle('${esc(item.title)}')" title="${esc(t('dash.card.copy'))}">⧉</button>
-      ${item.isRandom ? `<button class="redraw-btn" onclick="callRedraw('queue',${i})" title="${esc(t('dash.card.redraw'))}">🎲</button>` : ''}
+      ${item.isRandom ? `<button class="redraw-btn" onclick="callRedraw('queue',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.card.redraw'))}">🎲</button>` : ''}
       <button class="del-btn" onclick="deleteSong('queue',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.card.remove'))}">✕</button>
     </div>`).join('');
 
@@ -2078,7 +2078,7 @@ function render() {
     if (!isDragged && item.candidates?.length > 1) {
       // Multiple candidates — show picker
       const candidatesHtml = item.candidates.map((c, ci) => `
-        <div class="candidate-item" onclick="pickCandidate(${i},${ci})">
+        <div class="candidate-item" onclick="pickCandidate(${i},${ci},${JSON.stringify(item.addedAt ?? null)})">
           <span class="candidate-conf">${c.confidence}%</span>
           <div class="candidate-info">
             <span class="candidate-title">${esc(c.title)}</span>
@@ -2119,7 +2119,7 @@ function render() {
       </div>
       ${foundHtml(item, i)}
       <div class="pending-actions">
-        <button class="accept-btn" onclick="acceptPending(${i})">${esc(t('dash.pending.accept'))}</button>
+        <button class="accept-btn" onclick="acceptPending(${i},${JSON.stringify(item.addedAt ?? null)})">${esc(t('dash.pending.accept'))}</button>
         <button class="find-btn" onclick="findPending(${i})" title="${esc(t('dash.pending.findTitle'))}"
                 ${item.found && item.found.state === 'searching' ? 'disabled' : ''}>${esc(t('dash.pending.find'))}</button>
         <button class="pending-del" onclick="deleteSong('pending',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.pending.dismissTitle'))}">✕</button>
@@ -2217,19 +2217,33 @@ function onDrop(e, toIndex) {
 }
 
 // ── Actions ────────────────────────────────────────────────────────────────────
-function deleteSong(zone, index, addedAt) {
-  api('delete', { zone, index, addedAt });
+// T01 / N03: the list redraws as soon as a song is done, so a double click's second click lands on the next
+// song's new button (with that song's addedAt). One song action (✓, ✕, accept, pick, 🎭 send / 🔁, 🎲) per 500 ms.
+let songActAt = 0;
+function songActOk() {
+  const now = Date.now();
+  if (now - songActAt < 500) return false;
+  songActAt = now;
+  return true;
 }
 
-function acceptPending(index) {
+function finishSong(addedAt) {
+  if (songActOk()) api('skip', { addedAt });
+}
+
+function deleteSong(zone, index, addedAt) {
+  if (songActOk()) api('delete', { zone, index, addedAt });
+}
+
+function acceptPending(index, addedAt) {
   const title = document.getElementById(`pending-title-${index}`)?.value.trim();
   const artist = document.getElementById(`pending-artist-${index}`)?.value.trim();
   if (!title) { showToast(t('dash.toast.enterTitleFirst'), true); return; }
-  api('accept-pending', { index, title, artist });
+  if (songActOk()) api('accept-pending', { index, title, artist, addedAt });
 }
 
-function pickCandidate(pendingIndex, candidateIndex) {
-  api('accept-pending', { index: pendingIndex, candidateIndex });
+function pickCandidate(pendingIndex, candidateIndex, addedAt) {
+  if (songActOk()) api('accept-pending', { index: pendingIndex, candidateIndex, addedAt });
 }
 
 // ── 🎭 情境點歌 (server/mood.js) ── Claude's pick for a viewer's mood waits here: the song, why (for you only)
@@ -2243,7 +2257,7 @@ function moodCardHtml(item, i) {
   const m = item.mood;
   const head = `<div class="pending-top"><span class="pending-original" title="${tHtml('dash.pending.viewerTyped', { text: m.text })}">🎭 ❝ ${esc(m.text || t('dash.mood.noText'))}</span></div>`
     + `<div class="pending-req">@${esc(item.requester)}</div>`;
-  const repick = `<button class="find-btn" onclick="moodRepick(${i})" title="${esc(t('dash.mood.repickTitle'))}"${m.state === 'thinking' ? ' disabled' : ''}>${esc(t('dash.mood.repick'))}</button>`;
+  const repick = `<button class="find-btn" onclick="moodRepick(${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.mood.repickTitle'))}"${m.state === 'thinking' ? ' disabled' : ''}>${esc(t('dash.mood.repick'))}</button>`;
   const refuse = `<button class="pending-del" onclick="deleteSong('pending',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.mood.refuseTitle'))}">✕</button>`;
   let body;
   if (m.state === 'thinking') {
@@ -2261,8 +2275,8 @@ function moodCardHtml(item, i) {
     body = `<div class="mood-song">${esc(item.title)}${item.artist ? ` <small>${esc(item.artist)}</small>` : ''}</div>${tags}`
       + (m.reason ? `<div class="mood-reason">💭 ${esc(m.reason)}</div>` : '')
       + `<div class="mood-line-label">${esc(t('dash.mood.lineLabel'))}</div>` + box('zh') + box('en')
-      + `<div class="pending-actions"><button class="accept-btn" onclick="moodSend(${i}, 'zh')">${esc(t('dash.mood.sendZh'))}</button>`
-      + `<button class="accept-btn" onclick="moodSend(${i}, 'en')">${esc(t('dash.mood.sendEn'))}</button>${repick}${refuse}</div>`;
+      + `<div class="pending-actions"><button class="accept-btn" onclick="moodSend(${i}, 'zh', ${JSON.stringify(item.addedAt ?? null)})">${esc(t('dash.mood.sendZh'))}</button>`
+      + `<button class="accept-btn" onclick="moodSend(${i}, 'en', ${JSON.stringify(item.addedAt ?? null)})">${esc(t('dash.mood.sendEn'))}</button>${repick}${refuse}</div>`;
   }
   return `<div class="pending-card mood-card" id="pending-card-${i}">${head}${body}</div>`;
 }
@@ -2280,16 +2294,17 @@ async function moodPost(url, body) {
   } catch (err) { showToast(err.message, true); return null; }
 }
 
-async function moodSend(i, lang) {
+async function moodSend(i, lang, addedAt) {
+  if (!songActOk()) return;
   const box = document.getElementById(`mood-line-${lang}-${i}`);
-  const out = await moodPost('/api/accept-pending', { index: i, moodLine: box ? box.value : undefined });
+  const out = await moodPost('/api/accept-pending', { index: i, moodLine: box ? box.value : undefined, addedAt });
   if (!out) return;
   if (out.posted === false) showToast(t('dash.mood.notPosted', { message: I18N.server(out, 'dash.toast.requestFailed') }), true);
   else showToast(t(out.posted ? 'dash.mood.sent' : 'dash.mood.queued'));
 }
 
-function moodRepick(i) {
-  moodPost('/api/mood/repick', { index: i });
+function moodRepick(i, addedAt) {
+  if (songActOk()) moodPost('/api/mood/repick', { index: i, addedAt });
 }
 
 // ── 🔍 Find: songs not on the sheet ────────────────────────────────────────────
@@ -3082,12 +3097,13 @@ async function copyTitle(title) {
   }
 }
 
-async function callRedraw(zone, index) {
+async function callRedraw(zone, index, addedAt) {
+  if (!songActOk()) return;
   try {
     const res = await fetch('/api/redraw', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ zone, index }),
+      body: JSON.stringify({ zone, index, addedAt }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));

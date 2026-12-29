@@ -436,11 +436,15 @@ app.post('/api/move', (req, res) => {
   res.json({ ok: true });
 });
 
+// addedAt sent with a click (T01 / N03): the song at that place now isn't the one it was pressed on
+const movedOn = (entry, addedAt) => addedAt != null && (!entry || entry.addedAt !== Number(addedAt));
+
 app.post('/api/accept-pending', async (req, res) => {
   const { index, title, artist, candidateIndex } = req.body;
   const ci = candidateIndex != null ? Number(candidateIndex) : null;
   // 🎭: the song Claude picked, and the line the streamer chose (中文 or English, as they left it) posted once it's queued
   const entry = getState().pending[index];
+  if (movedOn(entry, req.body.addedAt)) return res.status(409).json(message('songGone', {}, 'that song has already moved — the list is up to date now'));
   const picked = entry && entry.mood;
   if (picked && picked.state !== 'picked') return res.status(400).json(message('moodNotPicked', {}, 'No song picked yet.'));
   const line = picked ? String(req.body.moodLine ?? picked.lines?.zh ?? '').replace(/[\r\n]+/g, ' ').trim() : '';
@@ -488,6 +492,7 @@ app.post('/api/mood/tag', async (req, res) => {
 });
 app.post('/api/mood/repick', (req, res) => {
   const entry = getState().pending[Number(req.body?.index)];
+  if (movedOn(entry, req.body?.addedAt)) return res.status(409).json(message('songGone', {}, 'that song has already moved — the list is up to date now'));
   if (!entry || !entry.mood) return res.status(400).json({ error: 'invalid index' });
   if (entry.mood.state === 'thinking') return res.json({ ok: true });
   updatePending(entry, { title: '', artist: '', mood: { ...entry.mood, state: 'thinking', lines: null, reason: '', code: undefined, error: undefined } });
@@ -504,6 +509,7 @@ app.post('/api/redraw', (req, res) => {
   if (zone === 'nowPlaying') currentSong = state.nowPlaying;
   else if (zone === 'queue') currentSong = state.queue[index];
   else return res.status(400).json({ error: 'invalid zone' });
+  if (movedOn(currentSong, req.body.addedAt)) return res.status(409).json(message('songGone', {}, 'that song has already moved — the list is up to date now'));
   if (!currentSong) return res.status(400).json({ error: 'no song at that position' });
 
   // Exclude everything currently in the queue (including the song being replaced,
