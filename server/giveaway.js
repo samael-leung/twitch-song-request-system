@@ -449,6 +449,7 @@ async function finish(id) {
   g.endedAt = Date.now();
   if (stage.id === g.id && stage.show === 'panel') stage = { show: 'none', id: null, round: null }, sendStage();
   changed();
+  await queues.get(g.id);   // a ticket still being checked sees the end first (O09)
   await settleAll(g, 'done');
   console.log(`[giveaway] Finished "${g.name}": ${winnersOf(g).length} winners`);
   return view(g);
@@ -464,6 +465,7 @@ async function cancel(id) {
   if (stage.id === g.id) stage = { show: 'none', id: null, round: null }, sendStage();
   changed();
   if (g.method === 'tickets') await syncRewards(g);
+  await queues.get(g.id);   // a ticket still being checked is refunded, not entered (O09)
   await settleAll(g, 'refund');
   console.log(`[giveaway] Canceled "${g.name}": ${g.entries.length} entries refunded`);
   return view(g);
@@ -480,11 +482,29 @@ async function settleAll(g, action) {
       console.error('[giveaway] Could not settle a ticket:', err.message);
     }
   }
+  const left = [];
   for (const u of g.unchecked) {   // never checked: refunded, whatever the end
-    try { await deps.settle(u.rewardId, u.redemptionId, 'refund'); } catch {}
+    try { await deps.settle(u.rewardId, u.redemptionId, 'refund'); } catch (err) {
+      if (err.messageCode === 'redemptionHandled') continue;
+      left.push(u);
+      failed++;
+    }
   }
-  g.unchecked = [];
+  g.unchecked = left;
   g.settleFailed = failed;
+  changed();
+}
+
+// T05: what's left to settle on Twitch (a refund or done that failed); tried again on catch-up
+const unsettled = (g) => g.method === 'tickets'
+  && (g.refused.some(r => r.refundFailed) || (['done', 'canceled'].includes(g.state) && (g.unchecked.length || g.entries.some(e => !e.settled))));
+
+async function retryRefused(g) {
+  for (const r of g.refused.filter(x => x.refundFailed)) {
+    try { await deps.settle(r.rewardId, r.redemptionId, 'refund'); delete r.refundFailed; } catch (err) {
+      if (err.messageCode === 'redemptionHandled') delete r.refundFailed;
+    }
+  }
   changed();
 }
 
@@ -492,6 +512,9 @@ async function settleAll(g, action) {
 async function deleteRewards(id) {
   const g = find(id);
   if (!['done', 'canceled'].includes(g.state)) throw bad('Finish or cancel the giveaway first.', {}, 'giveawayStillOn');
+  if (unsettled(g)) {
+    throw bad('Some tickets aren\'t refunded or marked on Twitch yet: press ↻ Try again first.', {}, 'giveawayUnsettled');
+  }
   for (const t of g.tickets) {
     if (!t.rewardId) continue;
     try { await deps.deleteReward(t.rewardId); t.rewardId = ''; t.deleted = true; } catch (err) {
@@ -541,7 +564,15 @@ async function takeTicket(g, t, event) {
   const refuse = async (why, params) => {
     g.refused.push({ redemptionId: event.id, rewardId: t.rewardId, ticket: t.id, ...who, at, why });
     changed();
-    try { await deps.settle(t.rewardId, event.id, 'refund'); } catch (err) { console.error('[giveaway] Could not refund a ticket:', err.message); }
+    const r = g.refused.at(-1);
+    try { await deps.settle(t.rewardId, event.id, 'refund'); } catch (err) {
+      if (err.messageCode !== 'redemptionHandled') {
+        r.refundFailed = true;   // tried again on catch-up (T05); chat isn't told it was refunded
+        changed();
+        console.error('[giveaway] Could not refund a ticket (tried again later):', err.message);
+        return;
+      }
+    }
     post(say('refused.' + why, { name: who.name, ticket: t.name, ...params }));
     console.log(`[giveaway] Refunded "${t.name}" for ${who.name}: ${why}`);
   };
@@ -561,6 +592,8 @@ async function takeTicket(g, t, event) {
     console.error(`[giveaway] Could not check ${who.name}'s ticket (tried again later):`, err.message);
     return;
   }
+  const stillIn = collecting(g) || (['closed', 'drawing'].includes(g.state) && g.closedAt && at <= g.closedAt);
+  if (!stillIn) return refuse('closed');   // ended while Twitch was asked (O09)
   if (!t.groups.some(x => groups.has(x))) return refuse('groups', { groups: t.groups.map(x => say('group.' + x)).join(say('groupSep')) });
   const text = clean(event.user_input, TEXT_MAX);   // a ticket that asks for text (askText)
   g.entries.push({ id: newId('e'), ...who, ticket: t.id, rewardId: t.rewardId, redemptionId: event.id, groups: [...groups], at, ...(text ? { text } : {}) });
@@ -571,6 +604,11 @@ async function takeTicket(g, t, event) {
 // couldn't be checked: on start and after reconnecting
 async function catchUp() {
   await autoClose();
+  for (const g of data.giveaways.filter(unsettled)) {
+    await retryRefused(g);
+    if (g.state === 'done') await settleAll(g, 'done');
+    else if (g.state === 'canceled') await settleAll(g, 'refund');
+  }
   for (const g of data.giveaways) {
     if (g.method !== 'tickets' || !['open', 'closed', 'drawing'].includes(g.state)) continue;
     const retry = g.unchecked.map(u => u.redemptionId);
@@ -1462,6 +1500,7 @@ function view(g) {
   });
   return {
     ...g, tickets, prizes, people: countPeople(g), refusedCount: g.refused.length,
+    refundsLeft: g.refused.filter(r => r.refundFailed).length,   // refused tickets Twitch didn't refund yet (T05)
     entries: g.entries, refused: g.refused.slice(-50), rounds: g.rounds, cups: cupsOf(g),
   };
 }

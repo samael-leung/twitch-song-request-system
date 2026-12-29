@@ -179,6 +179,7 @@ vtuber-song-queue/
 ├── ending-credits.json       ← when !endingtk last ran
 ├── reward-takeovers.json     ← rewards handed over to the app (🎟️ Rewards tab)
 ├── stream-session.json       ← when the stream last went live (Chat tab, what to announce)
+├── twitch-heard.json         ← when Twitch was last heard from (redemptions made while the app was closed)
 ├── stream-modes.json         ← 🎛 modes
 ├── animations.json           ← 🎞️ animations: 🔔 alerts, 🎟️ reward effects and your own
 ├── alerts.json               ← 🔔 alert settings before 2026.12-3 (read once, kept)

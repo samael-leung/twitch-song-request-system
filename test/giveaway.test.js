@@ -17,10 +17,14 @@ function setup({ live = true, groups = {} } = {}) {
   };
   gv.init({
     groupsOf: async (userId, needed) => {
+      if (fake.groupsWait) await fake.groupsWait;
       if (fake.failCheck) throw Object.assign(new Error('Twitch is down'), { messageCode: 'giveawayCheckFailed' });
       return new Set((fake.groups[userId] || []).filter(x => needed.has(x)));
     },
-    settle: async (rewardId, id, action) => { fake.settled.push([id, action]); },
+    settle: async (rewardId, id, action) => {
+      if (fake.failSettle > 0) { fake.failSettle--; throw new Error('Twitch 503'); }
+      fake.settled.push([id, action]);
+    },
     createReward: async ({ title, cost, paused, prompt, textRequired }) => { const id = 'rw' + fake.nextReward++; fake.rewards.push({ id, title, cost, prompt, textRequired }); fake.paused[id] = paused; return { id, title }; },
     setPaused: async (id, paused) => { fake.paused[id] = paused; },
     deleteReward: async (id) => { fake.rewards = fake.rewards.filter(r => r.id !== id); },
@@ -440,3 +444,50 @@ test('🧪 dry run: one prize with the entries as they are, in the preview only;
   assert.deepStrictEqual([dry().on, previewStage().show], [false, 'none']);
   await assert.rejects(gv.dryStep({}), { messageCode: 'giveawayNoDryRun' });
 });
+
+// T05: a refund that failed while canceling is tried again later; each ticket is refunded exactly once,
+// and the rewards can't be deleted while some are left (deleting a reward completes what's waiting)
+test('cancel: refunds that failed are tried again on catch-up, each exactly once', async () => {
+  setup({ groups: { u1: ['follower'], u2: ['follower'], u3: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  for (const [n, u] of [[1, 'u1'], [2, 'u2'], [3, 'u3']]) gv.onRedemption(redeem(all.rewardId, n, u));
+  await settle(g);
+  fake.failSettle = 1;                     // Twitch fails on the first refund
+  await gv.cancel(g.id);
+  assert.strictEqual(get(g.id).settleFailed, 1);
+  await assert.rejects(gv.deleteRewards(g.id), { messageCode: 'giveawayUnsettled' });
+  await gv.catchUp();
+  const refunds = fake.settled.filter(([, a]) => a === 'refund').map(([id]) => id).sort();
+  assert.deepStrictEqual(refunds, ['red1', 'red2', 'red3']);
+  assert.strictEqual(get(g.id).settleFailed, 0);
+  await gv.deleteRewards(g.id);
+});
+
+test('a refused ticket whose refund failed: no "refunded" line in chat, refunded on catch-up', async () => {
+  setup({ groups: { u1: ['follower'] } });
+  const { g, top } = await ticketGiveaway();   // T3／VIP only: u1 is refused
+  fake.failSettle = 1;
+  gv.onRedemption(redeem(top.rewardId, 1, 'u1'));
+  await settle(g);
+  assert.strictEqual(fake.said.length, 0, 'not told it was refunded');
+  await gv.catchUp();
+  assert.deepStrictEqual(fake.settled, [['red1', 'refund']]);
+  await gv.catchUp();
+  assert.strictEqual(fake.settled.length, 1, 'once');
+});
+
+// O09: a ticket still being checked when the giveaway is canceled is refunded, not added to it
+test('canceled while a ticket is being checked: that ticket is refunded', async () => {
+  setup({ groups: { u1: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  let go; fake.groupsWait = new Promise(r => { go = r; });
+  gv.onRedemption(redeem(all.rewardId, 1, 'u1'));
+  await new Promise(r => setImmediate(r));
+  const canceling = gv.cancel(g.id);
+  go();
+  await canceling;
+  await settle(g);
+  assert.strictEqual(get(g.id).entries.length, 0);
+  assert.deepStrictEqual(fake.settled, [['red1', 'refund']]);
+});
+

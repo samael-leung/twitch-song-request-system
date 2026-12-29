@@ -183,6 +183,9 @@ async function start({ limit } = {}) {
 
 function runHelper(python, root, todo) {
   child = childProcess.spawn(python, [HELPER, root], { cwd: ROOT, windowsHide: true });
+  // Stop (or the helper ending) while the list is still being written breaks the pipe (write EOF / EPIPE):
+  // without a listener that error would end the whole server (T09). 'close' reports how the search ended.
+  child.stdin.on('error', err => console.warn('[links] Helper input closed early:', err.code || err.message));
   let buf = '';
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', chunk => {
@@ -214,6 +217,7 @@ function onHelperLine(line, todo) {
   try { msg = JSON.parse(line); } catch { return; }
   if (msg.fatal) { setJobError(new Error(msg.fatal)); return; }
   if (msg.ready) {
+    if (!child) return;   // stopped meanwhile
     child.stdin.write(todo.map(r => JSON.stringify({ key: rowKey(r.tab, r.title, r.artist), title: r.title, artist: r.artist })).join('\n') + '\n');
     child.stdin.end();
     job.current = todo[0] ? todo[0].title : '';
@@ -410,6 +414,7 @@ async function searchOne(title, artist) {
   const { root, python } = await leihuPython();
   return new Promise((resolve, reject) => {
     const proc = childProcess.spawn(python, [HELPER, root], { cwd: ROOT, windowsHide: true });
+    proc.stdin.on('error', () => {});   // a broken pipe ends in 'close' below, not a server crash (T09)
     const timer = setTimeout(() => proc.kill(), IDENTIFY_TIMEOUT_MS);
     let buf = '';
     let stderr = '';

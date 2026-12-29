@@ -5,7 +5,11 @@ const assert = require('node:assert');
 const path = require('path');
 const { EventEmitter } = require('events');
 
+// When Twitch was last heard from (T03) goes to a temp file, never the real twitch-heard.json
+const heardDir = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'twitch-heard-'));
+test.after(() => require('fs').rmSync(heardDir, { recursive: true, force: true }));
 Object.assign(process.env, {
+  TWITCH_HEARD_FILE: require('path').join(heardDir, 'twitch-heard.json'),
   TWITCH_CLIENT_ID: 'client', TWITCH_USER_ACCESS_TOKEN: 'token', TWITCH_BROADCASTER_ID: '1',
   TWITCH_USER_TOKEN_EXPIRES_AT: String(Date.now() + 24 * 3600000),
 });

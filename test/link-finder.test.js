@@ -66,13 +66,15 @@ stubModule('queue.js', { getState: () => ({ nowPlaying: null, queue: [] }) });
 // Fake tools/find-videos.py: answers each song it is sent with `results[title]`.
 let sent = [];
 const results = {};
+const children = [];
 const spawnMock = test.mock.method(childProcess, 'spawn', () => {
   const child = new EventEmitter();
   child.stdout = new EventEmitter();
   child.stdout.setEncoding = () => {};
   child.stderr = new EventEmitter();
   let input = '';
-  child.stdin = {
+  children.push(child);
+  child.stdin = Object.assign(new EventEmitter(), {
     write: s => { input += s; },
     end: () => setImmediate(() => {
       for (const line of input.trim().split('\n')) {
@@ -82,7 +84,7 @@ const spawnMock = test.mock.method(childProcess, 'spawn', () => {
       }
       child.emit('close', 0);
     }),
-  };
+  });
   child.kill = () => child.emit('close', 0);
   setImmediate(() => child.stdout.emit('data', '{"ready": true}\n'));
   return child;
@@ -340,4 +342,15 @@ test("Leihu's Python: packaged app first, then a source install's .venv; LEIHU_P
 test.after(() => {
   spawnMock.mock.restore();
   fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+// T09: Stop while the song list is still being written to the helper: the pipe breaks (write EOF / EPIPE).
+// That error must not take the whole server down.
+test('a broken pipe to the helper (Stop mid-write) does not crash the server', async () => {
+  sheet = { '國語': [['title', 'artist', 'YTLink'], ['e', 'x', '']] };
+  children.length = 0;
+  await F.start();
+  await waitForJob();
+  assert.ok(children.length >= 1);
+  for (const c of children) assert.doesNotThrow(() => c.stdin.emit('error', Object.assign(new Error('write EOF'), { code: 'EOF' })));
 });

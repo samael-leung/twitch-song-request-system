@@ -433,6 +433,9 @@ function show(p, still, hidden = false) {
   else if (video) { video.muted = true; video.loop = true; video.play().catch(() => {}); }
   if (s.sound && !still) start(s.sound === '@chime' ? chime(p.event.kind, s.words === 'alertBig', volume) : Loudness.sound(media(s.sound)));
   if (waitsForSound) timers.push(setTimeout(done, (waiting ? LONGEST : SHOW_SECONDS) * 1000));
+  // Shown again without its sound (this page reloaded, or the animation was edited): nothing will end, so it
+  // leaves after SHOW_SECONDS instead of the server's 70 s fallback (T21)
+  else if (still && s.timed && !s.seconds) timers.push(setTimeout(done, SHOW_SECONDS * 1000));
 }
 
 function onState(p) {

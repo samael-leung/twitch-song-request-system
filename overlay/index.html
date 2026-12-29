@@ -350,9 +350,13 @@ function renderState(stateMsg) {
   resetTicker('played', document.getElementById('played-list'), pInner);
 }
 
+// Each reset is a new run (t.run): the last run's pending start, frames and loop stop, so two quick redraws
+// (or a reload) can't leave a loop scrolling a list that no longer needs it (T10).
 function resetTicker(key, container, inner) {
   const t = tickers[key];
+  const run = t.run = (t.run || 0) + 1;
   if (t.raf) { cancelAnimationFrame(t.raf); t.raf = null; }
+  clearTimeout(t.startTimer);
 
   // Remove clones from any previous run
   inner.querySelectorAll('[data-clone]').forEach(el => el.remove());
@@ -365,7 +369,7 @@ function resetTicker(key, container, inner) {
   inner.style.transform = 'translateY(0)';
 
   requestAnimationFrame(() => {
-    if (inner.scrollHeight <= container.clientHeight) return;
+    if (t.run !== run || inner.scrollHeight <= container.clientHeight) return;
 
     // Duplicate all items — seamless loop: when we've scrolled one copy,
     // wrap offset back to 0; the clone looks identical so there's no jump.
@@ -376,9 +380,10 @@ function resetTicker(key, container, inner) {
     });
 
     requestAnimationFrame(() => {
+      if (t.run !== run) return;
       const firstClone = inner.querySelector('[data-clone]');
       t.loopAt = firstClone ? firstClone.offsetTop : 0;
-      setTimeout(() => startTicker(key), 2000);
+      t.startTimer = setTimeout(() => { if (t.run === run) startTicker(key); }, 2000);
     });
   });
 }
@@ -386,7 +391,10 @@ function resetTicker(key, container, inner) {
 function startTicker(key) {
   const t = tickers[key];
   if (!t.el || !t.inner || !t.loopAt) return;
+  if (t.raf) cancelAnimationFrame(t.raf);
+  const run = t.run;
   function step(timestamp) {
+    if (t.run !== run || !t.loopAt) { t.raf = null; return; }
     if (!t.lastTime) t.lastTime = timestamp;
     const delta = (timestamp - t.lastTime) / 1000;
     t.lastTime = timestamp;

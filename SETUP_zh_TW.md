@@ -177,6 +177,7 @@ vtuber-song-queue/
 ├── ending-credits.json         ← 上次執行 !endingtk 的時間
 ├── reward-takeovers.json       ← 交給點歌系統管理的兌換項目（🎟️ 兌換分頁）
 ├── stream-session.json         ← 上次開台的時間（聊天室分頁的要宣讀標示）
+├── twitch-heard.json           ← 上次收到 Twitch 訊息的時間（補收程式關閉時的兌換）
 ├── stream-modes.json           ← 🎛 模式
 ├── animations.json             ← 🎞️ 動畫：🔔 通知、🎟️ 兌換特效和自己做的
 ├── alerts.json                 ← 2026.12-3 以前的 🔔 通知設定（讀一次，保留著）

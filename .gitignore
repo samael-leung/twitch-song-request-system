@@ -24,6 +24,7 @@ logs/
 ending-credits.json
 reward-takeovers.json
 stream-session.json
+twitch-heard.json
 raids.json
 raids.json.tmp
 stream-modes.json

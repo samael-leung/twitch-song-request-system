@@ -6,6 +6,7 @@ const router = express.Router();
 const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
+const envFile = require('./env-file');
 const { google } = require('googleapis');
 const { ensureFreshToken, reconnect: reconnectTwitch } = require('./twitch');
 const { message } = require('./messages');
@@ -17,16 +18,10 @@ const CREDS_PATH = path.join(__dirname, '..', 'google-credentials.json');
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+// Read and written the way dotenv (server start) reads it: values with "#" or quotes are quoted (env-file.js)
 function readEnv() {
   if (!fs.existsSync(ENV_PATH)) return {};
-  let content = fs.readFileSync(ENV_PATH, { encoding: 'utf8' });
-  if (content.charCodeAt(0) === 0xFEFF) content = content.slice(1);
-  const result = {};
-  for (const line of content.split('\n')) {
-    const m = line.match(/^([^#=]+)=(.*)$/);
-    if (m) result[m[1].trim()] = m[2].trim();
-  }
-  return result;
+  return envFile.parse(fs.readFileSync(ENV_PATH, { encoding: 'utf8' }));
 }
 
 function writeEnvValues(values) {
@@ -35,18 +30,10 @@ function writeEnvValues(values) {
     : '';
   if (content.charCodeAt(0) === 0xFEFF) content = content.slice(1);
 
-  // A line break in a value would smuggle extra lines into .env.
+  // Every value checked first (a line break would smuggle extra lines into .env), then all written
+  for (const [key, value] of Object.entries(values)) envFile.envLine(key, value);
   for (const [key, value] of Object.entries(values)) {
-    if (/[\r\n]/.test(String(value))) throw new Error(`Invalid value for ${key}: line breaks are not allowed`);
-  }
-
-  for (const [key, value] of Object.entries(values)) {
-    if (new RegExp(`^${key}=`, 'm').test(content)) {
-      // Function replacer: a "$" in the value must not be read as a regex back-reference.
-      content = content.replace(new RegExp(`^${key}=.*$`, 'm'), () => `${key}=${value}`);
-    } else {
-      content += (content.endsWith('\n') ? '' : '\n') + `${key}=${value}\n`;
-    }
+    content = envFile.setLine(content, key, value);
     process.env[key] = value;
   }
   fs.writeFileSync(ENV_PATH, content, { encoding: 'utf8' });

@@ -23,6 +23,11 @@ const TITLE_MAX = 45;   // Twitch's limit
 const ACTIONS = { done: 'FULFILLED', refund: 'CANCELED' };
 
 let manageable = { ids: new Set(), at: 0 };
+let onFailed = () => {};   // settle() gave up: index.js tells the dashboard
+// O02: waits before trying a status change again, after a network error, a timeout, a 5xx or a 429
+const RETRY_WAITS_MS = [2000, 5000];
+const passing = err => !err.response || err.response.status >= 500 || err.response.status === 429;
+const wait = ms => new Promise(r => setTimeout(r, ms));
 let channel = '';   // the broadcaster's login, for links to Twitch's pages
 
 async function helix() {
@@ -55,6 +60,7 @@ async function manageableIds(force = false) {
     manageable = { ids: new Set(data.data.map(r => r.id)), at: Date.now() };
   } catch (err) {
     console.error('[redemptions] Could not check which rewards the app manages:', err.response?.data?.message || err.message);
+    if (!manageable.at) throw err;   // never asked Twitch yet: don't answer "none" (O02)
   }
   return manageable.ids;
 }
@@ -77,7 +83,18 @@ async function channelLogin() {
 }
 
 // Done (FULFILLED) or refunded (CANCELED). Twitch takes it only while the redemption is waiting.
+// A Twitch hiccup (network, timeout, 5xx, 429) is tried again twice (O02).
 async function setStatus(rewardId, id, action) {
+  for (let i = 0; ; i++) {
+    try { return await setStatusOnce(rewardId, id, action); } catch (err) {
+      if (err.messageCode || !passing(err) || i >= RETRY_WAITS_MS.length) throw err;
+      console.warn(`[redemptions] Twitch hiccup marking ${id} (${err.response?.status || err.code || err.message}), trying again`);
+      await wait(RETRY_WAITS_MS[i]);
+    }
+  }
+}
+
+async function setStatusOnce(rewardId, id, action) {
   const status = ACTIONS[action] || action;
   if (!Object.values(ACTIONS).includes(status)) throw new Error(`unknown action ${action}`);
   if (!(await manageableIds()).has(rewardId)) {
@@ -106,8 +123,10 @@ function settle({ id, rewardId }, action) {
     .catch(err => {
       if (err.messageCode === 'redemptionNotManageable' || err.messageCode === 'redemptionHandled') return;
       console.warn(`[redemptions] Could not mark redemption ${id} ${action}:`, err.response?.data?.message || err.message);
+      try { onFailed({ id, rewardId, action }); } catch {}
     });
 }
+const setFailureHandler = fn => { onFailed = fn; };
 
 // ── Taking over a reward made on Twitch ─────────────────────────────────────
 
@@ -379,7 +398,9 @@ function originalsOf(ids) {
 // `since` (ms). → events in EventSub's shape, oldest first; index.js hands them on like any other
 async function missedSince(since) {
   const found = [];
-  for (const rewardId of await manageableIds()) {
+  let ids;
+  try { ids = await manageableIds(); } catch { return found; }   // Twitch still out of reach: nothing to fetch yet
+  for (const rewardId of ids) {
     try {
       const { data } = await axios.get(`${API}/redemptions`, {
         ...await helix(),
@@ -418,7 +439,7 @@ function songRewardIds() {
 }
 
 module.exports = {
-  manageableIds, channelLogin, setStatus, settle, listRewards, newRewardBody, createReward,
+  manageableIds, channelLogin, setStatus, settle, setFailureHandler, listRewards, newRewardBody, createReward,
   startTakeover, finishTakeover, cancelTakeover, onRewardRemoved, originalsOf, songRewardIds, copyOf, tempTitle,
   missedSince, missedFrom, setRewardPaused, deleteReward, unfulfilledOf, manageableRewards, editRewardBody, editReward,
 };

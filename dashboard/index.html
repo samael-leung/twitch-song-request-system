@@ -1964,6 +1964,7 @@ function connect() {
       else if (m.type === 'ending-raid') onEndingRaid(m);
       else if (m.type === 'raid-suggest') openRaidSuggest(m);   // chat is saying good night
       else if (m.type === 'settings') applyLook(m);
+      else if (m.type === 'redeem-failed') showToast(t(m.action === 'refund' ? 'dash.toast.refundFailed' : 'dash.toast.doneFailed'), true, 8000);   // O02
     } catch(_){}
   };
 }
@@ -1982,7 +1983,7 @@ function render() {
     npBadge.textContent = '♪';
     npContainer.innerHTML = `
       <div class="now-playing-card" draggable="true"
-           ondragstart="onDragStart(event,'nowPlaying',0)"
+           ondragstart="onDragStart(event,'nowPlaying',0,${JSON.stringify(nowPlaying.addedAt ?? null)})"
            ondragend="onDragEnd(event)">
         <div class="drag-handle"><span></span><span></span><span></span></div>
         <div class="song-info">
@@ -2002,8 +2003,8 @@ function render() {
         ${nowPlaying.key != null && nowPlaying.key !== '' ? `<span class="key-badge">${nowPlaying.key >= 0 ? '+' : ''}${esc(nowPlaying.key)}</span>` : ''}
         <button class="copy-btn" onclick="copyTitle('${esc(nowPlaying.title)}')" title="${esc(t('dash.card.copy'))}">⧉</button>
         ${nowPlaying.isRandom ? `<button class="redraw-btn" onclick="callRedraw('nowPlaying',0)" title="${esc(t('dash.card.redraw'))}">🎲</button>` : ''}
-        <button class="finish-btn" onclick="api('skip')" title="${esc(t('dash.card.finishedTitle'))}">${esc(t('dash.card.finished'))}</button>
-        <button class="del-btn" onclick="deleteSong('nowPlaying',0)" title="${esc(t('dash.card.remove'))}">✕</button>
+        <button class="finish-btn" onclick="api('skip', {addedAt: ${JSON.stringify(nowPlaying.addedAt ?? null)}})" title="${esc(t('dash.card.finishedTitle'))}">${esc(t('dash.card.finished'))}</button>
+        <button class="del-btn" onclick="deleteSong('nowPlaying',0,${JSON.stringify(nowPlaying.addedAt ?? null)})" title="${esc(t('dash.card.remove'))}">✕</button>
       </div>`;
   } else {
     npEmpty.style.display = 'block';
@@ -2016,7 +2017,7 @@ function render() {
   document.getElementById('queue-empty').style.display = queue.length === 0 ? 'block' : 'none';
   document.getElementById('queue-list').innerHTML = queue.map((item, i) => `
     <div class="song-card" draggable="true"
-         ondragstart="onDragStart(event,'queue',${i})"
+         ondragstart="onDragStart(event,'queue',${i},${JSON.stringify(item.addedAt ?? null)})"
          ondragend="onDragEnd(event)"
          ondragover="onCardDragOver(event,${i},'zone-queue')"
          id="queue-card-${i}">
@@ -2035,7 +2036,7 @@ function render() {
       ${item.key != null && item.key !== '' ? `<span class="key-badge">${item.key >= 0 ? '+' : ''}${esc(item.key)}</span>` : ''}
       <button class="copy-btn" onclick="copyTitle('${esc(item.title)}')" title="${esc(t('dash.card.copy'))}">⧉</button>
       ${item.isRandom ? `<button class="redraw-btn" onclick="callRedraw('queue',${i})" title="${esc(t('dash.card.redraw'))}">🎲</button>` : ''}
-      <button class="del-btn" onclick="deleteSong('queue',${i})" title="${esc(t('dash.card.remove'))}">✕</button>
+      <button class="del-btn" onclick="deleteSong('queue',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.card.remove'))}">✕</button>
     </div>`).join('');
 
   // Played
@@ -2043,7 +2044,7 @@ function render() {
   document.getElementById('played-empty').style.display = played.length === 0 ? 'block' : 'none';
   document.getElementById('played-list').innerHTML = played.map((item, i) => `
     <div class="song-card played-card" draggable="true"
-         ondragstart="onDragStart(event,'played',${i})"
+         ondragstart="onDragStart(event,'played',${i},${JSON.stringify(item.addedAt ?? null)})"
          ondragend="onDragEnd(event)"
          ondragover="onCardDragOver(event,${i},'zone-played')"
          id="played-card-${i}">
@@ -2060,7 +2061,7 @@ function render() {
       </div>
       ${item.key != null && item.key !== '' ? `<span class="key-badge">${item.key >= 0 ? '+' : ''}${esc(item.key)}</span>` : ''}
       <button class="copy-btn" onclick="copyTitle('${esc(item.title)}')" title="${esc(t('dash.card.copy'))}">⧉</button>
-      <button class="del-btn" onclick="deleteSong('played',${i})" title="${esc(t('dash.card.remove'))}">✕</button>
+      <button class="del-btn" onclick="deleteSong('played',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.card.remove'))}">✕</button>
     </div>`).join('');
 
   // Pending
@@ -2096,7 +2097,7 @@ function render() {
         <div class="pending-req">@${esc(item.requester)}</div>
         <div class="pending-candidates">${candidatesHtml}</div>
         <div class="pending-actions">
-          <button class="pending-del" style="width:auto;padding:4px 10px;" onclick="deleteSong('pending',${i})" title="${esc(t('dash.pending.dismissTitle'))}">${esc(t('dash.pending.dismiss'))}</button>
+          <button class="pending-del" style="width:auto;padding:4px 10px;" onclick="deleteSong('pending',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.pending.dismissTitle'))}">${esc(t('dash.pending.dismiss'))}</button>
         </div>
       </div>`;
     }
@@ -2121,7 +2122,7 @@ function render() {
         <button class="accept-btn" onclick="acceptPending(${i})">${esc(t('dash.pending.accept'))}</button>
         <button class="find-btn" onclick="findPending(${i})" title="${esc(t('dash.pending.findTitle'))}"
                 ${item.found && item.found.state === 'searching' ? 'disabled' : ''}>${esc(t('dash.pending.find'))}</button>
-        <button class="pending-del" onclick="deleteSong('pending',${i})" title="${esc(t('dash.pending.dismissTitle'))}">✕</button>
+        <button class="pending-del" onclick="deleteSong('pending',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.pending.dismissTitle'))}">✕</button>
       </div>
     </div>`;
   }).join('');
@@ -2130,8 +2131,8 @@ function render() {
 }
 
 // ── Drag & Drop ────────────────────────────────────────────────────────────────
-function onDragStart(e, zone, index) {
-  dragging = { zone, index };
+function onDragStart(e, zone, index, addedAt) {
+  dragging = { zone, index, addedAt };
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('text/plain', `${zone}:${index}`);
   setTimeout(() => e.target.classList.add('dragging'), 0);
@@ -2211,12 +2212,13 @@ function onDrop(e, toIndex) {
   // Skip no-op
   if (dragging.zone === toZone && dragging.index === finalIndex) return;
 
-  api('move', { fromZone: dragging.zone, fromIndex: dragging.index, toZone, toIndex: finalIndex });
+  // addedAt: if the list moved while dragging, the server refuses instead of moving another song (O16)
+  api('move', { fromZone: dragging.zone, fromIndex: dragging.index, toZone, toIndex: finalIndex, addedAt: dragging.addedAt });
 }
 
 // ── Actions ────────────────────────────────────────────────────────────────────
-function deleteSong(zone, index) {
-  api('delete', { zone, index });
+function deleteSong(zone, index, addedAt) {
+  api('delete', { zone, index, addedAt });
 }
 
 function acceptPending(index) {
@@ -2242,7 +2244,7 @@ function moodCardHtml(item, i) {
   const head = `<div class="pending-top"><span class="pending-original" title="${tHtml('dash.pending.viewerTyped', { text: m.text })}">🎭 ❝ ${esc(m.text || t('dash.mood.noText'))}</span></div>`
     + `<div class="pending-req">@${esc(item.requester)}</div>`;
   const repick = `<button class="find-btn" onclick="moodRepick(${i})" title="${esc(t('dash.mood.repickTitle'))}"${m.state === 'thinking' ? ' disabled' : ''}>${esc(t('dash.mood.repick'))}</button>`;
-  const refuse = `<button class="pending-del" onclick="deleteSong('pending',${i})" title="${esc(t('dash.mood.refuseTitle'))}">✕</button>`;
+  const refuse = `<button class="pending-del" onclick="deleteSong('pending',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.mood.refuseTitle'))}">✕</button>`;
   let body;
   if (m.state === 'thinking') {
     body = `<div class="mood-state">${esc(t('dash.mood.thinking'))}</div><div class="pending-actions">${repick}${refuse}</div>`;
@@ -6099,7 +6101,9 @@ function gvCard(g) {
   if (g.unchecked.length) {
     body += `<div class="reward-warn">${esc(t('dash.gv.unchecked', { n: g.unchecked.length }))} <button class="btn" type="button" data-gv="catch-up">${esc(t('dash.gv.checkAgain'))}</button></div>`;
   }
-  if (g.settleFailed) body += `<div class="reward-warn">${esc(t('dash.gv.settleFailed', { n: g.settleFailed }))}</div>`;
+  if (g.settleFailed || g.refundsLeft) {   // T05: refunds / dones Twitch didn't take yet; ↻ tries them again
+    body += `<div class="reward-warn">${esc(t('dash.gv.settleFailed', { n: (g.settleFailed || 0) + (g.refundsLeft || 0) }))} <button class="btn" type="button" data-gv="catch-up">${esc(t('dash.gv.tryAgain'))}</button></div>`;
+  }
   if (g.state !== 'draft') {
     const tname = (id) => id === 'keyword' ? g.keyword.text : (g.tickets.find(x => x.id === id) || {}).name || '';
     const rows = gvSorted(g).map(e => `<div data-entry="${esc(e.id)}">`

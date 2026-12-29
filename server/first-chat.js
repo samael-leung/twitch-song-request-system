@@ -63,10 +63,14 @@ function open() {
 }
 
 // `getLogin` resolves the channel's login; `handler(messageId)` gets each first message
+let loginRetry = null;
 async function start(getLogin, handler) {
   onFirst = handler || onFirst;
-  const name = String(await getLogin() || '').toLowerCase();
-  if (!name) return;
+  clearTimeout(loginRetry);
+  loginRetry = null;
+  const name = String(await getLogin().catch(() => '') || '').toLowerCase();
+  // T04: Twitch not reachable yet (no network at start): ask again in a while
+  if (!name) { loginRetry = setTimeout(() => start(getLogin).catch(() => {}), retryMs); retryMs = Math.min(retryMs * 2, RETRY_MAX_MS); return; }
   if (name !== login && ws) { login = name; ws.close(); return; }   // reopens on the new channel
   login = name;
   open();

@@ -9,6 +9,78 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 ---
 
+## 2026.12-5 — unreleased
+
+### 繁體中文
+
+#### ⚠ 需要動手
+
+- 在 OBS 裡**重新整理**點歌歌單和動畫（通知、兌換特效、自己做的動畫）的瀏覽器來源。
+
+#### 修正
+
+- **連點兩下「✓ 唱完了」或 ✕，下一首也被處理**：按 ✓ 會把還沒唱的下一首也算唱完（兌換被標成完成），按 ✕ 會連下一首一起移除並退點。
+  現在每個按鈕和拖曳都指定那一首，第二下不會動到別首；拖曳途中清單變了，也不會移到別首。
+- **名稱有「#」時，重新啟動後所有 🎲 隨機點歌都失效**：兌換項目或分頁名稱有「#」（例如「隨機點歌 #1」），存進設定時「#」後面會被當成註解，
+  重新啟動後 🎲 不出歌也不退點，再設一次 🎲 還會清掉其他 🎲。欄位名稱、OBS 密碼裡的「#」也一樣。現在這些設定會原封不動保留。
+  之前因為這樣壞掉的 🎲，要在「🎟️ 兌換」重新設定一次。
+- **啟動時網路還沒連上，Twitch 就不會再連**：電腦剛開機、網路還沒好就啟動程式時，兌換、聊天室、指令、追隨全部沒反應，要重新啟動才會好。
+  現在會每 5 秒再試一次，網路好了就自己連上。
+- **🎁 取消抽獎時 Twitch 出錯，剩下的抽獎券就不會退**：退點途中 Twitch 出錯或斷線，之後沒有任何方式能再退；被拒收的抽獎券退點失敗時，聊天室仍說已經退還。
+  現在沒退成的會在程式重新啟動、重新連上 Twitch，或按「**↻ 再試一次**」時再試，每張剛好退一次；退成功才在聊天室說。全部退完之前不能刪除抽獎券的兌換項目。
+  觀眾剛買抽獎券、還在確認身分時按取消，那張也會退還（之前會留在已取消的抽獎裡）。
+- **退點時 Twitch 剛好出錯，就沒退**：移除歌曲（✕）等退點遇到 Twitch 暫時出錯時只試一次。現在會再試兩次；還是不行，控制台會跳出提示，
+  可以到「💬 聊天室 → 待處理兌換」自己退。
+- **找 YouTube 連結途中按「停止」，整個程式當掉**：歌單有幾百首還沒有連結時，搜尋途中按停止會讓程式直接結束，控制台、OBS 歌單、兌換全部中斷。現在只會停止搜尋。
+- **OBS 歌單的待唱清單捲出畫面，變成一片空白**：待唱 6 首以上、短時間內連續有人點歌後，唱到剩 5 首以內時，清單會一直往上捲走，只剩「5 首等待中」。現在會停在原位顯示。
+- **🎞️ 動畫播放中按「⏸ 暫停」沒有用**：有固定秒數的特效正在播時按暫停，排隊的（連暫停之後才兌換的）還是全部播完，兌換也都標成完成；播放中改秒數或圖片，排隊的也還用舊設定。
+  現在播完目前這個就停，其他的等著；改過的設定馬上生效。
+- **🎞️ 特效播放中 OBS 重新載入，畫面最多卡 70 秒**：設成「音效結束時」的特效還在畫面上時，OBS 重新載入來源（或在「🔔 通知」改這台動畫），
+  圖片會留在畫面上，其他兌換一直排隊。現在 5 秒後就離開。
+- **程式關閉或重新啟動期間的點歌兌換，不會進歌單**：直播中更新或程式當掉重開時，觀眾在這段時間兌換的 🎤、🎲、🎭 會留在 Twitch 自己的佇列，歌單和待審核都看不到。
+  現在重新連上 Twitch 時會補收（程式關閉不到 6 小時的話），已經在歌單或聊天紀錄裡的不會重複加。
+
+### English
+
+#### ⚠ Action needed
+
+- In OBS, **refresh** the Browser sources of the song list and the animations (alerts, reward effects, your own).
+
+#### Fixed
+
+- **Double-clicking "✓ Finished" or ✕ also hit the next song**: ✓ marked the next, unsung song as done too (its
+  redemption completed), and ✕ removed and refunded the next one as well. Every button and drag now names its song,
+  so a second click does nothing; a list that changes mid-drag no longer moves another song.
+- **A "#" in a name broke every 🎲 random request after a restart**: with a "#" in a reward or tab name (like
+  "Random #1"), the settings file read everything after it as a comment, so after a restart the 🎲 rewards gave no
+  song and no refund, and setting a 🎲 again cleared the others. The same happened to a "#" in a column name or the
+  OBS password. These settings are now kept exactly. A 🎲 that broke this way needs setting once more in 🎟️ Rewards.
+- **Started before the network was up, Twitch never connected**: redemptions, chat, commands and follows all stayed
+  silent until a restart. It now tries again every 5 seconds and connects once the network is back.
+- **🎁 A Twitch error while canceling a giveaway left the other tickets unrefunded**: nothing tried those refunds
+  again, and a refused ticket whose refund failed was still announced in chat as refunded. Refunds that didn't go
+  through are now tried again when the app restarts or reconnects to Twitch, or on **↻ Try again**, each exactly once;
+  chat hears about it only once it's done. The ticket rewards can't be deleted until all are through. A ticket still
+  being checked when you cancel is refunded too (it used to stay in the canceled giveaway).
+- **A refund that hit a Twitch hiccup was lost**: removing a song (✕) and other refunds tried only once. They now try
+  twice more; if Twitch still says no, the dashboard tells you, and you can refund it in 💬 Chat → Waiting redemptions.
+- **Stop in the YouTube link search crashed the whole app**: with a few hundred songs still missing links, Stop could
+  end the app, taking the dashboard, the OBS song list and redemptions down with it. It now stops only the search.
+- **The OBS song list scrolled away into blank**: after two quick requests with 6+ songs waiting, the list kept
+  scrolling up once it was down to 5 or fewer, leaving only "5 waiting" on screen. It now stays put and shows them.
+- **🎞️ ⏸ Pause did nothing while an animation played**: pausing during a timed effect still played the whole queue
+  (even redemptions made after the pause) and marked them done; changing its seconds or picture mid-play didn't reach
+  the waiting ones either. It now stops after the one playing, the rest wait, and changes apply at once.
+- **🎞️ An effect stuck on screen for up to 70 seconds after OBS reloaded**: with "when its sound ends", reloading the
+  source in OBS (or editing that animation in 🔔 Alerts) left the picture up and every other redemption waiting. It
+  now leaves after 5 seconds.
+- **Song redemptions made while the app was closed never reached the list**: after an update mid-stream or a crash,
+  🎤, 🎲 and 🎭 redeemed meanwhile stayed in Twitch's own queue, missing from the queue and Pending review. They're now
+  picked up when the app connects again (if it was closed for less than 6 hours); ones already in the queue or the
+  chat log aren't added twice.
+
+---
+
 ## 2026.12-4 — 2026-12-27
 
 ### 繁體中文

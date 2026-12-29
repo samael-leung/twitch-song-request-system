@@ -84,6 +84,18 @@ function forgetRedemption(id) {
   }
 }
 
+// Every entry's addedAt is its id (the dashboard sends it back with ✓ / ✕ / drags), so two songs added in
+// the same millisecond still get different ones.
+let lastStamp = 0;
+function stamp() { lastStamp = Math.max(Date.now(), lastStamp + 1); return lastStamp; }
+
+// The entry at zone/index; with `expect` (an addedAt), only if it is that song
+function entryAt(zone, index, expect) {
+  const e = zone === 'nowPlaying' ? nowPlaying
+    : zone === 'queue' ? queue[index] : zone === 'played' ? playedSongs[index] : zone === 'pending' ? pending[index] : null;
+  return e && (expect == null || e.addedAt === Number(expect)) ? e : null;
+}
+
 function registerClient(ws) {
   clients.add(ws);
   ws.send(JSON.stringify({ type: 'state', nowPlaying, queue, playedSongs, pending }));
@@ -92,7 +104,7 @@ function registerClient(ws) {
 
 // `tabs` is the random reward's tab filter, kept so a redraw stays within it.
 function addSong({ title, artist, key, requester, isRandom, tabs, redemption }) {
-  const entry = { title, artist, key: key != null ? String(key) : '', requester, addedAt: Date.now() };
+  const entry = { title, artist, key: key != null ? String(key) : '', requester, addedAt: stamp() };
   if (isRandom) entry.isRandom = true;
   if (redemption) entry.redemption = redemption;
   if (isRandom && tabs?.length) entry.tabs = tabs;
@@ -111,7 +123,7 @@ function addPending({ title, artist, requester, originalRequest, confidence, can
     originalRequest,
     confidence,     // null = no match at all
     candidates: candidates || null,   // array of songs when multiple confident matches exist
-    addedAt: Date.now(),
+    addedAt: stamp(),
   };
   if (redemption) entry.redemption = redemption;
   pending.push(entry);
@@ -150,7 +162,9 @@ function acceptPending(index, editedTitle, editedArtist, candidateIndex) {
   return true;
 }
 
-function skipSong() {
+// expect: the playing song's addedAt; when it no longer plays (a double click), nothing happens
+function skipSong(expect) {
+  if (expect != null && !entryAt('nowPlaying', 0, expect)) return false;
   if (nowPlaying) {
     settle(nowPlaying, 'done');
     playedSongs.push({ ...nowPlaying, playedAt: Date.now() });
@@ -171,7 +185,8 @@ function getState() {
   return { nowPlaying, queue, playedSongs, pending };
 }
 
-function deleteSong(zone, index) {
+function deleteSong(zone, index, expect) {
+  if (expect != null && !entryAt(zone, index, expect)) return false;
   if (zone === 'nowPlaying') {
     if (!nowPlaying) return false;
     settle(nowPlaying, 'refund');
@@ -194,7 +209,8 @@ function deleteSong(zone, index) {
   return true;
 }
 
-function moveSong(fromZone, fromIndex, toZone, toIndex) {
+function moveSong(fromZone, fromIndex, toZone, toIndex, expect) {
+  if (expect != null && !entryAt(fromZone, fromIndex, expect)) return false;
   let song;
 
   // Extract from source
@@ -245,7 +261,7 @@ function moveSong(fromZone, fromIndex, toZone, toIndex) {
       originalRequest: null,   // no viewer input — manually dragged
       confidence: null,
       candidates: null,
-      addedAt: song.addedAt || Date.now(),
+      addedAt: song.addedAt || stamp(),
     };
     if (song.redemption) entry.redemption = song.redemption;
     const i = Math.max(0, Math.min(toIndex, pending.length));
@@ -265,7 +281,7 @@ function redrawSong(zone, index, newSong) {
     artist: newSong.artist || '',
     key: newSong.key != null ? String(newSong.key) : '',
     requester: newSong.requester,
-    addedAt: Date.now(),
+    addedAt: stamp(),
     isRandom: true,
   };
   if (newSong.tabs?.length) entry.tabs = newSong.tabs;

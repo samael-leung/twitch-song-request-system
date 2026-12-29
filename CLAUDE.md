@@ -49,7 +49,11 @@ vtuber-song-queue/
 │   ├── config.js          Tuneable behaviour settings (thresholds, excluded tabs, weights)
 │   ├── twitch.js          EventSub WebSocket client, token refresh (ensureFreshToken), dedupe; keepalive
 │                          watchdog, re-subscribes a half-subscribed session, setReconnectHandler({ since })
-│                          after a drop (index.js: stream-session refresh + redemptions.missedSince → replayRedemption)
+│                          after a drop (index.js: stream-session refresh + redemptions.missedSince → replayRedemption);
+│                          also ({ since, startup: true }) on the first connection after a start, from twitch-heard.json
+│                          (last heard, saved ≤ 1/min; skipped after 6 h). index.js skips redemptions the restored queue or
+│                          today's chat log has. A start-up token refresh that fails for network reasons retries every 5 s
+│   ├── env-file.js        .env lines as dotenv reads them: values with # or quotes are quoted (setup-routes, twitch.js)
 │   ├── twitch-clips.js    Clip lookup + signed playback URLs for !so / !watch
 │   ├── clip-level.js      Clips' talking level (median ebur128 short-term, silence out) on /api/clip-stream's buffer → X-Clip-Gain-Db (to -18 LUFS);
 │   │                      the clip player adds the gain + compressor + limiter (Web Audio). CLIP_LEVEL=0 off
@@ -103,7 +107,10 @@ vtuber-song-queue/
 │                          shows the board (stage 'board': everyone in the pool) and the next draw spins; a ticket with
 │                          askText keeps user_input as entry.text, the drawn entry's text goes on the round (🏆: all of
 │                          theirs), the card and the winner line ({text}). Tickets stay unfulfilled
-│                          until finish (done) / cancel (refunded); catchUp() on start / reconnect; giveaways.json.
+│                          until finish (done) / cancel (refunded); catchUp() on start / reconnect (also
+│                          retries refunds / dones that failed: ended giveaways' unsettled entries and unchecked, refused
+│                          `refundFailed`; view `refundsLeft`; ↻ Try again = catch-up; deleteRewards → giveawayUnsettled
+│                          until all are through; finish / cancel wait for tickets still being checked); giveaways.json.
 │                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'.
 │                          Dashboard: gvBusy() also holds repaints while a change is saving (gvView.saving) and the
 │                          focusout repaint waits 300 ms — a date picker's change can land after blur, on a replaced
@@ -228,7 +235,7 @@ vtuber-song-queue/
 
 **Never commit** (all gitignored): `.env`, `google-credentials.json`, `song-cache.json`,
 `setup-progress.json`, `queue-state.json`, `song-links.json`, `leihu-home.json`, `chat-logs/`, `link-search.json`, `package-lock.json`,
-`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `stream-modes.json`, `animations.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`, `giveaways.json`,
+`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `twitch-heard.json`, `stream-modes.json`, `animations.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`, `giveaways.json`,
 `reward-effects.json`, `weather.json`, `sponsor-roll.json`, `clip-player/voices/`, `alert-media/`, `logs/`, `.env` backups.
 `setup-progress.json`, `queue-state.json` and `package-lock.json` contain personal info.
 
@@ -265,8 +272,14 @@ vtuber-song-queue/
   now playing / queue / pending, or when a random reward has nothing left to draw. Clear All leaves
   them waiting. Only rewards this app's Client ID created can be changed (Twitch's rule); others are
   skipped silently and stay in Twitch's own queue
+- Every queue entry's `addedAt` is unique (queue.js `stamp()`) and is its id: the dashboard sends it with
+  ✓ (`/api/skip`), ✕ (`/api/delete`) and drags (`/api/move`); a song no longer at that place → 409 `songGone`,
+  so a double click never acts on the next song
 
 ### Channel-point redemptions (redemptions.js)
+- `setStatus` tries again twice (2 s, 5 s) on a network error / timeout / 5xx / 429; `settle()` that still fails
+  calls `setFailureHandler` → `{type: 'redeem-failed', action}` → a dashboard toast. `manageableIds()` throws when
+  it has never reached Twitch (an empty set there hid failed refunds).
 - `manageableIds()`: `only_manageable_rewards=true`, cached 10 min. `setStatus` PATCHes
   `/channel_points/custom_rewards/redemptions` (404 = already handled → `redemptionHandled`)
 - Status in the chat log: `redeem.status` from the add event (`unfulfilled` / `fulfilled` for
@@ -714,10 +727,10 @@ register it in index.js.
 |---|---|---|
 | GET | `/api/queue` | Current state (nowPlaying, queue, playedSongs, pending) |
 | POST | `/api/add` | Manually add song `{title, artist, key, requester}` |
-| POST | `/api/skip` | Move nowPlaying → played (records history), pull next from queue |
+| POST | `/api/skip` | Move nowPlaying → played (records history), pull next from queue; `{addedAt}` = only if that song plays (409 `songGone`) |
 | POST | `/api/clear` | Clear queue and nowPlaying |
-| POST | `/api/delete` | Delete song `{zone, index}` — zone: nowPlaying/queue/played/pending |
-| POST | `/api/move` | Move song `{fromZone, fromIndex, toZone, toIndex}` |
+| POST | `/api/delete` | Delete song `{zone, index, addedAt?}` — zone: nowPlaying/queue/played/pending; addedAt must match (409 `songGone`) |
+| POST | `/api/move` | Move song `{fromZone, fromIndex, toZone, toIndex, addedAt?}` (addedAt: the dragged song; 409 `songGone`) |
 | POST | `/api/accept-pending` | Accept pending entry `{index, title, artist}` or `{index, candidateIndex}` → queue |
 | POST | `/api/pending/identify` | Search lyric sites + YouTube for a pending request `{index, addedAt, text?}`; result lands in its `found` |
 | POST | `/api/pending/queue-found` | Queue it and prepare the video in Leihu `{index, addedAt, title, artist, videoId}` |

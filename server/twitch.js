@@ -49,6 +49,22 @@ const isSeenRedemption = seenOnce();
 // comes, the connection is gone even though Windows hasn't closed it
 let lastMessageAt = 0;
 let connectedBefore = false;
+
+// T03: when Twitch was last heard from, kept on disk (at most once a minute), so the first connection after a
+// start can fetch the redemptions made while the app was closed. Not after HEARD_MAX_MS: an old backlog stays
+// in Twitch's own queue.
+const HEARD_PATH = process.env.TWITCH_HEARD_FILE || path.join(__dirname, '..', 'twitch-heard.json');   // tests use a temp file
+const HEARD_SAVE_MS = 60 * 1000;
+const HEARD_MAX_MS = 6 * 3600 * 1000;
+let heardSavedAt = 0;
+function saveHeard(at) {
+  if (at - heardSavedAt < HEARD_SAVE_MS) return;
+  heardSavedAt = at;
+  fs.writeFile(HEARD_PATH, JSON.stringify({ at }), () => {});
+}
+function lastHeardBeforeStart() {
+  try { return Number(JSON.parse(fs.readFileSync(HEARD_PATH, 'utf8')).at) || 0; } catch { return 0; }
+}
 let keepaliveTimer = null;
 const KEEPALIVE_GRACE_S = 5;
 
@@ -60,12 +76,7 @@ const unreachable = err => !err.response || err.response.status >= 500 || err.re
 function setEnvValue(key, value) {
   let content = fs.readFileSync(ENV_PATH, { encoding: 'utf8' });
   if (content.charCodeAt(0) === 0xFEFF) content = content.slice(1); // strip BOM
-  const regex = new RegExp(`^${key}=.*$`, 'm');
-  if (regex.test(content)) {
-    content = content.replace(new RegExp(`^${key}=.*$`, 'm'), `${key}=${value}`);
-  } else {
-    content += `\n${key}=${value}`;
-  }
+  content = require('./env-file').setLine(content, key, value);   // quoted when dotenv would cut it (T02)
   fs.writeFileSync(ENV_PATH, content, { encoding: 'utf8' });
   process.env[key] = value;
 }
@@ -83,7 +94,8 @@ async function ensureFreshToken() {
 
   refreshPromise = (async () => {
     const refreshToken = process.env.TWITCH_USER_REFRESH_TOKEN;
-    if (!refreshToken) throw new Error('No refresh token — please re-run setup');
+    // auth: true = only the setup wizard can fix it (connect() doesn't retry those)
+    if (!refreshToken) throw Object.assign(new Error('No refresh token — please re-run setup'), { auth: true });
 
     console.log('[twitch] Refreshing access token...');
     try {
@@ -116,7 +128,7 @@ async function ensureFreshToken() {
         setEnvValue('TWITCH_USER_ACCESS_TOKEN', '');
         setEnvValue('TWITCH_USER_REFRESH_TOKEN', '');
         setEnvValue('TWITCH_USER_TOKEN_EXPIRES_AT', '');
-        throw new Error('Twitch authorization expired — please re-run setup to reconnect');
+        throw Object.assign(new Error('Twitch authorization expired — please re-run setup to reconnect'), { auth: true });
       }
       throw err;
     } finally {
@@ -282,7 +294,7 @@ function connectEventSub(url) {
   ws.on('message', async (data) => {
     let msg;
     try { msg = JSON.parse(data); } catch (_) { return; }
-    if (subscribed) lastMessageAt = Date.now();
+    if (subscribed) { lastMessageAt = Date.now(); saveHeard(lastMessageAt); }
     watch();
 
     const type = msg.metadata?.message_type;
@@ -293,6 +305,7 @@ function connectEventSub(url) {
       watch();
       console.log(`[twitch] Session ID: ${sessionId}`);
       try {
+        const heardAtStart = connectedBefore ? 0 : lastHeardBeforeStart();
         await subscribeToEvents(sessionId);
         const heardBefore = lastMessageAt;
         subscribed = true;
@@ -301,7 +314,11 @@ function connectEventSub(url) {
         // what came while the connection was down
         if (connectedBefore && !url && reconnectHandler) {
           Promise.resolve(reconnectHandler({ since: heardBefore })).catch(err => console.error('[twitch] After reconnecting:', err.message));
+        } else if (!connectedBefore && heardAtStart && Date.now() - heardAtStart < HEARD_MAX_MS && reconnectHandler) {
+          // The first connection since the app started: what came while it was closed (T03)
+          Promise.resolve(reconnectHandler({ since: heardAtStart, startup: true })).catch(err => console.error('[twitch] After starting:', err.message));
         }
+        saveHeard(lastMessageAt);
         connectedBefore = true;
       } catch (err) {
         console.error('[twitch] Failed to subscribe:', err.response?.data || err.message);
@@ -442,7 +459,11 @@ function reconnect() {
   if (ws) ws.close();
 }
 
+let connectRetry = null;   // T04: a start-up refresh that failed for network reasons tries again
+
 async function connect() {
+  clearTimeout(connectRetry);
+  connectRetry = null;
   const clientId = process.env.TWITCH_CLIENT_ID;
   const token = process.env.TWITCH_USER_ACCESS_TOKEN;
   const broadcasterId = process.env.TWITCH_BROADCASTER_ID;
@@ -462,7 +483,9 @@ async function connect() {
     await ensureFreshToken();
   } catch (err) {
     console.warn('[twitch] Token refresh failed:', err.message);
-    console.warn('[twitch] Re-run setup at http://localhost:3000/setup');
+    if (err.auth) { console.warn('[twitch] Re-run setup at http://localhost:3000/setup'); return; }
+    // No network yet (or Twitch down): try again, like a dropped connection does
+    if (ws === null) connectRetry = setTimeout(connect, 5000);
     return;
   }
 
