@@ -566,6 +566,10 @@ gv: {
         following: 'following',
         liveFor: ({ h, m }) => h ? `live for ${h}h ${m}m` : `live for ${m}m`,
       },
+      historyWarn: {
+        notHistory: 'Request history is off: the first row of the history sheet isn’t the app’s headers anymore (sorted or renamed?). Undo it in Google Sheets (Edit → Undo, or File → Version history), then restart the app. Please don’t edit that sheet by hand.',
+        songSheet: 'Request history is off: the history sheet is your song list. Pick a new, blank sheet in Setup → history sheet.',
+      },
       permWarn: {
         text: 'Twitch hasn’t given the app every permission it needs yet, so these don’t work: {list}. Authorize again once to fix it.',
         sep: '; ',
@@ -1731,6 +1735,10 @@ gv: {
         neverRaided: '還沒揪團給對方過',
         following: '追隨中',
         liveFor: ({ h, m }) => h ? `已開台 ${h} 小時 ${m} 分` : `已開台 ${m} 分`,
+      },
+      historyWarn: {
+        notHistory: '點歌紀錄已停用：點歌紀錄表的第一列不再是程式寫的標題（被排序或改名了？）。請在 Google 試算表復原（編輯 → 復原，或檔案 → 版本記錄），再重新啟動程式。這份表請不要手動編輯。',
+        songSheet: '點歌紀錄已停用：點歌紀錄表就是你的歌單。請在設定精靈的「點歌紀錄」步驟換成一份全新、空白的試算表。',
       },
       permWarn: {
         text: 'Twitch 還沒有給這個 App 所有需要的權限，所以這些功能無法使用：{list}。重新授權一次就能解決。',

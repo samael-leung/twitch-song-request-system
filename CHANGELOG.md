@@ -44,13 +44,13 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   現在重新連上 Twitch 時會補收（程式關閉不到 6 小時的話），已經在歌單或聊天紀錄裡的不會重複加。
 - **🎁 截止前打了關鍵字的觀眾被丟掉**：最後一刻很多人同時輸入關鍵字時，每個人要先問 Twitch 是否追隨，截止時還沒問完的全部作廢。
   現在截止前輸入的都算數；第一次抽之前會等他們都加進來。
-- **🎁 有追隨的訂閱者、VIP、管理員，抽不到「追隨者」獎品**：他們顯示已參加，卻不在只從追隨者抽的獎品裡。現在有追隨就算追隨者（創始訂閱者也會查訂閱等級）。
-- **🎁 連點 ▶ 一次抽出兩位得獎者**：獎品有 2 位以上得獎者時，連點兩下或還在轉時再按，會抽出兩位（聊天室恭喜兩位，畫面只演一位）。現在上一輪演完才能再抽。
+- **🎁 有追隨的訂閱者、VIP、管理員，抽不到「追隨者」獎品**：他們顯示已參加，卻不在只從追隨者抽的獎品裡。現在有追隨就算追隨者（創始訂閱者也會查訂閱等級）；Twitch 查不到時，有徽章的人照樣能參加。
+- **🎁 連點 ▶ 一次抽出兩位得獎者**：獎品有 2 位以上得獎者時，連點兩下或還在轉時再按，會抽出兩位（聊天室恭喜兩位，畫面只演一位）。現在上一輪演完才能再抽；抽獎中途按取消或完成，也不會再抽出得獎者。
 - **🎁 一直有人參加時，抽獎截止不了**：「⏹ 截止」要按三次確認，但每有一個人參加畫面就重畫，確認又從頭開始。現在確認中不會被打斷。
 - **一鍵更新會蓋掉自己改過的設定**：說明教大家直接改 `server/config.js`（比對門檻、隨機權重、辨識語言）和 `overlay/index.html`（歌單高度、捲動速度），
   但更新會換掉這些檔案，畫面卻說設定都會保留。現在自己的值放在 `config.local.json`，歌單的外觀用 OBS 的自訂 CSS，更新都不會動到；更新按鈕的說明也改正了。
 - **把歌單當成點歌紀錄表，KEY 和連結會被蓋掉**：在設定精靈的點歌紀錄步驟貼上歌單（或同一份檔案的其他分頁），每唱一首就蓋掉一列歌的 KEY、YTLink 和備註。
-  現在精靈會拒絕，並說明要用另一份全新、空白的試算表；程式也不會寫進第一列不是點歌紀錄標題的試算表。
+  現在精靈會拒絕，並說明要用另一份全新、空白的試算表；程式也不會寫進第一列不是點歌紀錄標題的試算表，控制台上方會說明點歌紀錄已停用和原因。
 - **程式開著時排序或刪除點歌紀錄表的列，會蓋掉別首歌的紀錄**：現在每次寫入前會重新找這首歌現在在哪一列；列被刪掉了就新增一列。
 - **換了點歌紀錄試算表，仍寫到舊的**：重跑精靈換表後，要重新啟動才會換。現在存好就換。
 - **重跑設定精靈新增 🎲 隨機兌換項目，會刪掉原有的**：精靈的隨機步驟一開始是空的，存檔後原本的 🎲 設定就不見了，但 Twitch 上還能兌換（不出歌也不退點）。
@@ -104,9 +104,11 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   was checked with Twitch first, and the ones not checked yet when you closed were thrown away. Everyone who typed
   it before the close now counts; the first draw waits until they're all in.
 - **🎁 Subscribers, VIPs and mods who follow couldn't win a followers-only prize**: they showed as entered but weren't
-  in that prize's pool. Following now counts for them too (and a founder's tier is checked).
+  in that prize's pool. Following now counts for them too (and a founder's tier is checked); when Twitch can't be
+  asked, their badge still gets them in.
 - **🎁 A double click on ▶ drew two winners**: with 2+ winners, clicking twice (or again while it spun) drew two, chat
-  congratulated both and the stream showed one. The next draw now waits until the last one has played.
+  congratulated both and the stream showed one. The next draw now waits until the last one has played, and a draw
+  stops if the giveaway is canceled or finished meanwhile.
 - **🎁 A busy giveaway couldn't be closed**: ⏹ Close takes three clicks, and every new entrant repainted the tab and
   reset them. The "Sure?" steps now hold.
 - **One-click update undid your own settings**: the docs said to edit `server/config.js` (matching thresholds, random
@@ -115,7 +117,8 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   in its Custom CSS in OBS; updates leave both alone. The update button's tip says what it replaces.
 - **Using the song list as the history sheet wrote over KEYs and links**: pasting the song list (or another tab of it)
   in the wizard's history step made every sung song overwrite a row's KEY, YTLink and notes. The wizard now refuses
-  it and asks for a new, blank sheet; the app also won't write to a sheet whose first row isn't the history headers.
+  it and asks for a new, blank sheet; the app also won't write to a sheet whose first row isn't the history headers,
+  and a banner on the dashboard says history is off and why.
 - **Sorting or deleting history rows while the app ran wrote over other songs**: each write now finds the song's row
   as it is now; a song whose row was deleted gets a new one.
 - **A new history sheet chosen in the wizard wasn't used until a restart**: it's used as soon as it's saved.

@@ -140,6 +140,8 @@ Column names must match `SHEET_SONG_COLUMN` / `SHEET_ARTIST_COLUMN` in `.env`.
 ### History sheet
 A separate blank sheet. The server creates headers automatically on first run.
 Share with service account email → **Editor** access.
+Leave it to the app: if its first row (the headers) gets sorted away or renamed, history turns off and the dashboard
+says so. Undo it in Google Sheets, then restart the app.
 
 ---
 

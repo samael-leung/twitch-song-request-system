@@ -22,6 +22,7 @@ function setup({ live = true, groups = {} } = {}) {
       return new Set((fake.groups[userId] || []).filter(x => needed.has(x)));
     },
     settle: async (rewardId, id, action) => {
+      if (fake.settleError) throw Object.assign(new Error(fake.settleError), { messageCode: fake.settleError });
       if (fake.failSettle > 0) { fake.failSettle--; throw new Error('Twitch 503'); }
       fake.settled.push([id, action]);
     },
@@ -29,6 +30,7 @@ function setup({ live = true, groups = {} } = {}) {
     setPaused: async (id, paused) => { fake.paused[id] = paused; },
     deleteReward: async (id) => { fake.rewards = fake.rewards.filter(r => r.id !== id); },
     unfulfilled: async (id) => fake.waiting[id] || [],
+    avatars: async () => { if (fake.avatarWait) await fake.avatarWait; return {}; },
     say: async (text) => { fake.said.push(text); },
     live: () => fake.live,
     language: () => 'zh-TW',
@@ -538,3 +540,73 @@ test('two draws at once: one winner, the second is refused', async () => {
   assert.strictEqual(both.find(x => x.status === 'rejected').reason.messageCode, 'giveawayDrawBusy');
   assert.strictEqual(get(g.id).rounds.length, 1);
 });
+
+// ── Round 2 of the bug review ──
+
+// N04: canceled while ▶ waited for a ticket still being checked: no winner, no board, it stays canceled
+test('canceled while a draw waits for the entry queue: the draw stops, the giveaway stays canceled', async () => {
+  setup({ groups: { u1: ['follower'], u2: ['follower'], u9: ['follower'] } });
+  const { g, all, a } = await ticketGiveaway();
+  for (const [n, u] of [[1, 'u1'], [2, 'u2']]) gv.onRedemption(redeem(all.rewardId, n, u));
+  await settle(g);
+  await gv.close(g.id);
+  let go; fake.groupsWait = new Promise(r => { go = r; });
+  gv.onRedemption(redeem(all.rewardId, 9, 'u9', Date.now() - 60000));   // bought before the close, checked now
+  await new Promise(r => setImmediate(r));
+  const drawing = gv.draw(g.id, a.id);
+  const canceling = gv.cancel(g.id);
+  const stagesBefore = fake.stages.length;
+  go();
+  await assert.rejects(drawing, { messageCode: 'giveawayOver' });
+  await canceling;
+  const v = get(g.id);
+  assert.strictEqual(v.state, 'canceled');
+  assert.strictEqual(v.rounds.length, 0);
+  assert.ok(!fake.stages.slice(stagesBefore).some(s => s.show === 'board' || s.show === 'round'), 'nothing on stream');
+});
+
+test('canceled while the winner\'s picture loads: no winner, nothing on stream', async () => {
+  setup({ groups: { u1: ['follower'], u2: ['follower'] } });
+  const { g, all, a } = await ticketGiveaway();
+  for (const [n, u] of [[1, 'u1'], [2, 'u2']]) gv.onRedemption(redeem(all.rewardId, n, u));
+  await settle(g);
+  await gv.close(g.id);
+  await gv.draw(g.id, a.id);                // the board
+  let go; fake.avatarWait = new Promise(r => { go = r; });
+  const drawing = gv.draw(g.id, a.id);
+  await new Promise(r => setImmediate(r));
+  await gv.cancel(g.id);
+  const stagesBefore = fake.stages.length;
+  go();
+  await assert.rejects(drawing, { messageCode: 'giveawayOver' });
+  assert.strictEqual(get(g.id).state, 'canceled');
+  assert.strictEqual(get(g.id).rounds.length, 0);
+  assert.ok(!fake.stages.slice(stagesBefore).some(s => s.show === 'round'));
+});
+
+// N06: Twitch doesn't answer: a subscriber's badge still lets them in; someone who'd need the follow check doesn't
+test('Twitch down: a subscriber enters by the badge, a plain follower can type it again later', async () => {
+  setup({ groups: { sub: ['follower'], fol: ['follower'] } });
+  const g = gv.create({ name: '快抽', method: 'keyword' });
+  gv.update(g.id, { keyword: { text: '+1', groups: ['follower', 't1'] } });
+  gv.addPrize(g.id, { name: '貼圖', pool: ['follower', 't1'] });
+  await gv.open(g.id);
+  fake.failCheck = true;
+  gv.onChat(chat('sub', '+1', [{ set_id: 'subscriber', id: '0' }]));
+  gv.onChat(chat('fol', '+1'));
+  await settle(g);
+  assert.deepStrictEqual(get(g.id).entries.map(e => [e.name, e.groups]), [['SUB', ['t1']]]);
+});
+
+// N13: the ticket reward was deleted on Twitch first: its tickets count as handled, the giveaway isn't stuck
+test('ticket reward deleted on Twitch: nothing left to refund, the rewards can be deleted', async () => {
+  setup({ groups: { u1: ['follower'], u2: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  for (const [n, u] of [[1, 'u1'], [2, 'u2']]) gv.onRedemption(redeem(all.rewardId, n, u));
+  await settle(g);
+  fake.settleError = 'redemptionNotManageable';
+  await gv.cancel(g.id);
+  assert.strictEqual(get(g.id).settleFailed, 0);
+  await gv.deleteRewards(g.id);
+});
+

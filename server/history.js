@@ -31,6 +31,15 @@ let sheetsClient = null;
 let historySheetId = null;
 let initialized = false;
 let warnedDisabled = false;
+// Why history is off although a sheet is set (N05): 'songSheet' (it's the song list) or 'notHistory' (its first
+// row isn't our headers: sorted away, renamed, or another sheet). The dashboard shows it; nothing is written then.
+let problem = null;
+let onStatus = () => {};
+function setProblem(p) {
+  if (p === problem) return;
+  problem = p;
+  try { onStatus({ problem }); } catch (err) { console.error('[history] Status:', err.message); }
+}
 
 async function getClient() {
   if (sheetsClient) return sheetsClient;
@@ -82,6 +91,7 @@ async function init() {
   // KEY and link (O01). The wizard refuses it too.
   if (sheetId === process.env.GOOGLE_SHEET_ID) {
     console.error('[history] HISTORY_SHEET_ID is the song list itself: history is off. Use a new, blank sheet (setup → history sheet).');
+    setProblem('songSheet');
     return;
   }
 
@@ -96,7 +106,8 @@ async function init() {
 
     const rows = res.data.values || [];
     if (rows.length && !isHistoryHeader(rows[0])) {
-      console.error('[history] The history sheet\'s first row isn\'t the history headers (another sheet?): history is off so nothing is written over. Use a new, blank sheet.');
+      console.error('[history] The history sheet\'s first row isn\'t the history headers (sorted or renamed?): history is off so nothing is written over.');
+      setProblem('notHistory');
       return;
     }
     historySheetId = sheetId;
@@ -125,6 +136,9 @@ async function init() {
     }
 
     initialized = true;
+    setProblem(null);
+    // writes held while the sheet was off (N05) go in now, each on its song's row as the sheet is now
+    if (writeQueue.length) { clearTimeout(writeTimer); writeTimer = setTimeout(flushWrites, 1500); }
   } catch (err) {
     console.error('[history] Init error:', err.message);
   }
@@ -197,7 +211,16 @@ async function flushWrites() {
 
   try {
     const sheets = await getClient();
-    const res = await sheets.spreadsheets.values.get({ spreadsheetId: historySheetId, range: 'A:B' });
+    const res = await sheets.spreadsheets.values.get({ spreadsheetId: historySheetId, range: 'A:C' });
+    if ((res.data.values || []).length && !isHistoryHeader(res.data.values[0])) {
+      // The header row was sorted away or renamed while the app ran (N05): stop rather than add duplicate rows.
+      // Writes wait; running the wizard's history step again (or a restart) reads the sheet afresh.
+      console.error('[history] The history sheet\'s first row isn\'t the history headers anymore (sorted or renamed?): history is off.');
+      writeQueue.push(...toWrite.filter(w => !writeQueue.some(q => q.key === w.key)));
+      historySheetId = null;
+      setProblem('notHistory');
+      return;
+    }
     const now = {};
     (res.data.values || []).slice(1).forEach((r, i) => {
       if ((r[0] || '').trim()) now[songKey(r[0], r[1])] = { title: r[0], artist: r[1] || '', row: i + 2 };
@@ -316,4 +339,7 @@ function isReady() {
   return initialized;
 }
 
-module.exports = { init, recordRequest, getHistory: () => startupSnapshot, getLastRequestedAt, isReady };
+module.exports = {
+  init, recordRequest, getHistory: () => startupSnapshot, getLastRequestedAt, isReady,
+  status: () => ({ problem }), setStatusHandler: (fn) => { onStatus = fn; },
+};

@@ -388,9 +388,10 @@ router.post('/save-columns', (req, res) => {
   const { sheetId, songColumn, artistColumn, keyColumn } = req.body;
   const values = {
     GOOGLE_SHEET_ID: sheetId,
-    SHEET_SONG_COLUMN: songColumn,
-    SHEET_ARTIST_COLUMN: artistColumn,
-    SHEET_KEY_COLUMN: keyColumn || 'key',
+    // spaces around a column name aren't part of it (N07: .env now keeps them)
+    SHEET_SONG_COLUMN: String(songColumn ?? '').trim(),
+    SHEET_ARTIST_COLUMN: String(artistColumn ?? '').trim(),
+    SHEET_KEY_COLUMN: String(keyColumn ?? '').trim() || 'key',
   };
   writeEnvValues(values);
   res.json({ ok: true });

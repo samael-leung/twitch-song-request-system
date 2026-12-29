@@ -1239,6 +1239,8 @@
 <div class="sing-warn" id="sing-warn" role="alert" hidden></div>
 <!-- Twitch permissions the login lacks (authorized before the app asked for them): what waits, and authorize again -->
 <div class="sing-warn" id="perm-warn" role="alert" hidden></div>
+<!-- Request history off because of the history sheet (server/history.js status): why, and don't edit it by hand -->
+<div class="sing-warn" id="history-warn" role="alert" hidden></div>
 <!-- 🆕 A newer release (server/update.js): Update now, and the start window installs it -->
 <div class="update-bar" id="update-bar" role="status" hidden></div>
 <!-- After an update: what's new and the ⚠ steps of every version since the last one, until each step is ticked -->
@@ -1933,6 +1935,7 @@ function connect() {
     loadWaiting();
     loadSingCheck();
     loadPermissions();
+    loadHistoryStatus();
     loadSongsSetup();
     loadChat();   // fills in chat missed while disconnected
     loadModes(currentTab === 'modes');
@@ -1953,6 +1956,7 @@ function connect() {
       else if (m.type === 'chat-session') loadChatSession().then(() => { linkSession(); rerenderChat(); });
       else if (m.type === 'modes') onModesMessage(m);
       else if (m.type === 'sing-check') onSingCheck(m);
+      else if (m.type === 'history-status') onHistoryStatus(m);
       else if (m.type === 'media-waiting') onWaiting(m.waiting, true);
       else if (m.type === 'outfits') { outfits.status = m; paintOutfits(); }
       else if (m.type === 'vts') onVts(m);
@@ -6847,6 +6851,23 @@ function paintPermWarn() {
 }
 document.getElementById('perm-warn').addEventListener('click', (e) => {
   if (e.target.closest('[data-perm-dismiss]')) { permWarn.hidden = true; paintPermWarn(); }
+});
+
+// 📜 Request history off because of the sheet (N05): ✕ hides it until the page is opened again
+const historyWarn = { problem: null, hidden: false };
+async function loadHistoryStatus() {
+  try { onHistoryStatus(await (await fetch('/api/history/status')).json()); } catch {}
+}
+function onHistoryStatus(m) { historyWarn.problem = m.problem || null; paintHistoryWarn(); }
+function paintHistoryWarn() {
+  const box = document.getElementById('history-warn');
+  if (!historyWarn.problem || historyWarn.hidden) { box.hidden = true; return; }
+  box.innerHTML = `<span class="sing-warn-text">⚠ ${esc(t('dash.historyWarn.' + historyWarn.problem))}</span>`
+    + `<button class="btn" type="button" data-history-dismiss title="${esc(t('dash.permWarn.dismiss'))}" aria-label="${esc(t('dash.permWarn.dismiss'))}">✕</button>`;
+  box.hidden = false;
+}
+document.getElementById('history-warn').addEventListener('click', (e) => {
+  if (e.target.closest('[data-history-dismiss]')) { historyWarn.hidden = true; paintHistoryWarn(); }
 });
 
 const singWarn = { last: { wrong: false }, dismissed: null };

@@ -477,7 +477,7 @@ async function settleAll(g, action) {
   for (const e of g.entries) {
     if (e.settled) continue;
     try { await deps.settle(e.rewardId, e.redemptionId, action); e.settled = action; } catch (err) {
-      if (err.messageCode === 'redemptionHandled') { e.settled = 'twitch'; continue; }
+      if (goneOnTwitch(err)) { e.settled = 'twitch'; continue; }
       failed++;
       console.error('[giveaway] Could not settle a ticket:', err.message);
     }
@@ -485,7 +485,7 @@ async function settleAll(g, action) {
   const left = [];
   for (const u of g.unchecked) {   // never checked: refunded, whatever the end
     try { await deps.settle(u.rewardId, u.redemptionId, 'refund'); } catch (err) {
-      if (err.messageCode === 'redemptionHandled') continue;
+      if (goneOnTwitch(err)) continue;
       left.push(u);
       failed++;
     }
@@ -495,6 +495,10 @@ async function settleAll(g, action) {
   changed();
 }
 
+// Nothing left to do on Twitch: done or refunded there already, or its reward was deleted there (N13: ticket
+// rewards are always the app's own, and redemptions.js asks Twitch afresh before saying "not manageable")
+const goneOnTwitch = (err) => ['redemptionHandled', 'redemptionNotManageable'].includes(err.messageCode);
+
 // T05: what's left to settle on Twitch (a refund or done that failed); tried again on catch-up
 const unsettled = (g) => g.method === 'tickets'
   && (g.refused.some(r => r.refundFailed) || (['done', 'canceled'].includes(g.state) && (g.unchecked.length || g.entries.some(e => !e.settled))));
@@ -502,7 +506,7 @@ const unsettled = (g) => g.method === 'tickets'
 async function retryRefused(g) {
   for (const r of g.refused.filter(x => x.refundFailed)) {
     try { await deps.settle(r.rewardId, r.redemptionId, 'refund'); delete r.refundFailed; } catch (err) {
-      if (err.messageCode === 'redemptionHandled') delete r.refundFailed;
+      if (goneOnTwitch(err)) delete r.refundFailed;
     }
   }
   changed();
@@ -566,7 +570,7 @@ async function takeTicket(g, t, event) {
     changed();
     const r = g.refused.at(-1);
     try { await deps.settle(t.rewardId, event.id, 'refund'); } catch (err) {
-      if (err.messageCode !== 'redemptionHandled') {
+      if (!goneOnTwitch(err)) {
         r.refundFailed = true;   // tried again on catch-up (T05); chat isn't told it was refunded
         changed();
         console.error('[giveaway] Could not refund a ticket (tried again later):', err.message);
@@ -673,7 +677,13 @@ async function chatGroups(event, needed) {
   // (T08), and a founder who is also a VIP still gets their tier
   const ask = new Set([...needed].filter(x => !groups.has(x) && (x === 'follower' || (founder && ['t1', 't2', 't3'].includes(x)))));
   if (ask.size) {
-    for (const x of await deps.groupsOf(event.chatter_user_id, ask)) groups.add(x);
+    try {
+      for (const x of await deps.groupsOf(event.chatter_user_id, ask)) groups.add(x);
+    } catch (err) {
+      // Twitch didn't answer: a badge that already lets them in is enough to enter (N06), without 追隨者
+      if (![...needed].some(x => groups.has(x))) throw err;
+      console.error('[giveaway] Could not ask Twitch about a chatter (entered by their badges):', err.message);
+    }
   }
   return groups;
 }
@@ -824,6 +834,7 @@ async function draw(id, prizeId, rand) {
   let until = 0;
   try {
     await queues.get(g.id);   // entries typed before the close, still being checked, are in first (T07)
+    if (!['closed', 'drawing'].includes(g.state)) throw bad('This giveaway is over.', {}, 'giveawayOver');   // ended meanwhile (N04)
     const out = await drawOnce(g, prizeId, rand);
     if (out && out.round && out.showMs) until = Date.now() + out.showMs;
     if (out) delete out.showMs;
@@ -861,6 +872,11 @@ async function drawOnce(g, prizeId, rand) {
   // pictures: the winner's, and the wheel's slices when they fit
   const ids = prize.game === 'wheel' && pool.length <= WHEEL_AVATARS ? pool.map(x => x.userId) : [p.userId];
   const pics = await avatarsOf(ids);
+  if (g.state !== 'drawing') {   // canceled or finished while the pictures loaded (N04): no winner, nothing on stream
+    g.rounds = g.rounds.filter(r => r !== round);
+    changed();
+    throw bad('This giveaway is over.', {}, 'giveawayOver');
+  }
   round.avatar = pics[p.userId] || '';
   const show = {
     id: round.id, giveaway: g.name, prize: prize.name, game: prize.game, ms: LENGTH_MS[prize.length],

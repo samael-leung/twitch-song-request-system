@@ -867,6 +867,9 @@ app.post('/api/pending/add-to-sheet', async (req, res) => {
 });
 
 app.get('/api/history', (req, res) => res.json(getHistory()));
+// N05: history off because of the sheet itself (the song list, or its header row moved): a dashboard banner
+app.get('/api/history/status', (req, res) => res.json(require('./history').status()));
+require('./history').setStatusHandler(s => sendChat({ type: 'history-status', ...s }));
 app.get('/api/node-status', (req, res) => res.json(nodeStatus()));
 app.get('/api/version', (req, res) => res.json({ version: APP_VERSION }));
 

@@ -72,7 +72,9 @@ vtuber-song-queue/
 │   ├── link-score.js      Scores YouTube candidates against the lyric version (pure functions)
 │   ├── romaji.js          Matches romanized video titles to 漢字/かな song titles
 │   ├── data/han-readings.json  Pinyin + Japanese readings per 漢字 (generated from Unicode's Unihan)
-│   ├── history.js         Request history sheet (debounced 1.5s, failed writes / new rows retried 5 s → 5 min), startup snapshot
+│   ├── history.js         Request history sheet (debounced 1.5s, failed writes / new rows retried 5 s → 5 min), startup snapshot;
+│                          status().problem 'songSheet' / 'notHistory' (row 1 isn't our headers, at init or a flush:
+│                          writes held) → 'history-status' message, /api/history/status → dashboard #history-warn (N05)
 │   ├── chat-router.js     Dispatches chat messages to registered commands (mods-only by default)
 │   ├── app-log.js         logs/<start time>/: app.log (the console, secrets blanked) + leihu.log; 30 runs / 14 days
 │   ├── chat-log.js        Chat + redemption log for the dashboard Chat tab, chat-logs/YYYY-MM-DD.jsonl
@@ -117,6 +119,9 @@ vtuber-song-queue/
 │                          for follower (and a founder's tier) even when a badge already lets them in. draw(): one at a time
 │                          per giveaway (`drawing` until the round has played → giveawayDrawBusy), after the entry queue.
 │                          Dashboard: a button in a "Sure?" step (data-armed) holds repaints (gvBusy).
+│                          Round 2: draw() rechecks the state after its waits (N04); a chatter whose badge already
+│                          qualifies enters when groupsOf fails (N06); `redemptionNotManageable` counts as handled (N13;
+│                          redemptions.js only says so after a fresh look at Twitch)
 │                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'.
 │                          Dashboard: gvBusy() also holds repaints while a change is saving (gvView.saving) and the
 │                          focusout repaint waits 300 ms — a date picker's change can land after blur, on a replaced

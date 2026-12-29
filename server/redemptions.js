@@ -53,14 +53,15 @@ function saveTakeovers(all) {
 }
 
 // IDs of the rewards this app created (so can change their redemptions), checked again every 10 minutes
-async function manageableIds(force = false) {
+// strict: throw when Twitch can't be asked, rather than answer from the old list
+async function manageableIds(force = false, strict = false) {
   if (!force && Date.now() - manageable.at < MANAGEABLE_MAX_AGE_MS) return manageable.ids;
   try {
     const { data } = await axios.get(API, { ...await helix(), params: { broadcaster_id: broadcaster(), only_manageable_rewards: true } });
     manageable = { ids: new Set(data.data.map(r => r.id)), at: Date.now() };
   } catch (err) {
     console.error('[redemptions] Could not check which rewards the app manages:', err.response?.data?.message || err.message);
-    if (!manageable.at) throw err;   // never asked Twitch yet: don't answer "none" (O02)
+    if (!manageable.at || strict) throw err;   // never asked Twitch yet: don't answer "none" (O02)
   }
   return manageable.ids;
 }
@@ -97,7 +98,8 @@ async function setStatus(rewardId, id, action) {
 async function setStatusOnce(rewardId, id, action) {
   const status = ACTIONS[action] || action;
   if (!Object.values(ACTIONS).includes(status)) throw new Error(`unknown action ${action}`);
-  if (!(await manageableIds()).has(rewardId)) {
+  // not in the list: asked again before saying so (a new reward; giveaway.js takes "not manageable" as deleted, N13)
+  if (!(await manageableIds()).has(rewardId) && !(await manageableIds(true, true)).has(rewardId)) {
     throw new UserError('redemptionNotManageable', {}, 'Twitch lets the app change only the redemptions of rewards the app made');
   }
   let data;

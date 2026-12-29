@@ -83,3 +83,44 @@ test('T15: a new history sheet chosen in the wizard is used at once', async (t) 
   assert.deepStrictEqual(writes.at(-1), ['h2', 'append', 'C']);
   assert.deepStrictEqual(books.h2[0], HEAD);
 });
+
+// N05: the header row sorted away (or renamed) while the app runs: history stops and says why, without adding
+// duplicate rows; the dashboard hears it, and reading the sheet again once it's fixed turns history back on
+test('N05: header row sorted away mid-stream: no duplicate rows, the dashboard is told, back once fixed', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
+  const told = [];
+  history.setStatusHandler(s => told.push(s.problem));
+  books.h3 = [HEAD, row('D', 'w', 3), row('E', 'v', 1)];
+  process.env.HISTORY_SHEET_ID = 'h3';
+  await history.init();
+  assert.strictEqual(history.status().problem, null);
+  books.h3 = [row('D', 'w', 3), row('E', 'v', 1), HEAD];     // sorted with the header row
+  const before = writes.length;
+  await history.recordRequest({ title: 'D', artist: 'w', requester: 'v' });
+  await flush(t);
+  assert.strictEqual(writes.length, before, 'nothing written');
+  assert.strictEqual(books.h3.length, 3, 'no duplicate row');
+  assert.strictEqual(history.status().problem, 'notHistory');
+  assert.deepStrictEqual(told, ['notHistory']);
+  books.h3 = [HEAD, row('D', 'w', 3), row('E', 'v', 1)];     // undone in Google Sheets
+  process.env.HISTORY_SHEET_ID = 'h3';
+  await history.init();                                       // the wizard's step again (or a restart)
+  await flush(t);
+  assert.strictEqual(history.status().problem, null);
+  assert.deepStrictEqual(told, ['notHistory', null]);
+  assert.strictEqual(books.h3[1][2], '4', 'the waiting write went in');
+});
+
+test('N05: a sheet whose first row isn\'t the headers at start: off, and the dashboard is told', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
+  books.h4 = [['點歌次數', '歌手'], ['F', 'u']];
+  process.env.HISTORY_SHEET_ID = 'h4';
+  await history.init();
+  assert.strictEqual(history.status().problem, 'notHistory');
+  process.env.HISTORY_SHEET_ID = 'songs';
+  await history.init();
+  assert.strictEqual(history.status().problem, 'songSheet');
+});
