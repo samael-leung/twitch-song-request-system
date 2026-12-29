@@ -148,8 +148,8 @@ Share with service account email → **Editor** access.
 | File | What to change |
 |---|---|
 | `.env` | Credentials, IDs, URLs — see `.env.example` for descriptions |
-| `server/config.js` | Matching thresholds, random weights, Leihu recognition language per tab |
-| `overlay/index.html` | CSS variables at top — font sizes, list height; `SCROLL_PX_PER_SEC` — scroll speed |
+| `config.local.json` (you make it, next to `.env`) | Your own values for the settings in `server/config.js` (matching thresholds, random weights, Leihu recognition language per tab), e.g. `{ "MATCH_THRESHOLD": 0.5 }`; restart after. Don't edit `server/config.js` itself: an update replaces it |
+| The song list source's **Custom CSS** in OBS | List height, see-through, scroll speed: [Overlays → Song list](docs/features/overlays.md#song-list) |
 
 ---
 
@@ -169,6 +169,7 @@ vtuber-song-queue/
 ├── *.bat                     ← double-click launchers (avoid PowerShell execution policy issues)
 ├── .env                      ← secrets (never commit!)
 ├── .env.example              ← template with descriptions
+├── config.local.json         ← your own values for server/config.js (optional; updates leave it)
 ├── google-credentials.json   ← service account key (never commit!)
 ├── song-cache.json           ← auto-generated, safe to delete
 ├── queue-state.json          ← current queue, restored after a restart within 6 hours

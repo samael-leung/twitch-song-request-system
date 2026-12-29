@@ -16,6 +16,9 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 #### ⚠ 需要動手
 
 - 在 OBS 裡**重新整理**點歌歌單和動畫（通知、兌換特效、自己做的動畫）的瀏覽器來源。
+- **改過 `server/config.js` 或 `overlay/index.html` 的話**：這次更新會換掉它們，你改的版本在 `backup\2026.12-4`。
+  比對門檻、隨機權重、辨識語言這些值，改寫進 `.env` 旁邊的 `config.local.json`（[說明](SETUP_zh_TW.md#設定檔說明)）；
+  歌單的高度、透明度和捲動速度，改用 OBS 歌單來源的「自訂 CSS」（[說明](docs/features/overlays_zh_TW.md#歌單顯示層)）。之後更新就不會再被蓋掉。
 
 #### 修正
 
@@ -44,12 +47,26 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 - **🎁 有追隨的訂閱者、VIP、管理員，抽不到「追隨者」獎品**：他們顯示已參加，卻不在只從追隨者抽的獎品裡。現在有追隨就算追隨者（創始訂閱者也會查訂閱等級）。
 - **🎁 連點 ▶ 一次抽出兩位得獎者**：獎品有 2 位以上得獎者時，連點兩下或還在轉時再按，會抽出兩位（聊天室恭喜兩位，畫面只演一位）。現在上一輪演完才能再抽。
 - **🎁 一直有人參加時，抽獎截止不了**：「⏹ 截止」要按三次確認，但每有一個人參加畫面就重畫，確認又從頭開始。現在確認中不會被打斷。
+- **一鍵更新會蓋掉自己改過的設定**：說明教大家直接改 `server/config.js`（比對門檻、隨機權重、辨識語言）和 `overlay/index.html`（歌單高度、捲動速度），
+  但更新會換掉這些檔案，畫面卻說設定都會保留。現在自己的值放在 `config.local.json`，歌單的外觀用 OBS 的自訂 CSS，更新都不會動到；更新按鈕的說明也改正了。
+- **把歌單當成點歌紀錄表，KEY 和連結會被蓋掉**：在設定精靈的點歌紀錄步驟貼上歌單（或同一份檔案的其他分頁），每唱一首就蓋掉一列歌的 KEY、YTLink 和備註。
+  現在精靈會拒絕，並說明要用另一份全新、空白的試算表；程式也不會寫進第一列不是點歌紀錄標題的試算表。
+- **程式開著時排序或刪除點歌紀錄表的列，會蓋掉別首歌的紀錄**：現在每次寫入前會重新找這首歌現在在哪一列；列被刪掉了就新增一列。
+- **換了點歌紀錄試算表，仍寫到舊的**：重跑精靈換表後，要重新啟動才會換。現在存好就換。
+- **重跑設定精靈新增 🎲 隨機兌換項目，會刪掉原有的**：精靈的隨機步驟一開始是空的，存檔後原本的 🎲 設定就不見了，但 Twitch 上還能兌換（不出歌也不退點）。
+  現在只會加上新的，原本的保留；要移除請到「🎟️ 兌換」。
+- **寫檔途中停電，設定或歌單可能整份壞掉**：`.env`（Twitch 登入）、歌單狀態、歌單快取和機器人指令，現在都先寫到暫存檔再換上，寫到一半斷掉也會留著上一份完整的。
+  歌單快取壞掉又連不上 Google 時，程式也能照常啟動。
 
 ### English
 
 #### ⚠ Action needed
 
 - In OBS, **refresh** the Browser sources of the song list and the animations (alerts, reward effects, your own).
+- **If you changed `server/config.js` or `overlay/index.html`**: this update replaces them; your copy is in
+  `backup\2026.12-4`. Put matching thresholds, random weights and recognition languages in `config.local.json` next to
+  `.env` ([how](SETUP.md#configuration)); the song list's height, see-through and scroll speed go in its Custom CSS
+  in OBS ([how](docs/features/overlays.md#song-list)). Updates leave both alone from now on.
 
 #### Fixed
 
@@ -92,6 +109,22 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   congratulated both and the stream showed one. The next draw now waits until the last one has played.
 - **🎁 A busy giveaway couldn't be closed**: ⏹ Close takes three clicks, and every new entrant repainted the tab and
   reset them. The "Sure?" steps now hold.
+- **One-click update undid your own settings**: the docs said to edit `server/config.js` (matching thresholds, random
+  weights, recognition languages) and `overlay/index.html` (list height, scroll speed), but an update replaces those
+  files while the button said settings stay. Your own values now go in `config.local.json`, and the song list's look
+  in its Custom CSS in OBS; updates leave both alone. The update button's tip says what it replaces.
+- **Using the song list as the history sheet wrote over KEYs and links**: pasting the song list (or another tab of it)
+  in the wizard's history step made every sung song overwrite a row's KEY, YTLink and notes. The wizard now refuses
+  it and asks for a new, blank sheet; the app also won't write to a sheet whose first row isn't the history headers.
+- **Sorting or deleting history rows while the app ran wrote over other songs**: each write now finds the song's row
+  as it is now; a song whose row was deleted gets a new one.
+- **A new history sheet chosen in the wizard wasn't used until a restart**: it's used as soon as it's saved.
+- **Adding a 🎲 random reward in the setup wizard dropped the ones you had**: the wizard's random step starts empty,
+  and saving it cleared the existing 🎲 settings while Twitch kept selling them (no song, no refund). It now only
+  adds; the others stay. Remove one in 🎟️ Rewards.
+- **A power cut mid-write could ruin settings or the queue**: `.env` (the Twitch login), the queue state, the song
+  list cache and the bot's commands are now written to a temp file first and then swapped in, so a cut-off write
+  leaves the last complete copy. A damaged song cache with Google out of reach no longer stops the app starting.
 
 ---
 

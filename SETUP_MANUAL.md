@@ -292,9 +292,9 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/refresh-songs
 | File | What to change |
 |---|---|
 | `.env` | Credentials, IDs, URLs — see `.env.example` for descriptions |
-| `server/config.js` | Matching thresholds, random weights, Leihu recognition language per tab |
+| `config.local.json` (you make it, next to `.env`) | Your own values for `server/config.js` (matching thresholds, random weights, Leihu recognition language per tab), e.g. `{ "MATCH_THRESHOLD": 0.5 }`; restart after. An update replaces `server/config.js` |
 | Dashboard **🎨 Look & overlays** | Themes and text sizes of the dashboard and overlays (`shared/themes.css` holds the colours) |
-| `overlay/index.html` | `--list-height` at the top — list height; `SCROLL_PX_PER_SEC` — scroll speed |
+| The song list source's **Custom CSS** in OBS | List height, see-through, scroll speed: [Overlays → Song list](docs/features/overlays.md#song-list) |
 
 ---
 

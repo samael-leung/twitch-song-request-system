@@ -31,6 +31,8 @@
       noteLinkCleared: 'the saved link was removed from the sheet — pick again',
       // songs not on the sheet (Pending Review → Find)
       pendingGone: 'this request is no longer pending — reload the page',
+      historyIsSongSheet: 'This is your song list. The request history needs a new, blank Google Sheet of its own.',
+      historyNotBlank: 'This sheet already has something in its first row. The request history needs a new, blank Google Sheet.',
       songGone: 'that song has already moved — the list is up to date now',
       searchInterrupted: 'the search was interrupted by a server restart — search again',
       leihuOffline: 'Leihu Singsing is not running',
@@ -208,6 +210,8 @@
       noteCellFilled: '連結欄位已經有內容 — 保留原樣',
       noteLinkCleared: '之前存的連結已經從試算表刪除 — 請重新選擇',
       pendingGone: '這筆點歌已經不在待審核了 — 請重新整理頁面',
+      historyIsSongSheet: '這是你的歌單。點歌紀錄要用另一份全新、空白的 Google 試算表。',
+      historyNotBlank: '這份試算表的第一列已經有東西。點歌紀錄要用一份全新、空白的 Google 試算表。',
       songGone: '這首歌已經移動過了，清單已更新',
       searchInterrupted: '伺服器重新啟動，搜尋中斷了 — 請再搜尋一次',
       leihuOffline: '雷虎練唱台沒有開啟',

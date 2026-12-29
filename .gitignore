@@ -10,6 +10,9 @@ google-credentials.json
 song-cache.json
 setup-progress.json
 queue-state.json
+queue-state.json.tmp
+song-cache.json.tmp
+bot.json.tmp
 song-links.json
 leihu-home.json
 link-search.json
@@ -25,6 +28,8 @@ ending-credits.json
 reward-takeovers.json
 stream-session.json
 twitch-heard.json
+# the streamer's own values for server/config.js (an update replaces config.js, never this)
+config.local.json
 raids.json
 raids.json.tmp
 stream-modes.json

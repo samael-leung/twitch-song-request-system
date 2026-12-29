@@ -77,7 +77,7 @@ function setEnvValue(key, value) {
   let content = fs.readFileSync(ENV_PATH, { encoding: 'utf8' });
   if (content.charCodeAt(0) === 0xFEFF) content = content.slice(1); // strip BOM
   content = require('./env-file').setLine(content, key, value);   // quoted when dotenv would cut it (T02)
-  fs.writeFileSync(ENV_PATH, content, { encoding: 'utf8' });
+  require('./safe-write').writeFileSafe(ENV_PATH, content);   // whole or not at all (O18)
   process.env[key] = value;
 }
 

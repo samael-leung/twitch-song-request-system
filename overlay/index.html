@@ -31,6 +31,9 @@
     --bg-panel: rgba(var(--panel-rgb), var(--panel-bg-alpha));
     --bg-card: rgba(var(--card-rgb), 0.95);
     --list-height: 240px;
+    --scroll-speed: 16;   /* px a second while a long list scrolls */
+    /* All three can be set in the OBS source's Custom CSS (an update replaces this file):
+       :root[data-surface="overlay"] { --list-height: 320px; --panel-bg-alpha: 0.8; --scroll-speed: 24; } */
   }
 
   html, body {
@@ -254,7 +257,8 @@ const tickers = {
   queue:  { el: null, inner: null, offset: 0, loopAt: 0, raf: null, lastTime: null },
   played: { el: null, inner: null, offset: 0, loopAt: 0, raf: null, lastTime: null },
 };
-const SCROLL_PX_PER_SEC = 16;
+// The scroll speed: --scroll-speed (OBS Custom CSS can set it), read when a scroll starts
+const scrollSpeed = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--scroll-speed')) || 16;
 
 function connect() {
   ws = new WebSocket(WS_URL);
@@ -393,12 +397,13 @@ function startTicker(key) {
   if (!t.el || !t.inner || !t.loopAt) return;
   if (t.raf) cancelAnimationFrame(t.raf);
   const run = t.run;
+  const speed = scrollSpeed();
   function step(timestamp) {
     if (t.run !== run || !t.loopAt) { t.raf = null; return; }
     if (!t.lastTime) t.lastTime = timestamp;
     const delta = (timestamp - t.lastTime) / 1000;
     t.lastTime = timestamp;
-    t.offset += SCROLL_PX_PER_SEC * delta;
+    t.offset += speed * delta;
     if (t.offset >= t.loopAt) t.offset -= t.loopAt;
     t.inner.style.transform = `translateY(-${t.offset}px)`;
     t.raf = requestAnimationFrame(step);

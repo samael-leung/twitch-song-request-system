@@ -46,7 +46,8 @@ Song finished → request history written to second Google Sheet
 vtuber-song-queue/
 ├── server/
 │   ├── index.js           Express + WebSocket server, redemption routing, REST API, HLS/clip proxy
-│   ├── config.js          Tuneable behaviour settings (thresholds, excluded tabs, weights)
+│   ├── config.js          Tuneable behaviour settings (thresholds, excluded tabs, weights); config.local.json (gitignored,
+│                          never shipped) overrides them per key, same kind only (an update replaces config.js)
 │   ├── twitch.js          EventSub WebSocket client, token refresh (ensureFreshToken), dedupe; keepalive
 │                          watchdog, re-subscribes a half-subscribed session, setReconnectHandler({ since })
 │                          after a drop (index.js: stream-session refresh + redemptions.missedSince → replayRedemption);
@@ -54,6 +55,7 @@ vtuber-song-queue/
 │                          (last heard, saved ≤ 1/min; skipped after 6 h). index.js skips redemptions the restored queue or
 │                          today's chat log has. A start-up token refresh that fails for network reasons retries every 5 s
 │   ├── env-file.js        .env lines as dotenv reads them: values with # or quotes are quoted (setup-routes, twitch.js)
+│   ├── safe-write.js      writeFileSafe: <file>.tmp then rename (.env, queue-state.json, song-cache.json, bot.json)
 │   ├── twitch-clips.js    Clip lookup + signed playback URLs for !so / !watch
 │   ├── clip-level.js      Clips' talking level (median ebur128 short-term, silence out) on /api/clip-stream's buffer → X-Clip-Gain-Db (to -18 LUFS);
 │   │                      the clip player adds the gain + compressor + limiter (Web Audio). CLIP_LEVEL=0 off
@@ -239,7 +241,7 @@ vtuber-song-queue/
 
 **Never commit** (all gitignored): `.env`, `google-credentials.json`, `song-cache.json`,
 `setup-progress.json`, `queue-state.json`, `song-links.json`, `leihu-home.json`, `chat-logs/`, `link-search.json`, `package-lock.json`,
-`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `twitch-heard.json`, `stream-modes.json`, `animations.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`, `giveaways.json`,
+`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `twitch-heard.json`, `config.local.json`, `stream-modes.json`, `animations.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`, `giveaways.json`,
 `reward-effects.json`, `weather.json`, `sponsor-roll.json`, `clip-player/voices/`, `alert-media/`, `logs/`, `.env` backups.
 `setup-progress.json`, `queue-state.json` and `package-lock.json` contain personal info.
 
@@ -880,6 +882,8 @@ See `.env.example` for full descriptions.
 
 ## Tuneable settings (server/config.js)
 
+Streamers put their own values in `config.local.json` (repo root, gitignored); config.js merges them over the defaults.
+
 - `YT_LINK_HEADER` — header of the YouTube link column the link finder creates and fills (`YTLink`)
 - `LINK_CONFIDENT_FAN_VIEWS` — views a fan upload needs to count as a confident pick (1,000,000; 0 = never)
 - `SHEET_REFRESH_INTERVAL_MS` — how often to re-read the sheet (default 5min)
@@ -894,7 +898,8 @@ See `.env.example` for full descriptions.
 
 ## Overlay settings (overlay/index.html)
 
-- `SCROLL_PX_PER_SEC` (script) — list auto-scroll speed (16)
+- `--scroll-speed` — list auto-scroll speed in px a second (16), read when a scroll starts. It, `--list-height` and
+  `--panel-bg-alpha` are meant to be set in the OBS source's Custom CSS (`:root[data-surface="overlay"] {…}`), not here
 - `--list-height` — height of Up Next and Played scroll areas. Now Playing has a fixed height too, so the panel is
   always 960 × 1465 at 2× (Browser Source 960 × 1470 in the docs and setup wizard): change those if the layout changes
 - `--panel-bg-alpha` — background opacity (set via dashboard WebSocket message)

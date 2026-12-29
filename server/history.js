@@ -48,10 +48,22 @@ async function getClient() {
 // HISTORY_SHEET_ID may not exist yet on the first call. Subsequent .env
 // changes re-invoke this — once `initialized` is true it's a no-op, and the
 // "disabled" warnings are only logged once to avoid spamming the console.
-async function init() {
-  if (initialized) return;
+// A history sheet's first row (headers we wrote): a sheet with something else up there isn't one (O01)
+const isHistoryHeader = (row) => (row || []).some(c => String(c).trim() === 'total_requests');
 
+async function init() {
   const sheetId = process.env.HISTORY_SHEET_ID;
+  if (initialized && sheetId === historySheetId) return;
+  if (initialized) {
+    // Another sheet chosen in the wizard (T15): what's waiting goes to the old one, then the new one is read
+    clearTimeout(writeTimer);
+    await flushWrites();
+    rowMap = {}; rowData = {}; startupSnapshot = {};
+    initialized = false;
+    historySheetId = null;
+    console.log('[history] The history sheet changed: reading the new one');
+  }
+
   if (!sheetId) {
     if (!warnedDisabled) {
       console.warn('[history] HISTORY_SHEET_ID not set — request history disabled');
@@ -66,18 +78,28 @@ async function init() {
     }
     return;
   }
-  historySheetId = sheetId;
+  // The song list (or another tab of it) as the history sheet: each request would write over a song's
+  // KEY and link (O01). The wizard refuses it too.
+  if (sheetId === process.env.GOOGLE_SHEET_ID) {
+    console.error('[history] HISTORY_SHEET_ID is the song list itself: history is off. Use a new, blank sheet (setup → history sheet).');
+    return;
+  }
 
   try {
     const sheets = await getClient();
 
     // Read existing data
     const res = await sheets.spreadsheets.values.get({
-      spreadsheetId: historySheetId,
+      spreadsheetId: sheetId,
       range: 'A:K',
     });
 
     const rows = res.data.values || [];
+    if (rows.length && !isHistoryHeader(rows[0])) {
+      console.error('[history] The history sheet\'s first row isn\'t the history headers (another sheet?): history is off so nothing is written over. Use a new, blank sheet.');
+      return;
+    }
+    historySheetId = sheetId;
 
     // If sheet is empty, write headers
     if (rows.length === 0) {
@@ -165,30 +187,42 @@ const RETRY_FIRST_MS = 5000;
 const RETRY_MAX_MS = 5 * 60 * 1000;
 let retryMs = RETRY_FIRST_MS;
 
+// Each write finds its song's row in the sheet as it is now: the streamer may have sorted the sheet or deleted
+// rows while the app runs, and a remembered row number would write over another song (T14). A song whose row
+// is gone gets a new one.
 async function flushWrites() {
-  if (writeQueue.length === 0) return;
+  if (writeQueue.length === 0 || !historySheetId) return;
   const toWrite = [...writeQueue];
   writeQueue = [];
 
   try {
     const sheets = await getClient();
-
-    // Batch all updates into one batchUpdate call
-    const data = toWrite.map(({ rowIndex, record }) => ({
-      range: `A${rowIndex}:K${rowIndex}`,
-      values: [recordToRow(record)],
-    }));
-
-    await sheets.spreadsheets.values.batchUpdate({
-      spreadsheetId: historySheetId,
-      requestBody: { valueInputOption: 'RAW', data },
+    const res = await sheets.spreadsheets.values.get({ spreadsheetId: historySheetId, range: 'A:B' });
+    const now = {};
+    (res.data.values || []).slice(1).forEach((r, i) => {
+      if ((r[0] || '').trim()) now[songKey(r[0], r[1])] = { title: r[0], artist: r[1] || '', row: i + 2 };
     });
+    const data = [];
+    const gone = [];
+    for (const w of toWrite) {
+      const k = findKey(now, w.record.title, w.record.artist);
+      if (!k) { gone.push(w); continue; }
+      rowMap[w.key] = now[k].row;
+      data.push({ range: `A${now[k].row}:K${now[k].row}`, values: [recordToRow(w.record)] });
+    }
 
-    console.log(`[history] Wrote ${toWrite.length} record(s) to history sheet`);
+    if (data.length) {
+      await sheets.spreadsheets.values.batchUpdate({
+        spreadsheetId: historySheetId,
+        requestBody: { valueInputOption: 'RAW', data },
+      });
+      console.log(`[history] Wrote ${data.length} record(s) to history sheet`);
+    }
+    for (const w of gone) { delete rowMap[w.key]; await appendRow(w.key, w.record); }
     retryMs = RETRY_FIRST_MS;
   } catch (err) {
-    // Back in the queue (a write for the same row queued since has the same record) and again later
-    for (const w of toWrite) if (!writeQueue.some(q => q.rowIndex === w.rowIndex)) writeQueue.push(w);
+    // Back in the queue (a write for the same song queued since has the same record) and again later
+    for (const w of toWrite) if (!writeQueue.some(q => q.key === w.key)) writeQueue.push(w);
     console.error(`[history] Write error: ${err.message} — trying again in ${Math.round(retryMs / 1000)}s`);
     clearTimeout(writeTimer);
     writeTimer = setTimeout(flushWrites, retryMs);
@@ -196,10 +230,10 @@ async function flushWrites() {
   }
 }
 
-function scheduleWrite(rowIndex, record) {
-  // Replace any existing queued write for this row
-  writeQueue = writeQueue.filter(w => w.rowIndex !== rowIndex);
-  writeQueue.push({ rowIndex, record });
+function scheduleWrite(key, record) {
+  // Replace any existing queued write for this song
+  writeQueue = writeQueue.filter(w => w.key !== key);
+  writeQueue.push({ key, record });
 
   clearTimeout(writeTimer);
   writeTimer = setTimeout(flushWrites, 1500); // debounce 1.5s
@@ -220,7 +254,7 @@ async function recordRequest({ title, artist, requester }) {
     record.last_requested_at = now;
     record.last_requester = requester;
     updateTopRequesters(record, requester);
-    if (rowMap[key]) scheduleWrite(rowMap[key], record);   // else its new row is still being added, with this record
+    if (rowMap[key]) scheduleWrite(key, record);   // else its new row is still being added, with this record
 
   } else {
     // New song — append a row
@@ -261,7 +295,7 @@ async function appendRow(key, record, wait = RETRY_FIRST_MS) {
     if (newRow) {
       rowMap[key] = newRow;
       console.log(`[history] New song "${record.title}" added at row ${newRow}`);
-      if (record.total_requests !== sent) scheduleWrite(newRow, record);   // requested again while it was added
+      if (record.total_requests !== sent) scheduleWrite(key, record);   // requested again while it was added
     }
   } catch (err) {
     console.error(`[history] Append error: ${err.message} — trying again in ${Math.round(wait / 1000)}s`);

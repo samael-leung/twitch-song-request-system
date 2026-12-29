@@ -36,7 +36,7 @@ restoreState();
 
 function saveState() {
   try {
-    fs.writeFileSync(STATE_PATH, JSON.stringify({ savedAt: Date.now(), nowPlaying, queue, playedSongs, pending }));
+    require('./safe-write').writeFileSafe(STATE_PATH, JSON.stringify({ savedAt: Date.now(), nowPlaying, queue, playedSongs, pending }));
   } catch (err) {
     console.error('[queue] Could not save queue-state.json:', err.message);
   }

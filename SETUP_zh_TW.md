@@ -146,8 +146,8 @@ OBS 顯示層透過 WebSocket 即時更新
 | 檔案 | 用途 |
 |---|---|
 | `.env` | 金鑰、ID、網址 — 詳見 `.env.example` 的說明註解 |
-| `server/config.js` | 比對門檻、隨機權重、各分頁在雷虎練唱台的辨識語言等行為設定 |
-| `overlay/index.html` | 頂部 CSS 變數 — 字體大小、清單高度等外觀設定；`SCROLL_PX_PER_SEC` — 捲動速度 |
+| `config.local.json`（自己建立，放在 `.env` 旁邊） | 要改 `server/config.js` 裡的設定（比對門檻、隨機權重、各分頁在雷虎練唱台的辨識語言）時，把自己的值寫在這裡，例如 `{ "MATCH_THRESHOLD": 0.5 }`，再重新啟動。不要直接改 `server/config.js`：更新時會被換掉 |
+| OBS 歌單來源的「**自訂 CSS**」 | 清單高度、透明度、捲動速度：見[疊加層 → 歌單顯示層](docs/features/overlays_zh_TW.md#歌單顯示層) |
 
 ---
 
@@ -167,6 +167,7 @@ vtuber-song-queue/
 ├── *.bat                       ← 雙擊執行用啟動檔（避免 PowerShell 執行原則問題）
 ├── .env                        ← 金鑰設定（請勿上傳至 Git！）
 ├── .env.example                ← 設定範本與說明
+├── config.local.json           ← 自己的 server/config.js 設定值（選用；更新不會動到）
 ├── google-credentials.json     ← 服務帳戶金鑰（請勿上傳至 Git！）
 ├── song-cache.json             ← 自動產生的快取，可安全刪除
 ├── queue-state.json            ← 目前的歌單，6 小時內重新啟動會還原
