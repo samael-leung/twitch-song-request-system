@@ -34,7 +34,7 @@ const google = {
     batchUpdate: async ({ requestBody }) => { grows.push(...requestBody.requests); return {}; },
     values: {
       batchGet: async ({ ranges }) => ({ data: { valueRanges: ranges.map(r => ({ values: sheet[tabOf(r)] })) } }),
-      get: async ({ range }) => ({ data: { values: range === 'A1' ? [['title']] : sheet[tabOf(range)] } }),
+      get: async ({ range }) => ({ data: { values: range === 'A1' ? [['title']] : sheet[tabOf(range)] && sheet[tabOf(range)].map(r => [...r]) } }),   // a copy, as Google sends
       append: async ({ range, requestBody }) => {
         appends.push({ range, values: requestBody.values });
         sheet[tabOf(range)].push(...requestBody.values);
@@ -294,6 +294,16 @@ test('an off-list song is added to the practice tab with its link, once', async 
 
   r = await F.addToSheet({ title: '晴天', artist: '周杰倫', videoId: 'jaychou0001' });
   assert.deepStrictEqual(r, { tab: '待練勿點', added: false });
+  assert.strictEqual(appends.length, 1);
+});
+
+// R12: two clicks before Google answered: one row, not two
+test('two adds of the same song at once: one row', async () => {
+  sheet = { '國語': [['title', 'artist', 'YTLink'], ['a', 'x', '']], '待練勿點': [['title', 'artist', 'YTLink']] };
+  writes.length = grows.length = appends.length = 0;
+  canWrite = true;
+  const [a, b] = await Promise.all([1, 2].map(() => F.addToSheet({ title: '稻香', artist: '周杰倫', videoId: 'jaychou0002' })));
+  assert.deepStrictEqual([a.added, b.added], [true, false]);
   assert.strictEqual(appends.length, 1);
 });
 

@@ -57,8 +57,11 @@ const HEARD_PATH = process.env.TWITCH_HEARD_FILE || path.join(__dirname, '..', '
 const HEARD_SAVE_MS = 60 * 1000;
 const HEARD_MAX_MS = 6 * 3600 * 1000;
 let heardSavedAt = 0;
-function saveHeard(at) {
-  if (at - heardSavedAt < HEARD_SAVE_MS) return;
+// N10: while a catch-up hasn't gone through, the file keeps the old time, so a restart still looks back that far
+let heardHolds = 0;
+function saveHeard(at, force = false) {
+  if (heardHolds) return;
+  if (!force && at - heardSavedAt < HEARD_SAVE_MS) return;
   heardSavedAt = at;
   fs.writeFile(HEARD_PATH, JSON.stringify({ at }), () => {});
 }
@@ -306,20 +309,22 @@ function connectEventSub(url) {
       console.log(`[twitch] Session ID: ${sessionId}`);
       try {
         const heardAtStart = connectedBefore ? 0 : lastHeardBeforeStart();
-        await subscribeToEvents(sessionId);
+        // Twitch moving the session (a reconnect URL) keeps its subscriptions: asking again could be refused and
+        // leave `subscribed` false, so "last heard" would stop moving (N10)
+        if (!url) await subscribeToEvents(sessionId);
         const heardBefore = lastMessageAt;
         subscribed = true;
         lastMessageAt = Date.now();
         // Back after a drop (not Twitch moving the session, which keeps its events):
         // what came while the connection was down
         if (connectedBefore && !url && reconnectHandler) {
-          Promise.resolve(reconnectHandler({ since: heardBefore })).catch(err => console.error('[twitch] After reconnecting:', err.message));
+          catchUpAfter({ since: heardBefore }, 'After reconnecting');
         } else if (!connectedBefore && reconnectHandler) {
           // The first connection since the app started: what came while it was closed (T03; since 0 = not looked
           // for: never heard, or over HEARD_MAX_MS ago). Always called: a start without network couldn't do its
           // own checks (N02)
           const since = heardAtStart && Date.now() - heardAtStart < HEARD_MAX_MS ? heardAtStart : 0;
-          Promise.resolve(reconnectHandler({ since, startup: true })).catch(err => console.error('[twitch] After starting:', err.message));
+          catchUpAfter({ since, startup: true }, 'After starting');
         }
         saveHeard(lastMessageAt);
         connectedBefore = true;
@@ -440,12 +445,36 @@ function setReconnectHandler(fn) {
   reconnectHandler = fn;
 }
 
+// Runs the reconnect handler; when it fails (Twitch's list couldn't be read: N10) it goes again after 10 s, then
+// twice as long each time up to 5 min. Until it has gone through, "last heard" isn't saved.
+const CATCHUP_RETRY_FIRST_MS = 10 * 1000;
+const CATCHUP_RETRY_MAX_MS = 5 * 60 * 1000;
+function catchUpAfter(info, label, wait = CATCHUP_RETRY_FIRST_MS) {
+  heardHolds++;
+  Promise.resolve().then(() => reconnectHandler(info)).then(() => {
+    heardHolds--;
+    saveHeard(Date.now(), true);
+  }, (err) => {
+    heardHolds--;
+    console.error(`[twitch] ${label}: ${err.message} — trying again in ${Math.round(wait / 1000)}s`);
+    heardHolds++;   // held until the retry has gone through
+    const t = setTimeout(() => { heardHolds--; catchUpAfter(info, label, Math.min(wait * 2, CATCHUP_RETRY_MAX_MS)); }, wait);
+    t.unref?.();
+  });
+}
+
 // A redemption fetched after a drop (redemptions.missedSince) goes on like one EventSub sent,
 // unless it came in after all. → whether it was handed on
 function replayRedemption(event) {
   if (!event?.id || isSeenRedemption(event.id)) return false;
   if (redemptionHandler) redemptionHandler(event);
   return true;
+}
+
+// A redemption fetched at start that the app refunds instead (N09): its notification, if one comes late, is
+// dropped (R05). → false when it came in already (it's being handled; don't refund it)
+function claimRedemption(event) {
+  return !!event?.id && !isSeenRedemption(event.id);
 }
 
 function followStatus() {
@@ -495,4 +524,4 @@ async function connect() {
   connectEventSub();
 }
 
-module.exports = { connect, reconnect, setEventHandler, setChatHandler, setModerationHandler, setNoticeHandler, setFollowHandler, setBitsHandler, setRewardHandler, setStreamHandler, setReconnectHandler, replayRedemption, followStatus, bitsStatus, ensureFreshToken, setEnvValue };
+module.exports = { connect, reconnect, setEventHandler, setChatHandler, setModerationHandler, setNoticeHandler, setFollowHandler, setBitsHandler, setRewardHandler, setStreamHandler, setReconnectHandler, replayRedemption, claimRedemption, followStatus, bitsStatus, ensureFreshToken, setEnvValue };

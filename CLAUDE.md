@@ -57,7 +57,10 @@ vtuber-song-queue/
 │                          The first connection always calls the handler ({ since: 0 } = no backlog): it reruns
 │                          stream-session refresh + giveaway.catchUp/setLive (a start without network couldn't; N02).
 │                          Startup backlog: redemptions.startupSplit → 🎤 🎲 🎭 replayed, 🎁 left to giveaway (catchUp,
-│                          ended giveaways included), rest refunded (N09)
+│                          ended giveaways included), rest refunded (N09); refunded ones are claimRedemption()ed first so
+│                          a late notification doesn't play them (R05). catchUpAfter: a failed handler (missedSince
+│                          throws when Twitch is out of reach) goes again 10 s → 5 min; "last heard" isn't saved until it
+│                          went through (N10). A session moved by Twitch (reconnect URL) doesn't subscribe again
 │   ├── env-file.js        .env lines as dotenv reads them: values with # or quotes are quoted (setup-routes, twitch.js)
 │   ├── safe-write.js      writeFileSafe: <file>.tmp then rename (.env, queue-state.json, song-cache.json, bot.json)
 │   ├── twitch-clips.js    Clip lookup + signed playback URLs for !so / !watch
@@ -83,7 +86,8 @@ vtuber-song-queue/
 │                          status().problem 'songSheet' / 'notHistory' (row 1 isn't our headers, at init or a flush) /
 │                          'unreachable' (init can't read it; O19) → 'history-status' message, /api/history/status →
 │                          dashboard #history-warn. Off for notHistory/unreachable: changes held in memory, init again
-│                          every 60 s. rowData keeps this stream's requests even while off (cooldown); isReady() = loaded
+│                          every 60 s. rowData keeps this stream's requests even while off (cooldown); isReady() = loaded.
+│                          Another sheet chosen: the old one gets a last flush, then what it didn't take is dropped (N15)
 │   ├── chat-router.js     Dispatches chat messages to registered commands (mods-only by default)
 │   ├── app-log.js         logs/<start time>/: app.log (the console, secrets blanked) + leihu.log; 30 runs / 14 days
 │   ├── chat-log.js        Chat + redemption log for the dashboard Chat tab, chat-logs/YYYY-MM-DD.jsonl
@@ -138,7 +142,8 @@ vtuber-song-queue/
 │                          (takeWaiting → takeTicket refuses 'closed'; R01); deleteRewards runs takeWaiting first and
 │                          refuses (giveawayWaitingUnread) when the list can't be read; takeWaiting drops only the
 │                          unchecked entries it had before reading (R02); showBoard and cupStart recheck the state after
-│                          their pictures (N04)
+│                          their pictures (N04). ↩ removeEntry saves the refused record (`why: 'removed'`, refunding)
+│                          before asking Twitch and keeps it after (R08)
 │                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'.
 │                          Dashboard: gvBusy() also holds repaints while a change is saving (gvView.saving) and the
 │                          focusout repaint waits 300 ms — a date picker's change can land after blur, on a replaced
@@ -300,7 +305,7 @@ vtuber-song-queue/
   now playing / queue / pending, or when a random reward has nothing left to draw. Clear All leaves
   them waiting. Only rewards this app's Client ID created can be changed (Twitch's rule); others are
   skipped silently and stay in Twitch's own queue
-- Dashboard song actions (✓, ✕, Pending accept / pick / ▶ queue found, 🎭 send / 🔁, 🎲 redraw) go through `songActOk()`: one per
+- Dashboard song actions (✓, ✕, Pending accept / pick / ▶ queue found / ＋ add to tab, 🎭 send / 🔁, 🎲 redraw) go through `songActOk()`: one per
   500 ms, since the list redraws at once and a double click's second click lands on the next song's new button (T01).
   accept-pending, mood/repick and redraw also take `addedAt` (409 `songGone` when it moved).
 - Every queue entry's `addedAt` is unique (queue.js `stamp()`) and is its id: the dashboard sends it with

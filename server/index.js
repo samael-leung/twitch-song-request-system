@@ -13,7 +13,7 @@ const { isAllowedRequest } = require('./request-guard');
 const { startAutoRefresh } = require('./sheets');
 const { matchSong } = require('./matcher');
 const { registerClient, addSong, addPending, updatePending, acceptPending, skipSong, clearQueue, getState, deleteSong, moveSong, redrawSong, broadcastSettings, broadcastRaw, setRedemptionHook, forgetRedemption } = require('./queue');
-const { connect: connectTwitch, setEventHandler, setChatHandler, setModerationHandler, setNoticeHandler, setFollowHandler, setBitsHandler, setRewardHandler, setStreamHandler, setReconnectHandler, replayRedemption, followStatus, bitsStatus } = require('./twitch');
+const { connect: connectTwitch, setEventHandler, setChatHandler, setModerationHandler, setNoticeHandler, setFollowHandler, setBitsHandler, setRewardHandler, setStreamHandler, setReconnectHandler, replayRedemption, claimRedemption, followStatus, bitsStatus } = require('./twitch');
 const { registerCommand, handleChatEvent, prefixes: commandPrefixes } = require('./chat-router');
 const bot = require('./bot');
 const mood = require('./mood');
@@ -238,7 +238,9 @@ setReconnectHandler(async ({ since, startup }) => {
       isTicket: id => giveaway.isTicketReward(id),
       isMood: id => require('./reward-uses').useOf(id) === 'mood',
     });
-    for (const ev of refund) redemptions.settle({ id: ev.id, rewardId: ev.reward.id }, 'refund');
+    // claimed first: one whose notification came in meanwhile is played, not refunded; one refunded here isn't
+    // played when its notification comes late (R05)
+    for (const ev of refund) if (claimRedemption(ev)) redemptions.settle({ id: ev.id, rewardId: ev.reward.id }, 'refund');
     if (refund.length) console.log(`[event] ${refund.length} redemption(s) made while the app was closed (not song requests): refunded`);
     missed = handle;
   }

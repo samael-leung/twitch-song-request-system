@@ -87,3 +87,9 @@ test('a reward gone from Twitch is "not manageable"; Twitch not answering that l
   assert.strictEqual(await out, 'network');
   getFails = 0;
 });
+
+// N10: the missed-redemptions check with Twitch out of reach is an error (tried again), not "nothing missed"
+test('missed redemptions: Twitch out of reach is an error, not an empty list', async () => {
+  getFails = 1;
+  await assert.rejects(redemptions.missedSince(0));
+});

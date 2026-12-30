@@ -530,8 +530,15 @@ function practiceTab() {
 
 // Appends a song to practiceTab() with its YouTube link (the YTLink column is created
 // when the tab has none). A song already in that tab isn't added again.
-// Returns { tab, added }.
-async function addToSheet({ title, artist, videoId }) {
+// Returns { tab, added }. One at a time (R12): a second click before Google answered would also see "not there yet"
+// and add a second row.
+let adding = Promise.resolve();
+function addToSheet(song) {
+  const run = adding.then(() => addToSheetOnce(song));
+  adding = run.catch(() => {});
+  return run;
+}
+async function addToSheetOnce({ title, artist, videoId }) {
   title = String(title || '').trim();
   artist = String(artist || '').trim();
   const tab = practiceTab();

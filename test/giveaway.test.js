@@ -754,3 +754,23 @@ test('canceled while the board pictures load: no board on stream', async () => {
   assert.strictEqual(get(g.id).state, 'canceled');
   assert.ok(!fake.stages.slice(stagesBefore).some(s => s.show === 'board'));
 });
+
+// R08: a catch-up while ↩'s refund is on its way doesn't enter the ticket again (its record stays, not owed)
+test('removed entry: a catch-up during the refund doesn\'t enter it again', async () => {
+  setup({ groups: { u1: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  const ev = redeem(all.rewardId, 1, 'u1');
+  gv.onRedemption(ev);
+  await settle(g);
+  let go; fake.settleWait = new Promise(r => { go = r; });
+  const removing = gv.removeEntry(g.id, get(g.id).entries[0].id);
+  await new Promise(r => setImmediate(r));
+  fake.waiting[all.rewardId] = [ev];        // Twitch still lists it until the refund is through
+  const catching = gv.catchUp();
+  await new Promise(r => setImmediate(r));
+  go(); fake.settleWait = null;
+  await removing; await catching; await settle(g);
+  assert.strictEqual(get(g.id).entries.length, 0, 'not entered again');
+  assert.strictEqual(get(g.id).refundsLeft, 0);
+  assert.deepStrictEqual(get(g.id).refused.map(r => [r.why, !!r.refundFailed, !!r.refunding]), [['removed', false, false]], 'kept, not owed');
+});

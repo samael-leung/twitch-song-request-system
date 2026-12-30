@@ -162,3 +162,24 @@ test('O19: Google can\'t be reached at start: says so, keeps requests, and turns
   assert.strictEqual(find('s5', 'F')[2], '3');
   assert.deepStrictEqual(told, ['unreachable', null]);
 });
+
+// N15: a new history sheet chosen while the old one couldn't take its last changes: they're dropped, not written
+// into the new sheet
+test('N15: changes the old sheet didn\'t take don\'t go into a newly chosen sheet', async (t) => {
+  quiet(t);
+  books.s6 = [HEAD, row('H', 'q', 4)];
+  books.s7 = [HEAD];
+  process.env.HISTORY_SHEET_ID = 's6';
+  await history.init();
+  fail.get = true;
+  await history.recordRequest({ title: 'H', artist: 'q', requester: 'v' });
+  await tick(t, 1500);                                         // the old sheet couldn't be reached
+  process.env.HISTORY_SHEET_ID = 's7';
+  fail.get = true;                                             // still out of reach for the last try
+  await history.init();
+  await tick(t, 60000);
+  assert.deepStrictEqual(books.s7, [HEAD], 'nothing of the old sheet in the new one');
+  await history.recordRequest({ title: 'I', artist: 'p', requester: 'v' });
+  await tick(t, 1500);
+  assert.deepStrictEqual(books.s7.map(r => r[0]), ['title', 'I']);
+});

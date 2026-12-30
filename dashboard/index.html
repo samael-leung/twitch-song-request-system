@@ -2414,6 +2414,7 @@ async function addFoundToSheet(i) {
   const { item, title, artist } = pendingFields(i);
   if (!item) return;
   if (!title) { showToast(t('dash.toast.enterTitleFirst'), true); return; }
+  if (!songActOk()) return;   // a double click (R12)
   try {
     const r = await postJson('pending/add-to-sheet', { index: i, addedAt: item.addedAt, title, artist, videoId: foundVideo(item) });
     showToast(t(r.added ? 'dash.toast.addedToTab' : 'dash.toast.alreadyInTab', { tab: r.tab, title }));

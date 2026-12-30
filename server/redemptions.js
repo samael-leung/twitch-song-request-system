@@ -397,11 +397,12 @@ function originalsOf(ids) {
 // Chat tab doesn't list them to announce). A reward the app took over still counts under its old ID.
 // Redemptions Twitch made while the connection was down (EventSub doesn't send them again): of the
 // rewards the app manages (Twitch shows only those), still waiting in Twitch's queue, made since
-// `since` (ms). → events in EventSub's shape, oldest first; index.js hands them on like any other
+// `since` (ms). → events in EventSub's shape, oldest first; index.js hands them on like any other.
+// Throws when Twitch couldn't be reached (N10: twitch.js tries the catch-up again rather than take "nothing");
+// a reward Twitch refuses to list (deleted meanwhile) is skipped.
 async function missedSince(since) {
   const found = [];
-  let ids;
-  try { ids = await manageableIds(); } catch { return found; }   // Twitch still out of reach: nothing to fetch yet
+  const ids = await manageableIds(true, true);
   for (const rewardId of ids) {
     try {
       const { data } = await axios.get(`${API}/redemptions`, {
@@ -410,6 +411,8 @@ async function missedSince(since) {
       });
       found.push(...data.data);
     } catch (err) {
+      const status = err.response?.status;
+      if (!status || status >= 500 || status === 429) throw err;
       console.error('[redemptions] Could not check for redemptions missed while disconnected:', err.response?.data?.message || err.message);
     }
   }

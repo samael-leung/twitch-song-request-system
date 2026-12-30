@@ -39,6 +39,7 @@ let startupSnapshot = {};  // the sheet as first read — never updated during s
 let sheetsClient = null;
 let historySheetId = null; // the sheet writes go to; null while history is off
 let loadedId = null;       // the sheet whose rows are in rowData
+let wantedId = null;       // the sheet set when init last ran (held changes are for it)
 let initialized = false;   // rowData holds the sheet's rows (isReady)
 let warnedDisabled = false;
 // Why history is off although a sheet is set: 'songSheet' (it's the song list), 'notHistory' (its first row
@@ -95,16 +96,19 @@ async function initOnce() {
   if (sheetId && sheetId === historySheetId) return;
   clearTimeout(recheckTimer);
   recheckTimer = null;
-  if (loadedId && sheetId !== loadedId) {
+  if (wantedId && sheetId !== wantedId) {
     // Another sheet chosen in the wizard (T15): what's waiting goes to the old one (if it's on), then the new
-    // one is read. Changes the old one didn't take go to the new one.
+    // one is read. Changes the old one didn't take are dropped (N15): they're counts of the old sheet's songs.
     if (historySheetId) { clearTimeout(writeTimer); await flushWrites(); }
+    if (hasWrites()) console.warn('[history] The old history sheet didn\'t take its last changes: dropped');
+    pending = {}; inflight = {};
     rowData = {}; startupSnapshot = {};
     loadedId = null;
     initialized = false;
     historySheetId = null;
-    console.log('[history] The history sheet changed: reading the new one');
+    if (sheetId) console.log('[history] The history sheet changed: reading the new one');
   }
+  wantedId = sheetId || null;
   historySheetId = null;
 
   if (!sheetId) {

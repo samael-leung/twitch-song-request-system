@@ -686,17 +686,24 @@ async function removeEntry(id, eid) {
   const e = g.entries.find(x => x.id === eid);
   if (!e) throw bad('No such entry.', {}, 'giveawayNotFound');
   g.entries = g.entries.filter(x => x !== e);
-  changed();
   if (e.redemptionId) {
+    // Owed from the start (R08, like a refusal): a catch-up meanwhile, or a restart, doesn't enter it again from
+    // Twitch's waiting list. Kept once refunded too (a catch-up may have read the list before the refund went
+    // through); not refunded (N01): ↻ Try again / catch-up refunds it.
+    const r = { redemptionId: e.redemptionId, rewardId: e.rewardId, ticket: e.ticket, userId: e.userId, login: e.login, name: e.name, at: e.at, why: 'removed', refunding: true };
+    g.refused.push(r);
+    changed();
+    let failed = false;
     try { await deps.settle(e.rewardId, e.redemptionId, 'refund'); } catch (err) {
       if (!goneOnTwitch(err)) {
-        // owed (N01): ↻ Try again / catch-up refunds it, and it isn't entered again from Twitch's waiting list
-        g.refused.push({ redemptionId: e.redemptionId, rewardId: e.rewardId, ticket: e.ticket, userId: e.userId, login: e.login, name: e.name, at: e.at, why: 'removed', refundFailed: true });
-        changed();
+        failed = true;
         console.error('[giveaway] Could not refund a removed ticket (tried again later):', err.message);
       }
     }
+    delete r.refunding;
+    if (failed) r.refundFailed = true;
   }
+  changed();
   return view(g);
 }
 
