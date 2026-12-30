@@ -20,11 +20,13 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   比對門檻、隨機權重、辨識語言這些值，改寫進 `.env` 旁邊的 `config.local.json`（[說明](SETUP_zh_TW.md#設定檔說明)）；
   歌單的高度和捲動速度，改用 OBS 歌單來源的「自訂 CSS」（[說明](docs/features/overlays_zh_TW.md#歌單顯示層)；加高的話來源也要加高），
   透明度用「🎨 外觀與疊加層」。之後更新就不會再被蓋掉。
+- **改過點歌紀錄表標題列的話**：程式現在會檢查第一列，要有 `total_requests` 這個標題（原本在第 3 欄），不然點歌紀錄會停用，控制台上方會提示。
+  把標題改回來，一分鐘內就會恢復。
 
 #### 修正
 
 - **連點兩下「✓ 唱完了」或 ✕，下一首也被處理**：按 ✓ 會把還沒唱的下一首也算唱完（兌換被標成完成），按 ✕ 會連下一首一起移除並退點。
-  現在按一下之後的半秒內不會再處理第二下，待審核的 ✓、🎭 的送出和 🎲 重抽也一樣；拖曳途中清單變了，也不會移到別首。
+  現在按一下之後的半秒內不會再處理第二下，待審核的 ✓ 和「▶ 加入歌單並準備」、🎭 的送出和 🎲 重抽也一樣；拖曳途中清單變了，也不會移到別首。
 - **名稱有「#」時，重新啟動後所有 🎲 隨機點歌都失效**：兌換項目或分頁名稱有「#」（例如「隨機點歌 #1」），存進設定時「#」後面會被當成註解，
   重新啟動後 🎲 不出歌也不退點，再設一次 🎲 還會清掉其他 🎲。欄位名稱、OBS 密碼裡的「#」也一樣。現在這些設定會原封不動保留。
   之前因為這樣壞掉的 🎲，要在「🎟️ 兌換」重新設定一次。
@@ -33,7 +35,8 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 - **🎁 取消抽獎時 Twitch 出錯，剩下的抽獎券就不會退**：退點途中 Twitch 出錯或斷線，之後沒有任何方式能再退；被拒收的抽獎券退點失敗時，聊天室仍說已經退還。
   現在沒退成的會在程式重新啟動、重新連上 Twitch，或按「**↻ 再試一次**」時再試，每張剛好退一次；退成功才在聊天室說。全部退完之前不能刪除抽獎券的兌換項目。
   觀眾剛買抽獎券、還在確認身分時按取消，那張也會退還（之前會留在已取消的抽獎裡）。用 ↩ 移除參加者時退點失敗、確認不了的抽獎券、
-  退點途中程式關掉的，之後也都會再退；還有沒退的券時，不能刪除這個抽獎。抽獎券的兌換項目先在 Twitch 上刪掉的話，不會再卡在「還沒退」。
+  退點途中程式關掉的，之後也都會再退；程式關著時買的、抽獎結束後才看到的抽獎券也會退。還有沒退的券時，不能刪除這個抽獎；
+  刪除兌換項目前也會先向 Twitch 確認沒有漏掉的券。抽獎券的兌換項目先在 Twitch 上刪掉的話，不會再卡在「還沒退」。
 - **退點時 Twitch 剛好出錯，就沒退**：移除歌曲（✕）等退點遇到 Twitch 暫時出錯時只試一次。現在會再試兩次；還是不行，控制台會跳出提示，
   可以到「💬 聊天室 → 待處理兌換」自己退。
 - **找 YouTube 連結途中按「停止」，整個程式當掉**：歌單有幾百首還沒有連結時，搜尋途中按停止會讓程式直接結束，控制台、OBS 歌單、兌換全部中斷。現在只會停止搜尋。
@@ -44,11 +47,12 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   圖片會留在畫面上，其他兌換一直排隊。現在 5 秒後就離開。
 - **程式關閉或重新啟動期間的點歌兌換，不會進歌單**：直播中更新或程式當掉重開時，觀眾在這段時間兌換的 🎤、🎲、🎭 會留在 Twitch 自己的佇列，歌單和待審核都看不到。
   現在重新連上 Twitch 時會補收（程式關閉不到 6 小時的話），已經在歌單或聊天紀錄裡的不會重複加。
-  程式關著時兌換的其他項目（特效、換裝、天氣等）不算數，開程式時會退點，不會突然播出。
+  程式關著時兌換的其他項目（特效、換裝、天氣等）不算數，開程式時會退點，不會突然播出；只有程式建立的兌換項目才能自動退，
+  關閉超過 6 小時的話也不會退（例如收播後隔天才開），這些會留在 Twitch 的兌換佇列裡。
 - **🎁 截止前打了關鍵字的觀眾被丟掉**：最後一刻很多人同時輸入關鍵字時，每個人要先問 Twitch 是否追隨，截止時還沒問完的全部作廢。
   現在截止前輸入的都算數；第一次抽之前會等他們都加進來。
 - **🎁 有追隨的訂閱者、VIP、管理員，抽不到「追隨者」獎品**：他們顯示已參加，卻不在只從追隨者抽的獎品裡。現在有追隨就算追隨者（創始訂閱者也會查訂閱等級）；Twitch 查不到時，有徽章的人照樣能參加。
-- **🎁 連點 ▶ 一次抽出兩位得獎者**：獎品有 2 位以上得獎者時，連點兩下或還在轉時再按，會抽出兩位（聊天室恭喜兩位，畫面只演一位）。現在上一輪演完才能再抽；抽獎中途按取消或完成，也不會再抽出得獎者。
+- **🎁 連點 ▶ 一次抽出兩位得獎者**：獎品有 2 位以上得獎者時，連點兩下或還在轉時再按，會抽出兩位（聊天室恭喜兩位，畫面只演一位）。現在上一輪演完才能再抽；抽獎中途按取消或完成，也不會再抽出得獎者或顯示名單和 🏆 錦標賽。
 - **🎁 一直有人參加時，抽獎截止不了**：「⏹ 截止」要按三次確認，但每有一個人參加畫面就重畫，確認又從頭開始。現在確認中不會被打斷。
 - **一鍵更新會蓋掉自己改過的設定**：說明教大家直接改 `server/config.js`（比對門檻、隨機權重、辨識語言）和 `overlay/index.html`（歌單高度、捲動速度），
   但更新會換掉這些檔案，畫面卻說設定都會保留。現在自己的值放在 `config.local.json`，歌單的外觀用 OBS 的自訂 CSS，更新都不會動到；更新按鈕的說明也改正了。
@@ -75,12 +79,15 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   `.env` ([how](SETUP.md#configuration)); the song list's height and scroll speed go in its Custom CSS in OBS
   ([how](docs/features/overlays.md#song-list); a taller list needs a taller source), and see-through in 🎨 Look &
   overlays. Updates leave both alone from now on.
+- **If you renamed the history sheet's header row**: the app now checks the first row, which must have the
+  `total_requests` header (column 3 originally). Without it, request history turns off and the dashboard says so.
+  Put the header back and it turns on again within a minute.
 
 #### Fixed
 
 - **Double-clicking "✓ Finished" or ✕ also hit the next song**: ✓ marked the next, unsung song as done too (its
   redemption completed), and ✕ removed and refunded the next one as well. A second click within half a second now
-  does nothing, on Pending ✓, 🎭 send and 🎲 redraw too; a list that changes mid-drag no longer moves another song.
+  does nothing, on Pending ✓ and ▶ Queue + prepare, 🎭 send and 🎲 redraw too; a list that changes mid-drag no longer moves another song.
 - **A "#" in a name broke every 🎲 random request after a restart**: with a "#" in a reward or tab name (like
   "Random #1"), the settings file read everything after it as a comment, so after a restart the 🎲 rewards gave no
   song and no refund, and setting a 🎲 again cleared the others. The same happened to a "#" in a column name or the
@@ -93,8 +100,9 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   through are now tried again when the app restarts or reconnects to Twitch, or on **↻ Try again**, each exactly once;
   chat hears about it only once it's done. The ticket rewards can't be deleted until all are through. A ticket still
   being checked when you cancel is refunded too (it used to stay in the canceled giveaway). Refunds that failed after
-  ↩ removing an entrant, tickets Twitch couldn't check, and refunds cut off by closing the app are tried again too, and
-  a giveaway with tickets still to refund can't be deleted. Ticket rewards deleted on Twitch first no longer leave it
+  ↩ removing an entrant, tickets Twitch couldn't check, and refunds cut off by closing the app are tried again too.
+  Tickets bought while the app was closed and only seen after the giveaway ended are refunded as well. A giveaway
+  with tickets still to refund can't be deleted, and deleting the ticket rewards first checks Twitch for any missed. Ticket rewards deleted on Twitch first no longer leave it
   stuck at "not refunded".
 - **A refund that hit a Twitch hiccup was lost**: removing a song (✕) and other refunds tried only once. They now try
   twice more; if Twitch still says no, the dashboard tells you, and you can refund it in 💬 Chat → Waiting redemptions.
@@ -112,7 +120,9 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   🎤, 🎲 and 🎭 redeemed meanwhile stayed in Twitch's own queue, missing from the queue and Pending review. They're now
   picked up when the app connects again (if it was closed for less than 6 hours); ones already in the queue or the
   chat log aren't added twice. Other redemptions made while the app was closed (effects, outfits, weather…) don't
-  count: they're refunded at start rather than played out of nowhere.
+  count: they're refunded at start rather than played out of nowhere. Only rewards the app created can be refunded
+  this way, and not after more than 6 hours closed (say, opened the day after the stream); those stay in Twitch's
+  redemption queue.
 - **🎁 Viewers who typed the keyword before the close were dropped**: when many typed it at the last moment, each one
   was checked with Twitch first, and the ones not checked yet when you closed were thrown away. Everyone who typed
   it before the close now counts; the first draw waits until they're all in.
@@ -121,7 +131,7 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   asked, their badge still gets them in.
 - **🎁 A double click on ▶ drew two winners**: with 2+ winners, clicking twice (or again while it spun) drew two, chat
   congratulated both and the stream showed one. The next draw now waits until the last one has played, and a draw
-  stops if the giveaway is canceled or finished meanwhile.
+  stops if the giveaway is canceled or finished meanwhile (so do the entrants' board and the 🏆 tournament).
 - **🎁 A busy giveaway couldn't be closed**: ⏹ Close takes three clicks, and every new entrant repainted the tab and
   reset them. The "Sure?" steps now hold.
 - **One-click update undid your own settings**: the docs said to edit `server/config.js` (matching thresholds, random

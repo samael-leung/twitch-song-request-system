@@ -56,7 +56,8 @@ vtuber-song-queue/
 │                          today's chat log has. A start-up token refresh that fails for network reasons retries every 5 s.
 │                          The first connection always calls the handler ({ since: 0 } = no backlog): it reruns
 │                          stream-session refresh + giveaway.catchUp/setLive (a start without network couldn't; N02).
-│                          Startup backlog: redemptions.startupSplit → 🎤 🎲 🎭 replayed, 🎁 left to giveaway, rest refunded (N09)
+│                          Startup backlog: redemptions.startupSplit → 🎤 🎲 🎭 replayed, 🎁 left to giveaway (catchUp,
+│                          ended giveaways included), rest refunded (N09)
 │   ├── env-file.js        .env lines as dotenv reads them: values with # or quotes are quoted (setup-routes, twitch.js)
 │   ├── safe-write.js      writeFileSafe: <file>.tmp then rename (.env, queue-state.json, song-cache.json, bot.json)
 │   ├── twitch-clips.js    Clip lookup + signed playback URLs for !so / !watch
@@ -133,6 +134,11 @@ vtuber-song-queue/
 │                          before Twitch is asked; ↩ removeEntry whose refund fails → refused `why: 'removed'`;
 │                          remove() refuses while unsettled (N01); `redemptionNotManageable` counts as handled (N13;
 │                          redemptions.js only says so after a fresh look at Twitch)
+│                          Round 3: catchUp reads every giveaway's ticket rewards still on Twitch, ended ones too
+│                          (takeWaiting → takeTicket refuses 'closed'; R01); deleteRewards runs takeWaiting first and
+│                          refuses (giveawayWaitingUnread) when the list can't be read; takeWaiting drops only the
+│                          unchecked entries it had before reading (R02); showBoard and cupStart recheck the state after
+│                          their pictures (N04)
 │                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'.
 │                          Dashboard: gvBusy() also holds repaints while a change is saving (gvView.saving) and the
 │                          focusout repaint waits 300 ms — a date picker's change can land after blur, on a replaced
@@ -294,7 +300,7 @@ vtuber-song-queue/
   now playing / queue / pending, or when a random reward has nothing left to draw. Clear All leaves
   them waiting. Only rewards this app's Client ID created can be changed (Twitch's rule); others are
   skipped silently and stay in Twitch's own queue
-- Dashboard song actions (✓, ✕, Pending accept / pick, 🎭 send / 🔁, 🎲 redraw) go through `songActOk()`: one per
+- Dashboard song actions (✓, ✕, Pending accept / pick / ▶ queue found, 🎭 send / 🔁, 🎲 redraw) go through `songActOk()`: one per
   500 ms, since the list redraws at once and a double click's second click lands on the next song's new button (T01).
   accept-pending, mood/repick and redraw also take `addedAt` (409 `songGone` when it moved).
 - Every queue entry's `addedAt` is unique (queue.js `stamp()`) and is its id: the dashboard sends it with

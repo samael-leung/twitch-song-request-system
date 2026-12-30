@@ -160,7 +160,8 @@ Some videos can't be played outside YouTube, and copyrighted music can get your 
 - **"n ticket(s) not refunded or marked on Twitch yet":** Twitch had a hiccup. Press **↻ Try again**; the app also
   tries again when it restarts or reconnects to Twitch. Until they're all through, **🗑 Delete its rewards on Twitch**
   is blocked (once a reward is deleted, its waiting tickets can't be refunded any more), and so is deleting the
-  giveaway itself (its record is what refunds them).
+  giveaway itself (its record is what refunds them). Deleting the rewards first asks Twitch for tickets the app never
+  saw (bought while it was closed) and refunds them; if Twitch can't be asked, nothing is deleted.
 - **Nobody can buy tickets:** you're not live (the tab says so), or the giveaway isn't open.
 - **The wheel warns about the pool's size:** it shows up to 40 people; use the 🎰 reel for bigger pools.
 - **Nothing on stream:** the giveaway source isn't in the current scene, or 🙈 Hide was pressed — use 📺 Show its panel

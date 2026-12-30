@@ -524,6 +524,17 @@ async function deleteRewards(id) {
   if (unsettled(g)) {
     throw bad('Some tickets aren\'t refunded or marked on Twitch yet: press ↻ Try again first.', {}, 'giveawayUnsettled');
   }
+  // R01: tickets the app never saw (bought while it was closed) are refunded first; once the reward is gone they
+  // can't be. Not readable: not deleted.
+  for (const t of g.tickets) {
+    if (!t.rewardId) continue;
+    try { await takeWaiting(g, t); } catch (err) {
+      throw bad(`Couldn't read the waiting "${t.name}" tickets on Twitch: ${err.message}`, { name: t.name, message: err.message }, 'giveawayWaitingUnread');
+    }
+  }
+  if (unsettled(g)) {
+    throw bad('Some tickets aren\'t refunded or marked on Twitch yet: press ↻ Try again first.', {}, 'giveawayUnsettled');
+  }
   for (const t of g.tickets) {
     if (!t.rewardId) continue;
     try { await deps.deleteReward(t.rewardId); t.rewardId = ''; t.deleted = true; } catch (err) {
@@ -628,24 +639,32 @@ async function catchUpOnce() {
     if (g.state === 'done') await settleAll(g, 'done');
     else if (g.state === 'canceled') await settleAll(g, 'refund');
   }
+  // Every giveaway whose ticket rewards are still on Twitch, ended ones too (R01): a ticket bought while the app
+  // was closed is entered if it still can be, refunded if not ("after the close")
   for (const g of data.giveaways) {
-    if (g.method !== 'tickets' || !['open', 'closed', 'drawing'].includes(g.state)) continue;
-    const retry = g.unchecked.map(u => u.redemptionId);
+    if (g.method !== 'tickets') continue;
     for (const t of g.tickets) {
       if (!t.rewardId) continue;
-      let waiting = [];
-      try { waiting = await deps.unfulfilled(t.rewardId); } catch (err) {
+      try { await takeWaiting(g, t); } catch (err) {
         console.error(`[giveaway] Could not read the waiting "${t.name}" tickets:`, err.message);
-        continue;   // its unchecked ones stay for the next try (N01)
-      }
-      // read: the ones still waiting on Twitch are in `waiting` and checked again below
-      g.unchecked = g.unchecked.filter(u => u.ticket !== t.id);
-      for (const ev of waiting) {
-        if (handled(g, ev.id) && !retry.includes(ev.id)) continue;
-        await queued(g, () => takeTicket(g, t, ev));
+        // its unchecked ones stay for the next try (N01)
       }
     }
     changed();
+  }
+}
+
+// Twitch's waiting list for one ticket reward: the ones not handled yet go through takeTicket, and so do the
+// unchecked ones (checked again). Throws when the list can't be read; nothing changes then.
+async function takeWaiting(g, t) {
+  const retry = g.unchecked.filter(u => u.ticket === t.id).map(u => u.redemptionId);
+  const waiting = await deps.unfulfilled(t.rewardId);
+  // read: the ones still waiting on Twitch are in `waiting` and checked again below. Only the ones that were
+  // unchecked before the read: one that failed its check meanwhile isn't in the list it read (R02).
+  g.unchecked = g.unchecked.filter(u => u.ticket !== t.id || !retry.includes(u.redemptionId));
+  for (const ev of waiting) {
+    if (handled(g, ev.id) && !retry.includes(ev.id)) continue;
+    await queued(g, () => takeTicket(g, t, ev));
   }
 }
 
@@ -926,6 +945,8 @@ async function drawOnce(g, prizeId, rand) {
 // Everyone in a prize's pool, on stream (by name, so each finds theirs); pictures when there aren't too many
 async function showBoard(g, prize, pool) {
   const pics = pool.length <= BOARD_AVATARS ? await avatarsOf(pool.map(x => x.userId)) : {};
+  // canceled or finished while the pictures loaded (N04): nothing on stream
+  if (!['closed', 'drawing'].includes(g.state)) throw bad('This giveaway is over.', {}, 'giveawayOver');
   stage = {
     show: 'board', id: g.id, prize: prize.id, round: null,
     board: boardOf(g.name, prize.name, prize.game, pool.map(x => ({ name: x.name, tickets: x.tickets, avatar: pics[x.userId] || '' }))),
@@ -1058,7 +1079,10 @@ async function cupStart(id, prizeId, rand = crypto.randomInt) {
       pool = pool.filter(p => !earlier.has(p.userId));
     }
     if (!pool.length) throw bad(`Nobody is left in the pool of "${prize.name}".`, { name: prize.name }, 'giveawayPoolEmpty');
-    run.cup = await newCup(run, pool, rand);
+    const cup = await newCup(run, pool, rand);
+    // canceled or finished while the pictures loaded (N04): it stays so, nothing on stream
+    if (!run.test && !['closed', 'drawing'].includes(g.state)) throw bad('This giveaway is over.', {}, 'giveawayOver');
+    run.cup = cup;
     g.cups = g.cups || {};
     g.cups[prize.id] = run.cup;
     g.state = 'drawing';
