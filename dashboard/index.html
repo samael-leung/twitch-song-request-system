@@ -5143,7 +5143,7 @@ I18N.onChange(() => {
     paintWaiting,   // the held list's times
     () => { if (currentTab === 'bot') paintBot(); },
     () => { if (moodView.status) paintMood(); },
-    () => paintChatOverlay(), paintChatBanners, paintPermWarn, paintSingWarn,
+    () => paintChatOverlay(), paintChatBanners, paintPermWarn, paintSingWarn, paintHistoryWarn,
     paintOutfitPick,   // the 👕 card can show outside its tab
     () => { if (currentTab === 'outfits') { paintOutfits(); paintVts(); paintVtsRewards(); paintVtsOutfits(); } },
     () => { if (currentTab === 'giveaway') paintGiveaways(); },
@@ -6853,12 +6853,18 @@ document.getElementById('perm-warn').addEventListener('click', (e) => {
   if (e.target.closest('[data-perm-dismiss]')) { permWarn.hidden = true; paintPermWarn(); }
 });
 
-// 📜 Request history off because of the sheet (N05): ✕ hides it until the page is opened again
+// 📜 Request history off because of the sheet (N05) or Google out of reach at start (O19): ✕ hides it until the
+// page is opened again or the reason changes
 const historyWarn = { problem: null, hidden: false };
 async function loadHistoryStatus() {
   try { onHistoryStatus(await (await fetch('/api/history/status')).json()); } catch {}
 }
-function onHistoryStatus(m) { historyWarn.problem = m.problem || null; paintHistoryWarn(); }
+function onHistoryStatus(m) {
+  const p = m.problem || null;
+  if (p !== historyWarn.problem) historyWarn.hidden = false;   // a new problem shows even after ✕
+  historyWarn.problem = p;
+  paintHistoryWarn();
+}
 function paintHistoryWarn() {
   const box = document.getElementById('history-warn');
   if (!historyWarn.problem || historyWarn.hidden) { box.hidden = true; return; }

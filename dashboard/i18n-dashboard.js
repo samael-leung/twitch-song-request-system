@@ -567,7 +567,8 @@ gv: {
         liveFor: ({ h, m }) => h ? `live for ${h}h ${m}m` : `live for ${m}m`,
       },
       historyWarn: {
-        notHistory: 'Request history is off: the first row of the history sheet isn’t the app’s headers anymore (sorted or renamed?). Undo it in Google Sheets (Edit → Undo, or File → Version history), then restart the app. Please don’t edit that sheet by hand.',
+        notHistory: 'Request history is off: the first row of the history sheet isn’t the app’s headers anymore (sorted or renamed?). Undo it in Google Sheets (Edit → Undo, or File → Version history); history turns back on by itself within a minute. Songs sung meanwhile are kept and go in then (as long as the app stays open). Please don’t edit that sheet by hand.',
+        unreachable: 'Request history can’t reach Google Sheets right now. It tries again every minute; songs sung meanwhile are kept and go in once it connects (as long as the app stays open).',
         songSheet: 'Request history is off: the history sheet is your song list. Pick a new, blank sheet in Setup → history sheet.',
       },
       permWarn: {
@@ -1737,7 +1738,8 @@ gv: {
         liveFor: ({ h, m }) => h ? `已開台 ${h} 小時 ${m} 分` : `已開台 ${m} 分`,
       },
       historyWarn: {
-        notHistory: '點歌紀錄已停用：點歌紀錄表的第一列不再是程式寫的標題（被排序或改名了？）。請在 Google 試算表復原（編輯 → 復原，或檔案 → 版本記錄），再重新啟動程式。這份表請不要手動編輯。',
+        notHistory: '點歌紀錄已停用：點歌紀錄表的第一列不再是程式寫的標題（被排序或改名了？）。請在 Google 試算表復原（編輯 → 復原，或檔案 → 版本記錄），一分鐘內會自動恢復；這段時間點的歌會先記著，到時一起寫進去（程式沒關掉的話）。這份表請不要手動編輯。',
+        unreachable: '點歌紀錄暫時連不上 Google 試算表，每分鐘會再試一次；這段時間點的歌會先記著，連上後一起寫進去（程式沒關掉的話）。',
         songSheet: '點歌紀錄已停用：點歌紀錄表就是你的歌單。請在設定精靈的「點歌紀錄」步驟換成一份全新、空白的試算表。',
       },
       permWarn: {

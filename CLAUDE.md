@@ -75,9 +75,14 @@ vtuber-song-queue/
 │   ├── link-score.js      Scores YouTube candidates against the lyric version (pure functions)
 │   ├── romaji.js          Matches romanized video titles to 漢字/かな song titles
 │   ├── data/han-readings.json  Pinyin + Japanese readings per 漢字 (generated from Unicode's Unihan)
-│   ├── history.js         Request history sheet (debounced 1.5s, failed writes / new rows retried 5 s → 5 min), startup snapshot;
-│                          status().problem 'songSheet' / 'notHistory' (row 1 isn't our headers, at init or a flush:
-│                          writes held) → 'history-status' message, /api/history/status → dashboard #history-warn (N05)
+│   ├── history.js         Request history sheet (debounced 1.5s, failed writes retried 5 s → 5 min), startup snapshot.
+│                          Writes (R03): requests add to `pending` changes (+n, last, by-requester); a flush reads A:K,
+│                          works them out on the rows there into `inflight` (whole rows, kept until written: a write
+│                          whose reply was lost is redone with the same values, a new row found instead of re-added).
+│                          status().problem 'songSheet' / 'notHistory' (row 1 isn't our headers, at init or a flush) /
+│                          'unreachable' (init can't read it; O19) → 'history-status' message, /api/history/status →
+│                          dashboard #history-warn. Off for notHistory/unreachable: changes held in memory, init again
+│                          every 60 s. rowData keeps this stream's requests even while off (cooldown); isReady() = loaded
 │   ├── chat-router.js     Dispatches chat messages to registered commands (mods-only by default)
 │   ├── app-log.js         logs/<start time>/: app.log (the console, secrets blanked) + leihu.log; 30 runs / 14 days
 │   ├── chat-log.js        Chat + redemption log for the dashboard Chat tab, chat-logs/YYYY-MM-DD.jsonl

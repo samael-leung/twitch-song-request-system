@@ -105,8 +105,8 @@ test('N05: header row sorted away mid-stream: no duplicate rows, the dashboard i
   assert.strictEqual(history.status().problem, 'notHistory');
   assert.deepStrictEqual(told, ['notHistory']);
   books.h3 = [HEAD, row('D', 'w', 3), row('E', 'v', 1)];     // undone in Google Sheets
-  process.env.HISTORY_SHEET_ID = 'h3';
-  await history.init();                                       // the wizard's step again (or a restart)
+  t.mock.timers.tick(60000);                                  // looked at again a minute later (R03)
+  await flush(t);
   await flush(t);
   assert.strictEqual(history.status().problem, null);
   assert.deepStrictEqual(told, ['notHistory', null]);

@@ -56,6 +56,10 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   現在精靈會拒絕，並說明要用另一份全新、空白的試算表；程式也不會寫進第一列不是點歌紀錄標題的試算表，控制台上方會說明點歌紀錄已停用和原因。
 - **程式開著時排序或刪除點歌紀錄表的列，會蓋掉別首歌的紀錄**：現在每次寫入前會重新找這首歌現在在哪一列；列被刪掉了就新增一列。
 - **換了點歌紀錄試算表，仍寫到舊的**：重跑精靈換表後，要重新啟動才會換。現在存好就換。
+- **點歌紀錄停用時唱的歌沒記到，次數也可能算錯**：點歌紀錄表的標題列被排序走時，那段時間唱的歌都沒記；Google 回應太慢時，同一次點歌可能被算兩次、新歌多出一列。
+  現在這段時間點的歌會先記著，表修好後一分鐘內自動恢復並寫進去，不用重開程式；每次寫入都以表上現在的次數為準，不會重複算或重複加列。
+- **程式啟動時連不上 Google，整場都沒有點歌紀錄**：之前要等改設定或重開程式才會再試，控制台也沒有提示。
+  現在每分鐘會再試一次，控制台上方會說明；這段時間點的歌會先記著，連上後一起寫進去。
 - **重跑設定精靈新增 🎲 隨機兌換項目，會刪掉原有的**：精靈的隨機步驟一開始是空的，存檔後原本的 🎲 設定就不見了，但 Twitch 上還能兌換（不出歌也不退點）。
   現在只會加上新的，原本的保留；要移除請到「🎟️ 兌換」。
 - **寫檔途中停電，設定或歌單可能整份壞掉**：`.env`（Twitch 登入）、歌單狀態、歌單快取和機器人指令，現在都先寫到暫存檔再換上，寫到一半斷掉也會留著上一份完整的。
@@ -131,6 +135,14 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 - **Sorting or deleting history rows while the app ran wrote over other songs**: each write now finds the song's row
   as it is now; a song whose row was deleted gets a new one.
 - **A new history sheet chosen in the wizard wasn't used until a restart**: it's used as soon as it's saved.
+- **Songs sung while request history was off weren't recorded, and counts could go wrong**: while the history
+  sheet's header row was sorted away, sung songs were dropped; when Google answered slowly, one request could count
+  twice or a new song get two rows. Songs sung meanwhile are now kept, and history turns back on by itself within a
+  minute of the sheet being fixed, no restart needed. Each write builds on the count the sheet has at that moment, so
+  nothing is counted or added twice.
+- **No request history for the whole stream when Google couldn't be reached at start**: it was only tried again
+  after a settings change or a restart, with no word on the dashboard. It now tries every minute and the dashboard
+  says so; songs sung meanwhile are kept and go in once it connects.
 - **Adding a 🎲 random reward in the setup wizard dropped the ones you had**: the wizard's random step starts empty,
   and saving it cleared the existing 🎲 settings while Twitch kept selling them (no song, no refund). It now only
   adds; the others stay. Remove one in 🎟️ Rewards.
