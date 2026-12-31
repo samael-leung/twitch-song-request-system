@@ -9,7 +9,7 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 
 ---
 
-## 2026.12-5 — unreleased
+## 2026.12-5 — 2026-12-31
 
 ### 繁體中文
 
