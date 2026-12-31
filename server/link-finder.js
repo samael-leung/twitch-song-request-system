@@ -66,7 +66,9 @@ async function sheetsApi(write) {
     keyFile: CREDS_PATH,
     scopes: [write ? 'https://www.googleapis.com/auth/spreadsheets' : 'https://www.googleapis.com/auth/spreadsheets.readonly'],
   });
-  return google.sheets({ version: 'v4', auth: await auth.getClient() });
+  // A request with no answer gives up (S01): one that hung kept every later ＋ Add to (tab) waiting (R12 runs them
+  // one at a time)
+  return google.sheets({ version: 'v4', auth: await auth.getClient(), timeout: 20 * 1000 });
 }
 
 function quoteTab(tab) {

@@ -251,15 +251,22 @@ async function deleteReward(id) {
   manageable.at = 0;
 }
 
-// Every waiting redemption of a reward the app made (all pages), in EventSub's shape, oldest first
+// Every waiting redemption of a reward the app made (all pages), in EventSub's shape, oldest first. A reward
+// deleted on Twitch has none (S02: Twitch answers 404, which isn't "couldn't read").
 async function unfulfilledOf(rewardId) {
   const found = [];
   let after;
   do {
-    const { data } = await axios.get(`${API}/redemptions`, {
-      ...await helix(),
-      params: { broadcaster_id: broadcaster(), reward_id: rewardId, status: 'UNFULFILLED', sort: 'OLDEST', first: 50, ...(after ? { after } : {}) },
-    });
+    let data;
+    try {
+      ({ data } = await axios.get(`${API}/redemptions`, {
+        ...await helix(),
+        params: { broadcaster_id: broadcaster(), reward_id: rewardId, status: 'UNFULFILLED', sort: 'OLDEST', first: 50, ...(after ? { after } : {}) },
+      }));
+    } catch (err) {
+      if (err.response?.status === 404) break;
+      throw err;
+    }
     found.push(...(data.data || []));
     after = data.pagination?.cursor;
   } while (after && found.length < 10000);

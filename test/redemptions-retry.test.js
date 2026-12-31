@@ -13,13 +13,15 @@ process.env.REWARD_TAKEOVERS_FILE = path.join(tmp, 'reward-takeovers.json');
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 stubModule('twitch.js', { ensureFreshToken: async () => {} });
 
-let getFails = 0, patchFails = [];
+let getFails = 0, patchFails = [], getStatus = [];
 let onTwitch = ['song'];   // the app's rewards, as Twitch lists them
 const patches = [];
 const file = require.resolve('axios', { paths: [path.join(__dirname, '..', 'server')] });
 require.cache[file] = { id: file, filename: file, loaded: true, exports: {
   get: async () => {
     if (getFails > 0) { getFails--; throw Object.assign(new Error('timeout of 10000ms exceeded'), { code: 'ECONNABORTED' }); }
+    const status = getStatus.shift();
+    if (status) throw Object.assign(new Error('Request failed with status code ' + status), { response: { status, data: {} } });
     return { data: { data: onTwitch.map(id => ({ id })) } };
   },
   patch: async (url, body, opts) => {
@@ -92,4 +94,14 @@ test('a reward gone from Twitch is "not manageable"; Twitch not answering that l
 test('missed redemptions: Twitch out of reach is an error, not an empty list', async () => {
   getFails = 1;
   await assert.rejects(redemptions.missedSince(0));
+});
+
+// S02: a ticket reward deleted on Twitch first has no waiting tickets (Twitch says 404), so 🗑 can go on; any
+// other error is still "couldn't read"
+test('waiting redemptions of a reward deleted on Twitch: none, not an error', async () => {
+  getStatus = [404];
+  assert.deepStrictEqual(await redemptions.unfulfilledOf('gone'), []);
+  getStatus = [503];
+  await assert.rejects(redemptions.unfulfilledOf('song'));
+  getStatus = [];
 });

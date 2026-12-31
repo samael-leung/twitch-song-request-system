@@ -370,12 +370,19 @@ function removePrize(id, pid) {
 }
 
 // A draft (nothing collected) or an ended one leaves the list; the rest must be canceled first
-function remove(id) {
+async function remove(id) {
   const g = find(id);
   if (!['draft', 'done', 'canceled'].includes(g.state)) throw bad('Cancel or finish the giveaway first.', {}, 'giveawayStillOn');
   if (unsettled(g)) {   // its record is what lets ↻ Try again refund them (N01)
     throw bad('Some tickets aren\'t refunded or marked on Twitch yet: press ↻ Try again first.', {}, 'giveawayUnsettled');
   }
+  // S10: ticket rewards still on Twitch may hold tickets the app never saw; without the giveaway nothing would
+  // refund them. Checked first, as 🗑 does.
+  await takeAllWaiting(g);
+  if (unsettled(g)) {
+    throw bad('Some tickets aren\'t refunded or marked on Twitch yet: press ↻ Try again first.', {}, 'giveawayUnsettled');
+  }
+  if (!data.giveaways.includes(g)) return status();   // removed meanwhile (a second click)
   data.giveaways = data.giveaways.filter(x => x !== g);
   changed();
   return status();
@@ -524,14 +531,7 @@ async function deleteRewards(id) {
   if (unsettled(g)) {
     throw bad('Some tickets aren\'t refunded or marked on Twitch yet: press ↻ Try again first.', {}, 'giveawayUnsettled');
   }
-  // R01: tickets the app never saw (bought while it was closed) are refunded first; once the reward is gone they
-  // can't be. Not readable: not deleted.
-  for (const t of g.tickets) {
-    if (!t.rewardId) continue;
-    try { await takeWaiting(g, t); } catch (err) {
-      throw bad(`Couldn't read the waiting "${t.name}" tickets on Twitch: ${err.message}`, { name: t.name, message: err.message }, 'giveawayWaitingUnread');
-    }
-  }
+  await takeAllWaiting(g);
   if (unsettled(g)) {
     throw bad('Some tickets aren\'t refunded or marked on Twitch yet: press ↻ Try again first.', {}, 'giveawayUnsettled');
   }
@@ -543,6 +543,18 @@ async function deleteRewards(id) {
   }
   changed();
   return view(g);
+}
+
+// R01: tickets the app never saw (bought while it was closed), on a giveaway's ticket rewards still on Twitch, go
+// through first (refunded, as it has ended); once the reward or the giveaway is gone they can't be. Throws when
+// a list can't be read: then nothing is deleted.
+async function takeAllWaiting(g) {
+  for (const t of g.tickets) {
+    if (!t.rewardId) continue;
+    try { await takeWaiting(g, t); } catch (err) {
+      throw bad(`Couldn't read the waiting "${t.name}" tickets on Twitch: ${err.message}`, { name: t.name, message: err.message }, 'giveawayWaitingUnread');
+    }
+  }
 }
 
 // ── Entries: tickets ──
@@ -577,6 +589,7 @@ function onRedemption(event) {
   return true;
 }
 
+const OLD_TICKET_MS = 24 * 60 * 60 * 1000;
 async function takeTicket(g, t, event) {
   if (handled(g, event.id)) return;
   const who = { userId: event.user_id, login: event.user_login, name: event.user_name || event.user_login };
@@ -596,8 +609,11 @@ async function takeTicket(g, t, event) {
       }
     }
     changed();
-    post(say('refused.' + why, { name: who.name, ticket: t.name, ...params }));
-    console.log(`[giveaway] Refunded "${t.name}" for ${who.name}: ${why}`);
+    // A ticket from long ago on a giveaway that has ended (found by a catch-up, say the first start after an
+    // update; S07): refunded without a line in chat out of nowhere
+    const old = ['done', 'canceled'].includes(g.state) && Date.now() - at > OLD_TICKET_MS;
+    if (!old) post(say('refused.' + why, { name: who.name, ticket: t.name, ...params }));
+    console.log(`[giveaway] Refunded "${t.name}" for ${who.name}: ${why}${old ? ' (old: not said in chat)' : ''}`);
   };
   // Bought after the close (or in another state): no entry
   const before = ['closed', 'drawing'].includes(g.state) && g.closedAt && at <= g.closedAt;   // bought in time, seen late

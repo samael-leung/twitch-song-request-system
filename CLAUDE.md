@@ -88,6 +88,11 @@ vtuber-song-queue/
 │                          dashboard #history-warn. Off for notHistory/unreachable: changes held in memory, init again
 │                          every 60 s. rowData keeps this stream's requests even while off (cooldown); isReady() = loaded.
 │                          Another sheet chosen: the old one gets a last flush, then what it didn't take is dropped (N15)
+│                          Round 4: Google calls time out (20 s; also link-finder.js) so a hung read can't hold
+│                          `flushRun` forever (S01); a switch waits for flushRun and holds requests made meanwhile in
+│                          `afterSwitch` for the new sheet; a flush whose sheet changed while reading leaves pending
+│                          and the status alone (S03); a row taken by one song in a flush isn't matched again (S04);
+│                          last_requested_at compared as times via timeOf() ("2026/11/1" from Google too; S05)
 │   ├── chat-router.js     Dispatches chat messages to registered commands (mods-only by default)
 │   ├── app-log.js         logs/<start time>/: app.log (the console, secrets blanked) + leihu.log; 30 runs / 14 days
 │   ├── chat-log.js        Chat + redemption log for the dashboard Chat tab, chat-logs/YYYY-MM-DD.jsonl
@@ -144,6 +149,9 @@ vtuber-song-queue/
 │                          unchecked entries it had before reading (R02); showBoard and cupStart recheck the state after
 │                          their pictures (N04). ↩ removeEntry saves the refused record (`why: 'removed'`, refunding)
 │                          before asking Twitch and keeps it after (R08)
+│                          Round 4: unfulfilledOf → [] on 404 (reward deleted on Twitch; S02); remove() is async and
+│                          runs takeAllWaiting first, as deleteRewards does (S10); a ticket refused on an ended giveaway
+│                          more than a day after it was bought isn't said in chat (S07)
 │                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'.
 │                          Dashboard: gvBusy() also holds repaints while a change is saving (gvView.saving) and the
 │                          focusout repaint waits 300 ms — a date picker's change can land after blur, on a replaced

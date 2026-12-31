@@ -22,6 +22,7 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   透明度用「🎨 外觀與疊加層」。之後更新就不會再被蓋掉。
 - **改過點歌紀錄表標題列的話**：程式現在會檢查第一列，要有 `total_requests` 這個標題（原本在第 3 欄），不然點歌紀錄會停用，控制台上方會提示。
   把標題改回來，一分鐘內就會恢復。
+- **兌換項目或分頁名稱有「#」的話**：重新啟動後壞掉的 🎲 隨機點歌，要在「🎟️ 兌換」重新設定一次（見下面的修正）。
 
 #### 修正
 
@@ -29,20 +30,20 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   現在按一下之後的半秒內不會再處理第二下，待審核的 ✓、「▶ 加入歌單並準備」和「＋ 加入（分頁）」、🎭 的送出和 🎲 重抽也一樣；拖曳途中清單變了，也不會移到別首。
 - **名稱有「#」時，重新啟動後所有 🎲 隨機點歌都失效**：兌換項目或分頁名稱有「#」（例如「隨機點歌 #1」），存進設定時「#」後面會被當成註解，
   重新啟動後 🎲 不出歌也不退點，再設一次 🎲 還會清掉其他 🎲。欄位名稱、OBS 密碼裡的「#」也一樣。現在這些設定會原封不動保留。
-  之前因為這樣壞掉的 🎲，要在「🎟️ 兌換」重新設定一次。
 - **啟動時網路還沒連上，Twitch 就不會再連**：電腦剛開機、網路還沒好就啟動程式時，兌換、聊天室、指令、追隨全部沒反應，要重新啟動才會好。
   現在會每 5 秒再試一次，網路好了就自己連上，也會補做開台狀態和 🎁 抽獎券的檢查。
 - **🎁 取消抽獎時 Twitch 出錯，剩下的抽獎券就不會退**：退點途中 Twitch 出錯或斷線，之後沒有任何方式能再退；被拒收的抽獎券退點失敗時，聊天室仍說已經退還。
   現在沒退成的會在程式重新啟動、重新連上 Twitch，或按「**↻ 再試一次**」時再試，每張剛好退一次；退成功才在聊天室說。全部退完之前不能刪除抽獎券的兌換項目。
   觀眾剛買抽獎券、還在確認身分時按取消，那張也會退還（之前會留在已取消的抽獎裡）。用 ↩ 移除參加者時退點失敗、確認不了的抽獎券、
   退點途中程式關掉的，之後也都會再退；程式關著時買的、抽獎結束後才看到的抽獎券也會退。還有沒退的券時，不能刪除這個抽獎；
-  刪除兌換項目前也會先向 Twitch 確認沒有漏掉的券。用 ↩ 移除的人，退點途中剛好補收也不會重新參加，名單上會寫「用 ↩ 移除」。抽獎券的兌換項目先在 Twitch 上刪掉的話，不會再卡在「還沒退」。
+  刪除兌換項目或整個抽獎前，也會先向 Twitch 確認沒有漏掉的券；超過一天前買的，退點時不會在聊天室說。用 ↩ 移除的人，退點途中剛好補收也不會重新參加，名單上會寫「用 ↩ 移除」。
+  抽獎券的兌換項目先在 Twitch 上刪掉的話，不會再卡在「還沒退」，「🗑 刪除 Twitch 上的兌換項目」也照常能用。
 - **退點時 Twitch 剛好出錯，就沒退**：移除歌曲（✕）等退點遇到 Twitch 暫時出錯時只試一次。現在會再試兩次；還是不行，控制台會跳出提示，
   可以到「💬 聊天室 → 待處理兌換」自己退。
 - **找 YouTube 連結途中按「停止」，整個程式當掉**：歌單有幾百首還沒有連結時，搜尋途中按停止會讓程式直接結束，控制台、OBS 歌單、兌換全部中斷。現在只會停止搜尋。
 - **OBS 歌單的待唱清單捲出畫面，變成一片空白**：待唱 6 首以上、短時間內連續有人點歌後，唱到剩 5 首以內時，清單會一直往上捲走，只剩「5 首等待中」。現在會停在原位顯示。
 - **🎞️ 動畫播放中按「⏸ 暫停」沒有用**：有固定秒數的特效正在播時按暫停，排隊的（連暫停之後才兌換的）還是全部播完，兌換也都標成完成；播放中改秒數或圖片，排隊的也還用舊設定。
-  現在播完目前這個就停，其他的等著；改過的設定馬上生效。
+  現在播完目前這個就停，其他的等著；排隊的會用改過的設定。
 - **🎞️ 特效播放中 OBS 重新載入，畫面最多卡 70 秒**：設成「音效結束時」的特效還在畫面上時，OBS 重新載入來源（或在「🔔 通知」改這台動畫），
   圖片會留在畫面上，其他兌換一直排隊。現在 5 秒後就離開。
 - **程式關閉或重新啟動期間的點歌兌換，不會進歌單**：直播中更新或程式當掉重開時，觀眾在這段時間兌換的 🎤、🎲、🎭 會留在 Twitch 自己的佇列，歌單和待審核都看不到。
@@ -65,8 +66,8 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 - **程式啟動時連不上 Google，整場都沒有點歌紀錄**：之前要等改設定或重開程式才會再試，控制台也沒有提示。
   現在每分鐘會再試一次，控制台上方會說明；這段時間點的歌會先記著，連上後一起寫進去。
 - **重跑設定精靈新增 🎲 隨機兌換項目，會刪掉原有的**：精靈的隨機步驟一開始是空的，存檔後原本的 🎲 設定就不見了，但 Twitch 上還能兌換（不出歌也不退點）。
-  現在只會加上新的，原本的保留；要移除請到「🎟️ 兌換」。
-- **寫檔途中停電，設定或歌單可能整份壞掉**：`.env`（Twitch 登入）、歌單狀態、歌單快取和機器人指令，現在都先寫到暫存檔再換上，寫到一半斷掉也會留著上一份完整的。
+  現在在隨機步驟新增，只會加上新的，原本的保留；要移除請到「🎟️ 兌換」。
+- **寫檔途中程式被關掉，設定或歌單可能整份壞掉**：`.env`（Twitch 登入）、歌單狀態、歌單快取和機器人指令，現在都先寫到暫存檔再換上，寫到一半被關掉或當掉，也會留著上一份完整的。
   歌單快取壞掉又連不上 Google 時，程式也能照常啟動。
 
 ### English
@@ -82,6 +83,8 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 - **If you renamed the history sheet's header row**: the app now checks the first row, which must have the
   `total_requests` header (column 3 originally). Without it, request history turns off and the dashboard says so.
   Put the header back and it turns on again within a minute.
+- **If a reward or tab name has a "#"**: a 🎲 random request that broke after a restart needs setting once more in
+  🎟️ Rewards (see the fix below).
 
 #### Fixed
 
@@ -91,7 +94,7 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
 - **A "#" in a name broke every 🎲 random request after a restart**: with a "#" in a reward or tab name (like
   "Random #1"), the settings file read everything after it as a comment, so after a restart the 🎲 rewards gave no
   song and no refund, and setting a 🎲 again cleared the others. The same happened to a "#" in a column name or the
-  OBS password. These settings are now kept exactly. A 🎲 that broke this way needs setting once more in 🎟️ Rewards.
+  OBS password. These settings are now kept exactly.
 - **Started before the network was up, Twitch never connected**: redemptions, chat, commands and follows all stayed
   silent until a restart. It now tries again every 5 seconds and connects once the network is back, then catches up
   on the live status and 🎁 tickets.
@@ -101,10 +104,11 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   chat hears about it only once it's done. The ticket rewards can't be deleted until all are through. A ticket still
   being checked when you cancel is refunded too (it used to stay in the canceled giveaway). Refunds that failed after
   ↩ removing an entrant, tickets Twitch couldn't check, and refunds cut off by closing the app are tried again too.
-  Tickets bought while the app was closed and only seen after the giveaway ended are refunded as well. A giveaway
-  with tickets still to refund can't be deleted, and deleting the ticket rewards first checks Twitch for any missed.
-  Someone removed with ↩ isn't entered again by a catch-up that runs during the refund; the list says "removed with ↩". Ticket rewards deleted on Twitch first no longer leave it
-  stuck at "not refunded".
+  Tickets bought while the app was closed and only seen after the giveaway ended are refunded as well (ones bought
+  more than a day ago without a line in chat). A giveaway with tickets still to refund can't be deleted, and deleting
+  the ticket rewards or the whole giveaway first checks Twitch for any missed. Someone removed with ↩ isn't entered
+  again by a catch-up that runs during the refund; the list says "removed with ↩". Ticket rewards deleted on Twitch
+  first no longer leave it stuck at "not refunded", and 🗑 Delete its rewards on Twitch still works then.
 - **A refund that hit a Twitch hiccup was lost**: removing a song (✕) and other refunds tried only once. They now try
   twice more; if Twitch still says no, the dashboard tells you, and you can refund it in 💬 Chat → Waiting redemptions.
 - **Stop in the YouTube link search crashed the whole app**: with a few hundred songs still missing links, Stop could
@@ -113,7 +117,7 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   scrolling up once it was down to 5 or fewer, leaving only "5 waiting" on screen. It now stays put and shows them.
 - **🎞️ ⏸ Pause did nothing while an animation played**: pausing during a timed effect still played the whole queue
   (even redemptions made after the pause) and marked them done; changing its seconds or picture mid-play didn't reach
-  the waiting ones either. It now stops after the one playing, the rest wait, and changes apply at once.
+  the waiting ones either. It now stops after the one playing, the rest wait, and the waiting ones use your changes.
 - **🎞️ An effect stuck on screen for up to 70 seconds after OBS reloaded**: with "when its sound ends", reloading the
   source in OBS (or editing that animation in 🔔 Alerts) left the picture up and every other redemption waiting. It
   now leaves after 5 seconds.
@@ -156,11 +160,11 @@ the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action nee
   after a settings change or a restart, with no word on the dashboard. It now tries every minute and the dashboard
   says so; songs sung meanwhile are kept and go in once it connects.
 - **Adding a 🎲 random reward in the setup wizard dropped the ones you had**: the wizard's random step starts empty,
-  and saving it cleared the existing 🎲 settings while Twitch kept selling them (no song, no refund). It now only
-  adds; the others stay. Remove one in 🎟️ Rewards.
-- **A power cut mid-write could ruin settings or the queue**: `.env` (the Twitch login), the queue state, the song
-  list cache and the bot's commands are now written to a temp file first and then swapped in, so a cut-off write
-  leaves the last complete copy. A damaged song cache with Google out of reach no longer stops the app starting.
+  and saving it cleared the existing 🎲 settings while Twitch kept selling them (no song, no refund). Adding one in
+  the random step now keeps the others. Remove one in 🎟️ Rewards.
+- **The app closing mid-write could ruin settings or the queue**: `.env` (the Twitch login), the queue state, the
+  song list cache and the bot's commands are now written to a temp file first and then swapped in, so a write cut off
+  by the app closing or crashing leaves the last complete copy. A damaged song cache with Google out of reach no longer stops the app starting.
 
 ---
 

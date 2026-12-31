@@ -57,6 +57,13 @@ function setProblem(p) {
 let pending = {};
 // Rows worked out for a write that hasn't gone in yet: key → record (whole row values)
 let inflight = {};
+// While another sheet is switched to (the old one's last write is still going): requests made meanwhile, for the
+// new sheet (S03). null otherwise.
+let afterSwitch = null;
+
+// A Google request that gets no answer gives up after this (S01): one that hung kept every later write waiting.
+// googleapis tries a timed-out read a few more times on its own, so a dead connection ends within about a minute.
+const GOOGLE_TIMEOUT_MS = 20 * 1000;
 
 const RECHECK_MS = 60 * 1000;
 let recheckTimer = null;
@@ -73,7 +80,7 @@ async function getClient() {
     scopes: ['https://www.googleapis.com/auth/spreadsheets'],
   });
   const authClient = await auth.getClient();
-  sheetsClient = google.sheets({ version: 'v4', auth: authClient });
+  sheetsClient = google.sheets({ version: 'v4', auth: authClient, timeout: GOOGLE_TIMEOUT_MS });
   return sheetsClient;
 }
 
@@ -99,10 +106,17 @@ async function initOnce() {
   if (wantedId && sheetId !== wantedId) {
     // Another sheet chosen in the wizard (T15): what's waiting goes to the old one (if it's on), then the new
     // one is read. Changes the old one didn't take are dropped (N15): they're counts of the old sheet's songs.
-    if (historySheetId) { clearTimeout(writeTimer); await flushWrites(); }
+    // A write still going is waited for (S03): it's for the old sheet. Requests made meanwhile are for the new one.
+    afterSwitch = {};
+    clearTimeout(writeTimer);
+    if (flushRun) await flushRun;
+    if (historySheetId) await flushWrites();
+    clearTimeout(writeTimer);
     if (hasWrites()) console.warn('[history] The old history sheet didn\'t take its last changes: dropped');
-    pending = {}; inflight = {};
-    rowData = {}; startupSnapshot = {};
+    pending = afterSwitch; afterSwitch = null; inflight = {};
+    startupSnapshot = {};
+    rowData = {};   // the new sheet's rows come in below; the requests made meanwhile are known until then
+    for (const c of Object.values(pending)) rowData[songKey(c.title, c.artist)] = applyChange(emptyRecord(c.title, c.artist), c);
     loadedId = null;
     initialized = false;
     historySheetId = null;
@@ -178,7 +192,7 @@ async function initOnce() {
     for (const s of Object.values(rowData)) {
       const k = findKey(loaded, s.title, s.artist);
       if (!k) { loaded[songKey(s.title, s.artist)] = s; continue; }
-      if (String(s.last_requested_at) > String(loaded[k].last_requested_at)) {
+      if (timeOf(s.last_requested_at) > timeOf(loaded[k].last_requested_at)) {
         loaded[k].last_requested_at = s.last_requested_at;
         loaded[k].last_requester = s.last_requester;
       }
@@ -239,13 +253,21 @@ function addTopRequesters(record, by) {
   record.top3_count     = sorted[2]?.[1] || 0;
 }
 
+// A "last requested at" as a time, for comparing (S05): ours are "2026-11-01 12:00:00", but Google turns a cell
+// someone edited into "2026/11/1 12:00:00". One that can't be read counts as older than any other.
+function timeOf(s) {
+  const m = String(s || '').trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (!m) return -Infinity;
+  return Date.UTC(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+}
+
 // A record with a change applied (a new object)
 function applyChange(base, c) {
   const r = { ...base };
   if (!r.title) r.title = c.title;
   if (!r.artist && c.artist) r.artist = c.artist;
   r.total_requests = (r.total_requests || 0) + c.n;
-  if (String(c.last_requested_at) >= String(r.last_requested_at || '')) {
+  if (timeOf(c.last_requested_at) >= timeOf(r.last_requested_at)) {
     r.last_requested_at = c.last_requested_at;
     r.last_requester = c.last_requester;
   }
@@ -258,27 +280,35 @@ const emptyRecord = (title, artist) => ({
 });
 
 let writeTimer = null;
-let flushing = false;
+let flushRun = null;   // the write going now
 // A write that fails (the network is down) goes again: after 5 s, then twice as long each time, up to 5 min
 const RETRY_FIRST_MS = 5000;
 const RETRY_MAX_MS = 5 * 60 * 1000;
 let retryMs = RETRY_FIRST_MS;
 const hasWrites = () => Object.keys(pending).length > 0 || Object.keys(inflight).length > 0;
 
-async function flushWrites() {
-  if (!hasWrites() || !historySheetId) return;
-  if (flushing) { clearTimeout(writeTimer); writeTimer = setTimeout(flushWrites, 1500); return; }
-  flushing = true;
+// One at a time; a call while one is going comes back later (and gets the one going, for init to wait on)
+function flushWrites() {
+  if (flushRun) { clearTimeout(writeTimer); writeTimer = setTimeout(flushWrites, 1500); return flushRun; }
+  if (!hasWrites() || !historySheetId) return Promise.resolve();
+  flushRun = flushOnce().finally(() => { flushRun = null; });
+  return flushRun;
+}
+
+async function flushOnce() {
   const sheetId = historySheetId;
   try {
     const sheets = await getClient();
     const res = await sheets.spreadsheets.values.get({ spreadsheetId: sheetId, range: 'A:K' });
+    // Another sheet chosen, or history turned off, while it was read (S03): the changes wait, the status is
+    // the new sheet's
+    if (historySheetId !== sheetId) return;
     const rows = res.data.values || [];
     if (rows.length && !isHistoryHeader(rows[0])) {
       // The header row was sorted away or renamed while the app ran (N05): stop rather than add duplicate rows.
       // Changes wait; the sheet is looked at again every minute.
       console.error('[history] The history sheet\'s first row isn\'t the history headers anymore (sorted or renamed?): history is off. Looking again every minute.');
-      if (historySheetId === sheetId) historySheetId = null;
+      historySheetId = null;
       setProblem('notHistory');
       recheckLater();
       return;
@@ -288,21 +318,28 @@ async function flushWrites() {
     rows.slice(1).forEach((r, i) => {
       if ((r[0] || '').trim()) now[songKey(r[0], r[1])] = { ...parseRow(r), row: i + 2 };
     });
-    // Work the new changes out against the sheet (or against values still waiting to go in)
+    // Work the new changes out against the sheet (or against values still waiting to go in). A row taken by one
+    // song holds that song from then on (S04): a row without an artist matches any artist, and two songs with
+    // the same title would otherwise both land on it, the second writing over the first.
     for (const [key, c] of Object.entries(pending)) {
       if (inflight[key]) { inflight[key] = applyChange(inflight[key], c); continue; }
       const k = findKey(now, c.title, c.artist);
       const { row, ...base } = k ? now[k] : emptyRecord(c.title, c.artist);
       inflight[key] = applyChange(base, c);
+      if (k) now[k] = { ...inflight[key], row };
     }
     pending = {};
 
     const data = [];
     const fresh = [];
+    const taken = new Set();
     for (const r of Object.values(inflight)) {
       const k = findKey(now, r.title, r.artist);
-      if (k) data.push({ range: `A${now[k].row}:K${now[k].row}`, values: [recordToRow(r)] });
-      else fresh.push(recordToRow(r));
+      if (k && !taken.has(now[k].row)) {
+        taken.add(now[k].row);
+        data.push({ range: `A${now[k].row}:K${now[k].row}`, values: [recordToRow(r)] });
+        now[k] = { ...r, row: now[k].row };
+      } else fresh.push(recordToRow(r));
     }
     if (data.length) {
       await sheets.spreadsheets.values.batchUpdate({
@@ -329,8 +366,6 @@ async function flushWrites() {
     clearTimeout(writeTimer);
     writeTimer = setTimeout(flushWrites, retryMs);
     retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
-  } finally {
-    flushing = false;
   }
 }
 
@@ -355,15 +390,16 @@ async function recordRequest({ title, artist, requester }) {
   record.last_requester = requester;
   addTopRequesters(record, { [requester]: 1 });
 
-  // The change for the sheet
-  const pk = findKey(pending, title, artist) || findKey(inflight, title, artist) || key;
-  const c = pending[pk] || (pending[pk] = { title, artist, n: 0, last_requested_at: '', last_requester: '', by: {} });
+  // The change for the sheet (while another sheet is being switched to, for that one: S03)
+  const into = afterSwitch || pending;
+  const pk = findKey(into, title, artist) || (afterSwitch ? null : findKey(inflight, title, artist)) || key;
+  const c = into[pk] || (into[pk] = { title, artist, n: 0, last_requested_at: '', last_requester: '', by: {} });
   if (!c.artist && artist) c.artist = artist;
   c.n += 1;
   c.last_requested_at = now;
   c.last_requester = requester;
   c.by[requester] = (c.by[requester] || 0) + 1;
-  scheduleWrite();
+  if (!afterSwitch) scheduleWrite();   // switching: init schedules it once the new sheet is read
 }
 
 // Live lookup (unlike getHistory(), which returns the frozen startup snapshot) —

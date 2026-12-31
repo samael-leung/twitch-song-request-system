@@ -16,7 +16,9 @@ const HEAD = ['title', 'artist', 'total_requests', 'last_requested_at', 'last_re
 const row = (t, a, n, who = 'a') => [t, a, String(n), '2026-11-01 12:00:00', who, who, String(n), '', '0', '', '0'];
 const down = () => new Error('getaddrinfo EAI_AGAIN sheets.googleapis.com');
 // spreadsheet id → rows; fail.<call> = 'before' (the request never got there) or 'after' (it went in, the reply
-// got lost), used once
+// got lost), used once. fail.get = 'hang': connected, never answers (gives up at the client's timeout, as googleapis
+// does); 'slow': answers after 3 s
+let clientOpts = {};
 const books = {};
 const fail = {};
 const calls = { get: 0, batchUpdate: 0, append: 0 };
@@ -25,7 +27,12 @@ const rowNo = r => Number(r.match(/A(\d+)/)[1]);
 const sheet = { spreadsheets: { values: {
   get: async ({ spreadsheetId }) => {
     calls.get++;
-    if (once('get')) throw down();
+    const f = once('get');
+    if (f === 'hang') {
+      await new Promise((_, no) => setTimeout(() => no(new Error('network timeout')), clientOpts.timeout || 1e9));
+    }
+    if (f === 'slow') await new Promise(r => setTimeout(r, 3000));
+    else if (f) throw down();
     return { data: { values: books[spreadsheetId].map(r => [...r]) } };
   },
   update: async ({ spreadsheetId, requestBody }) => { books[spreadsheetId][0] = requestBody.values[0]; return {}; },
@@ -48,7 +55,7 @@ const sheet = { spreadsheets: { values: {
 } } };
 const googleapis = require.resolve('googleapis', { paths: [path.join(__dirname, '..', 'server')] });
 require.cache[googleapis] = { id: googleapis, filename: googleapis, loaded: true, exports: {
-  google: { auth: { GoogleAuth: class { async getClient() { return {}; } } }, sheets: () => sheet },
+  google: { auth: { GoogleAuth: class { async getClient() { return {}; } } }, sheets: (opts) => { clientOpts = opts || {}; return sheet; } },
 } };
 const history = require('../server/history');
 
@@ -182,4 +189,76 @@ test('N15: changes the old sheet didn\'t take don\'t go into a newly chosen shee
   await history.recordRequest({ title: 'I', artist: 'p', requester: 'v' });
   await tick(t, 1500);
   assert.deepStrictEqual(books.s7.map(r => r[0]), ['title', 'I']);
+});
+
+// S01: a read Google never answers gives up, so the writes after it aren't stuck behind it for the whole stream
+test('S01: a request Google never answers does not hold up the writes after it', async (t) => {
+  quiet(t);
+  books.s8 = [HEAD, row('A', 'x', 1)];
+  process.env.HISTORY_SHEET_ID = 's8';
+  await history.init();
+  fail.get = 'hang';
+  await history.recordRequest({ title: 'A', artist: 'x', requester: 'v' });
+  await tick(t, 1500);                                         // the read hangs
+  await history.recordRequest({ title: 'B', artist: 'y', requester: 'v' });
+  await history.recordRequest({ title: 'C', artist: 'z', requester: 'v' });
+  await tick(t, 1500);
+  await tick(t, 20000);                                        // gives up
+  await tick(t, 5000);                                         // goes again
+  assert.deepStrictEqual(['A', 'B', 'C'].map(x => find('s8', x)?.[2]), ['2', '1', '1']);
+});
+
+// S03: a sheet switched to while the old sheet's write is still going: that write finishes on the old sheet, a
+// request made meanwhile goes to the new one
+test('S03: switching sheets mid-write: the last song goes to the old sheet, one sung meanwhile to the new', async (t) => {
+  quiet(t);
+  books.s9 = [HEAD, row('J', 'o', 2)];
+  books.s10 = [HEAD];
+  process.env.HISTORY_SHEET_ID = 's9';
+  await history.init();
+  await history.recordRequest({ title: 'J', artist: 'o', requester: 'v' });
+  fail.get = 'slow';
+  await tick(t, 1500);                                         // the old sheet's write is reading, slowly
+  process.env.HISTORY_SHEET_ID = 's10';
+  const switching = history.init();
+  await settle();
+  await history.recordRequest({ title: 'K', artist: 'n', requester: 'v' });   // sung meanwhile
+  await tick(t, 3000);
+  await switching;
+  await tick(t, 1500);
+  assert.strictEqual(find('s9', 'J')[2], '3', 'the old sheet took its song');
+  assert.strictEqual(find('s9', 'K'), undefined, 'not in the old sheet');
+  assert.strictEqual(find('s10', 'K')?.[2], '1', 'in the new sheet');
+  assert.ok(history.getLastRequestedAt('K', 'n'), 'known');
+  assert.strictEqual(history.status().problem, null);
+});
+
+// S04: a row without an artist matches any artist; two songs with its title in one write each get their own row
+test('S04: two songs with the same title and a row without an artist: neither is lost', async (t) => {
+  quiet(t);
+  books.s11 = [HEAD, row('S', '', 5)];
+  process.env.HISTORY_SHEET_ID = 's11';
+  await history.init();
+  fail.get = true;
+  await history.recordRequest({ title: 'S', artist: 'AA', requester: 'v' });
+  await history.recordRequest({ title: 'S', artist: 'BB', requester: 'v' });
+  await tick(t, 1500);                                         // couldn't read: both wait for one write
+  await tick(t, 5000);
+  const got = books.s11.filter(r => r[0] === 'S').map(r => [r[1], r[2]]).sort();
+  assert.deepStrictEqual(got, [['AA', '6'], ['BB', '1']]);
+});
+
+// S05: a date Google turned into "2026/11/1 12:00:00" (someone edited the cell) is older than today's request
+test('S05: a date cell Google reformatted is still updated', async (t) => {
+  quiet(t);
+  const r = row('T', 'm', 4, 'old');
+  r[3] = '2026/11/1 12:00:00';
+  books.s12 = [HEAD, r];
+  process.env.HISTORY_SHEET_ID = 's12';
+  await history.init();
+  await history.recordRequest({ title: 'T', artist: 'm', requester: 'new' });
+  await tick(t, 1500);
+  assert.strictEqual(find('s12', 'T')[2], '5');
+  assert.strictEqual(find('s12', 'T')[4], 'new', 'last requester');
+  assert.match(find('s12', 'T')[3], /^\d{4}-\d{2}-\d{2} /, 'last requested at is today');
 });

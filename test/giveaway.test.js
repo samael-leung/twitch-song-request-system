@@ -667,9 +667,9 @@ test('ended giveaway with tickets not refunded yet: delete is refused until they
   await settle(g);
   fake.failSettle = 1;
   await gv.cancel(g.id);
-  assert.throws(() => gv.remove(g.id), { messageCode: 'giveawayUnsettled' });
+  await assert.rejects(gv.remove(g.id), { messageCode: 'giveawayUnsettled' });
   await gv.catchUp();
-  gv.remove(g.id);
+  await gv.remove(g.id);
   assert.strictEqual(get(g.id), undefined);
 });
 
@@ -773,4 +773,36 @@ test('removed entry: a catch-up during the refund doesn\'t enter it again', asyn
   assert.strictEqual(get(g.id).entries.length, 0, 'not entered again');
   assert.strictEqual(get(g.id).refundsLeft, 0);
   assert.deepStrictEqual(get(g.id).refused.map(r => [r.why, !!r.refundFailed, !!r.refunding]), [['removed', false, false]], 'kept, not owed');
+});
+
+// S07: the first start after an update can find tickets from a giveaway that ended long ago: refunded, but no line
+// in chat out of nowhere. A recent one is still said.
+test('ended giveaway, a ticket from days ago found by a catch-up: refunded without a chat line', async () => {
+  setup({ groups: { u1: ['follower'], u2: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  await gv.cancel(g.id);
+  fake.said.length = 0;
+  const day = 24 * 60 * 60 * 1000;
+  fake.waiting[all.rewardId] = [redeem(all.rewardId, 1, 'u1', Date.now() - 30 * day), redeem(all.rewardId, 2, 'u2', Date.now() - 60000)];
+  await gv.catchUp();
+  await settle(g);
+  assert.deepStrictEqual(fake.settled, [['red1', 'refund'], ['red2', 'refund']], 'both refunded');
+  assert.strictEqual(fake.said.length, 1, 'only the recent one is said');
+  assert.match(fake.said[0], /U2/);
+});
+
+// S10: deleting a whole ended giveaway checks Twitch first, as 🗑 does: a ticket never seen is refunded before the
+// record that could refund it goes; an unreadable list keeps the giveaway
+test('delete an ended giveaway: a ticket never seen is refunded first; unreadable → not deleted', async () => {
+  setup({ groups: { u1: ['follower'] } });
+  const { g, all } = await ticketGiveaway();
+  await gv.cancel(g.id);
+  fake.waiting[all.rewardId] = [redeem(all.rewardId, 4, 'u1')];
+  fake.failWaiting = true;
+  await assert.rejects(gv.remove(g.id), { messageCode: 'giveawayWaitingUnread' });
+  assert.ok(get(g.id), 'still there');
+  fake.failWaiting = false;
+  await gv.remove(g.id);
+  assert.deepStrictEqual(fake.settled, [['red4', 'refund']]);
+  assert.strictEqual(get(g.id), undefined);
 });
