@@ -337,7 +337,8 @@ From **2026.12-4** on, the app updates itself. When a new version is out, the to
    during a stream
 2. The black window downloads the new version, saves the files it replaces to `backup\<old version>`, copies
    the new files and starts the app again; the dashboard reloads by itself. Files the new version no longer uses
-   are moved into the same backup folder. Your settings, keys, logs and media aren't touched
+   are moved into the same backup folder. Your settings, keys, logs and media aren't touched (an app file you edited
+   by hand is replaced: put your own values in `config.local.json`, see [SETUP](../SETUP.md#configuration))
 3. The dashboard lists this update's **⚠ Action needed** steps (all of them if you skipped versions). Tick
    each one when it's done
 

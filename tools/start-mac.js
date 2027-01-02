@@ -41,7 +41,7 @@ function createWindowPoll({ base, lang, get = request, openUrl, openDashboard })
 // restarted server must read the current .env after setup or Twitch token rotation.
 function readPort(root, env = process.env) {
   let config = {};
-  try { config = require('dotenv').parse(fs.readFileSync(path.join(root, '.env'))); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+  try { config = require('../server/env-file').parse(fs.readFileSync(path.join(root, '.env'), 'utf8')); } catch (err) { if (err.code !== 'ENOENT') throw err; }
   const port = Number(env.PORT || config.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535');
   return port;

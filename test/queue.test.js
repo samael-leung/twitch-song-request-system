@@ -65,3 +65,28 @@ test('pending requests keep their redemption when accepted, moved or redrawn; di
   q.deleteSong('nowPlaying');
   assert.deepStrictEqual(settled, [['p2', 'refund'], ['p3', 'done'], ['p1', 'refund']]);
 });
+
+// T01 / O16: a double click (or a list that moved during a drag) must not act on the next song
+test('skip, delete and move with the song\'s addedAt act on that song only', () => {
+  reset();
+  q.addSong({ title: 'A', requester: 'x', redemption: r('a') });
+  q.addSong({ title: 'B', requester: 'y', redemption: r('b') });
+  q.addSong({ title: 'C', requester: 'z', redemption: r('c') });
+  const a = q.getState().nowPlaying.addedAt;
+  const [b, c] = q.getState().queue.map(s => s.addedAt);
+  assert.ok(a !== b && b !== c, 'every song gets its own addedAt, even in the same millisecond');
+
+  assert.ok(q.skipSong(a) !== false);
+  assert.strictEqual(q.skipSong(a), false, 'second ✓ on A does nothing');
+  assert.strictEqual(q.getState().nowPlaying.title, 'B');
+
+  q.addSong({ title: 'D', requester: 'w', redemption: r('d') });
+  assert.strictEqual(q.deleteSong('queue', 0, c), true);
+  assert.strictEqual(q.deleteSong('queue', 0, c), false, 'second ✕ on C does not remove D');
+  assert.deepStrictEqual(q.getState().queue.map(s => s.title), ['D']);
+
+  q.addSong({ title: 'E', requester: 'v' });
+  assert.strictEqual(q.moveSong('queue', 0, 'queue', 1, b), false, 'B is not at queue 0: no move');
+  assert.deepStrictEqual(q.getState().queue.map(s => s.title), ['D', 'E']);
+  assert.deepStrictEqual(settled, [['a', 'done'], ['c', 'refund']]);
+});

@@ -63,7 +63,7 @@ function save(now) {
   clearTimeout(saveTimer);
   const write = () => {
     saveTimer = null;
-    try { fs.writeFileSync(FILE, JSON.stringify(data, null, 1)); } catch (err) { console.error('[bot] Could not save bot.json:', err.message); }
+    try { require('./safe-write').writeFileSafe(FILE, JSON.stringify(data, null, 1)); } catch (err) { console.error('[bot] Could not save bot.json:', err.message); }
   };
   if (now) write(); else saveTimer = setTimeout(write, 2000);   // counts: a busy chat isn't a write per message
 }

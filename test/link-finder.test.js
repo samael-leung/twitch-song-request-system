@@ -35,7 +35,7 @@ const google = {
     batchUpdate: async ({ requestBody }) => { grows.push(...requestBody.requests); return {}; },
     values: {
       batchGet: async ({ ranges }) => ({ data: { valueRanges: ranges.map(r => ({ values: sheet[tabOf(r)] })) } }),
-      get: async ({ range }) => ({ data: { values: range === 'A1' ? [['title']] : sheet[tabOf(range)] } }),
+      get: async ({ range }) => ({ data: { values: range === 'A1' ? [['title']] : sheet[tabOf(range)] && sheet[tabOf(range)].map(r => [...r]) } }),   // a copy, as Google sends
       append: async ({ range, requestBody }) => {
         appends.push({ range, values: requestBody.values });
         sheet[tabOf(range)].push(...requestBody.values);
@@ -67,13 +67,15 @@ stubModule('queue.js', { getState: () => ({ nowPlaying: null, queue: [] }) });
 // Fake tools/find-videos.py: answers each song it is sent with `results[title]`.
 let sent = [];
 const results = {};
+const children = [];
 const spawnMock = test.mock.method(childProcess, 'spawn', () => {
   const child = new EventEmitter();
   child.stdout = new EventEmitter();
   child.stdout.setEncoding = () => {};
   child.stderr = new EventEmitter();
   let input = '';
-  child.stdin = {
+  children.push(child);
+  child.stdin = Object.assign(new EventEmitter(), {
     write: s => { input += s; },
     end: () => setImmediate(() => {
       for (const line of input.trim().split('\n')) {
@@ -83,7 +85,7 @@ const spawnMock = test.mock.method(childProcess, 'spawn', () => {
       }
       child.emit('close', 0);
     }),
-  };
+  });
   child.kill = () => child.emit('close', 0);
   setImmediate(() => child.stdout.emit('data', '{"ready": true}\n'));
   return child;
@@ -296,6 +298,16 @@ test('an off-list song is added to the practice tab with its link, once', async 
   assert.strictEqual(appends.length, 1);
 });
 
+// R12: two clicks before Google answered: one row, not two
+test('two adds of the same song at once: one row', async () => {
+  sheet = { '國語': [['title', 'artist', 'YTLink'], ['a', 'x', '']], '待練勿點': [['title', 'artist', 'YTLink']] };
+  writes.length = grows.length = appends.length = 0;
+  canWrite = true;
+  const [a, b] = await Promise.all([1, 2].map(() => F.addToSheet({ title: '稻香', artist: '周杰倫', videoId: 'jaychou0002' })));
+  assert.deepStrictEqual([a.added, b.added], [true, false]);
+  assert.strictEqual(appends.length, 1);
+});
+
 test('adding to the sheet explains a missing practice tab and needs Editor access', async () => {
   const saved = process.env.PRACTICE_TAB;
   try {
@@ -345,4 +357,15 @@ test("Leihu's Python: packaged app first, then a source install's .venv; LEIHU_P
 test.after(() => {
   spawnMock.mock.restore();
   fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+// T09: Stop while the song list is still being written to the helper: the pipe breaks (write EOF / EPIPE).
+// That error must not take the whole server down.
+test('a broken pipe to the helper (Stop mid-write) does not crash the server', async () => {
+  sheet = { '國語': [['title', 'artist', 'YTLink'], ['e', 'x', '']] };
+  children.length = 0;
+  await F.start();
+  await waitForJob();
+  assert.ok(children.length >= 1);
+  for (const c of children) assert.doesNotThrow(() => c.stdin.emit('error', Object.assign(new Error('write EOF'), { code: 'EOF' })));
 });

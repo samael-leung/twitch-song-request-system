@@ -140,6 +140,10 @@ Column names must match `SHEET_SONG_COLUMN` / `SHEET_ARTIST_COLUMN` in `.env`.
 ### History sheet
 A separate blank sheet. The server creates headers automatically on first run.
 Share with service account email → **Editor** access.
+Leave it to the app: if its first row (the headers) gets sorted away or renamed, history turns off and the dashboard
+says so. Undo it in Google Sheets; history turns back on by itself within a minute. Songs sung meanwhile are kept
+in memory and go in then (they're lost if the app is closed first). The same goes when Google can't be reached as
+the app starts: it tries again every minute.
 
 ---
 
@@ -148,8 +152,8 @@ Share with service account email → **Editor** access.
 | File | What to change |
 |---|---|
 | `.env` | Credentials, IDs, URLs — see `.env.example` for descriptions |
-| `server/config.js` | Matching thresholds, random weights, Leihu recognition language per tab |
-| `overlay/index.html` | CSS variables at top — font sizes, list height; `SCROLL_PX_PER_SEC` — scroll speed |
+| `config.local.json` (you make it, next to `.env`) | Your own values for the settings in `server/config.js` (matching thresholds, random weights, Leihu recognition language per tab), e.g. `{ "MATCH_THRESHOLD": 0.5 }`; restart after. `LEIHU_TAB_LANGUAGES` replaces the whole list, so write every tab, e.g. `{ "LEIHU_TAB_LANGUAGES": { "國語": "zh", "日語": "ja", "粵語": "zh" } }`. Don't edit `server/config.js` itself: an update replaces it |
+| The song list source's **Custom CSS** in OBS | List height and scroll speed: [Overlays → Song list](docs/features/overlays.md#song-list) (see-through: 🎨 Look & overlays) |
 
 ---
 
@@ -169,6 +173,7 @@ vtuber-song-queue/
 ├── *.bat                     ← double-click launchers (avoid PowerShell execution policy issues)
 ├── .env                      ← secrets (never commit!)
 ├── .env.example              ← template with descriptions
+├── config.local.json         ← your own values for server/config.js (optional; updates leave it)
 ├── google-credentials.json   ← service account key (never commit!)
 ├── song-cache.json           ← auto-generated, safe to delete
 ├── queue-state.json          ← current queue, restored after a restart within 6 hours
@@ -179,6 +184,7 @@ vtuber-song-queue/
 ├── ending-credits.json       ← when !endingtk last ran
 ├── reward-takeovers.json     ← rewards handed over to the app (🎟️ Rewards tab)
 ├── stream-session.json       ← when the stream last went live (Chat tab, what to announce)
+├── twitch-heard.json         ← when Twitch was last heard from (redemptions made while the app was closed)
 ├── stream-modes.json         ← 🎛 modes
 ├── animations.json           ← 🎞️ animations: 🔔 alerts, 🎟️ reward effects and your own
 ├── alerts.json               ← 🔔 alert settings before 2026.12-3 (read once, kept)

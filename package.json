@@ -1,6 +1,6 @@
 {
   "name": "vtuber-song-queue",
-  "version": "2026.12-4",
+  "version": "2026.12-5",
   "license": "MIT",
   "description": "Twitch Channel Points song request system for VTubers",
   "main": "server/index.js",
@@ -38,6 +38,6 @@
   "macosDistribution": {
     "repository": "samael-leung/twitch-song-request-system",
     "branch": "macos-upstream",
-    "build": 2
+    "build": 3
   }
 }

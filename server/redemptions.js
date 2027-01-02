@@ -23,6 +23,11 @@ const TITLE_MAX = 45;   // Twitch's limit
 const ACTIONS = { done: 'FULFILLED', refund: 'CANCELED' };
 
 let manageable = { ids: new Set(), at: 0 };
+let onFailed = () => {};   // settle() gave up: index.js tells the dashboard
+// O02: waits before trying a status change again, after a network error, a timeout, a 5xx or a 429
+const RETRY_WAITS_MS = [2000, 5000];
+const passing = err => !err.response || err.response.status >= 500 || err.response.status === 429;
+const wait = ms => new Promise(r => setTimeout(r, ms));
 let channel = '';   // the broadcaster's login, for links to Twitch's pages
 
 async function helix() {
@@ -48,13 +53,15 @@ function saveTakeovers(all) {
 }
 
 // IDs of the rewards this app created (so can change their redemptions), checked again every 10 minutes
-async function manageableIds(force = false) {
+// strict: throw when Twitch can't be asked, rather than answer from the old list
+async function manageableIds(force = false, strict = false) {
   if (!force && Date.now() - manageable.at < MANAGEABLE_MAX_AGE_MS) return manageable.ids;
   try {
     const { data } = await axios.get(API, { ...await helix(), params: { broadcaster_id: broadcaster(), only_manageable_rewards: true } });
     manageable = { ids: new Set(data.data.map(r => r.id)), at: Date.now() };
   } catch (err) {
     console.error('[redemptions] Could not check which rewards the app manages:', err.response?.data?.message || err.message);
+    if (!manageable.at || strict) throw err;   // never asked Twitch yet: don't answer "none" (O02)
   }
   return manageable.ids;
 }
@@ -77,10 +84,22 @@ async function channelLogin() {
 }
 
 // Done (FULFILLED) or refunded (CANCELED). Twitch takes it only while the redemption is waiting.
+// A Twitch hiccup (network, timeout, 5xx, 429) is tried again twice (O02).
 async function setStatus(rewardId, id, action) {
+  for (let i = 0; ; i++) {
+    try { return await setStatusOnce(rewardId, id, action); } catch (err) {
+      if (err.messageCode || !passing(err) || i >= RETRY_WAITS_MS.length) throw err;
+      console.warn(`[redemptions] Twitch hiccup marking ${id} (${err.response?.status || err.code || err.message}), trying again`);
+      await wait(RETRY_WAITS_MS[i]);
+    }
+  }
+}
+
+async function setStatusOnce(rewardId, id, action) {
   const status = ACTIONS[action] || action;
   if (!Object.values(ACTIONS).includes(status)) throw new Error(`unknown action ${action}`);
-  if (!(await manageableIds()).has(rewardId)) {
+  // not in the list: asked again before saying so (a new reward; giveaway.js takes "not manageable" as deleted, N13)
+  if (!(await manageableIds()).has(rewardId) && !(await manageableIds(true, true)).has(rewardId)) {
     throw new UserError('redemptionNotManageable', {}, 'Twitch lets the app change only the redemptions of rewards the app made');
   }
   let data;
@@ -106,8 +125,10 @@ function settle({ id, rewardId }, action) {
     .catch(err => {
       if (err.messageCode === 'redemptionNotManageable' || err.messageCode === 'redemptionHandled') return;
       console.warn(`[redemptions] Could not mark redemption ${id} ${action}:`, err.response?.data?.message || err.message);
+      try { onFailed({ id, rewardId, action }); } catch {}
     });
 }
+const setFailureHandler = fn => { onFailed = fn; };
 
 // ── Taking over a reward made on Twitch ─────────────────────────────────────
 
@@ -230,15 +251,22 @@ async function deleteReward(id) {
   manageable.at = 0;
 }
 
-// Every waiting redemption of a reward the app made (all pages), in EventSub's shape, oldest first
+// Every waiting redemption of a reward the app made (all pages), in EventSub's shape, oldest first. A reward
+// deleted on Twitch has none (S02: Twitch answers 404, which isn't "couldn't read").
 async function unfulfilledOf(rewardId) {
   const found = [];
   let after;
   do {
-    const { data } = await axios.get(`${API}/redemptions`, {
-      ...await helix(),
-      params: { broadcaster_id: broadcaster(), reward_id: rewardId, status: 'UNFULFILLED', sort: 'OLDEST', first: 50, ...(after ? { after } : {}) },
-    });
+    let data;
+    try {
+      ({ data } = await axios.get(`${API}/redemptions`, {
+        ...await helix(),
+        params: { broadcaster_id: broadcaster(), reward_id: rewardId, status: 'UNFULFILLED', sort: 'OLDEST', first: 50, ...(after ? { after } : {}) },
+      }));
+    } catch (err) {
+      if (err.response?.status === 404) break;
+      throw err;
+    }
     found.push(...(data.data || []));
     after = data.pagination?.cursor;
   } while (after && found.length < 10000);
@@ -376,10 +404,13 @@ function originalsOf(ids) {
 // Chat tab doesn't list them to announce). A reward the app took over still counts under its old ID.
 // Redemptions Twitch made while the connection was down (EventSub doesn't send them again): of the
 // rewards the app manages (Twitch shows only those), still waiting in Twitch's queue, made since
-// `since` (ms). → events in EventSub's shape, oldest first; index.js hands them on like any other
+// `since` (ms). → events in EventSub's shape, oldest first; index.js hands them on like any other.
+// Throws when Twitch couldn't be reached (N10: twitch.js tries the catch-up again rather than take "nothing");
+// a reward Twitch refuses to list (deleted meanwhile) is skipped.
 async function missedSince(since) {
   const found = [];
-  for (const rewardId of await manageableIds()) {
+  const ids = await manageableIds(true, true);
+  for (const rewardId of ids) {
     try {
       const { data } = await axios.get(`${API}/redemptions`, {
         ...await helix(),
@@ -387,6 +418,8 @@ async function missedSince(since) {
       });
       found.push(...data.data);
     } catch (err) {
+      const status = err.response?.status;
+      if (!status || status >= 500 || status === 429) throw err;
       console.error('[redemptions] Could not check for redemptions missed while disconnected:', err.response?.data?.message || err.message);
     }
   }
@@ -417,8 +450,23 @@ function songRewardIds() {
   return ids;
 }
 
+// What the first connection after a start does with redemptions made while the app was closed (N09):
+// 🎤 🎲 🎭 song requests are handled as if just made; 🎁 tickets are left to giveaway.js (its own catch-up checks
+// them); everything else (effects, outfits, weather…) doesn't count then and is refunded.
+function startupSplit(events, { isTicket = () => false, isMood = () => false } = {}) {
+  const songs = songRewardIds();
+  const out = { handle: [], refund: [] };
+  for (const ev of events) {
+    const id = ev.reward?.id;
+    if (songs.has(id) || isMood(id)) out.handle.push(ev);
+    else if (!isTicket(id)) out.refund.push(ev);
+  }
+  return out;
+}
+
 module.exports = {
-  manageableIds, channelLogin, setStatus, settle, listRewards, newRewardBody, createReward,
+  startupSplit,
+  manageableIds, channelLogin, setStatus, settle, setFailureHandler, listRewards, newRewardBody, createReward,
   startTakeover, finishTakeover, cancelTakeover, onRewardRemoved, originalsOf, songRewardIds, copyOf, tempTitle,
   missedSince, missedFrom, setRewardPaused, deleteReward, unfulfilledOf, manageableRewards, editRewardBody, editReward,
 };

@@ -138,6 +138,7 @@ OBS 顯示層透過 WebSocket 即時更新
 
 一份獨立的空白試算表。伺服器首次執行時會自動建立標題列。
 請共用給服務帳戶電子郵件 → **編輯者**權限。
+這份表交給程式寫就好：第一列（標題）被排序走或改名的話，點歌紀錄會停用，控制台會顯示原因。在 Google 試算表復原後，一分鐘內會自動恢復；這段時間點的歌會先記在程式裡，到時一起寫進去（先關掉程式就沒了）。程式啟動時連不上 Google 也一樣，每分鐘會再試一次。
 
 ---
 
@@ -146,8 +147,8 @@ OBS 顯示層透過 WebSocket 即時更新
 | 檔案 | 用途 |
 |---|---|
 | `.env` | 金鑰、ID、網址 — 詳見 `.env.example` 的說明註解 |
-| `server/config.js` | 比對門檻、隨機權重、各分頁在雷虎練唱台的辨識語言等行為設定 |
-| `overlay/index.html` | 頂部 CSS 變數 — 字體大小、清單高度等外觀設定；`SCROLL_PX_PER_SEC` — 捲動速度 |
+| `config.local.json`（自己建立，放在 `.env` 旁邊） | 要改 `server/config.js` 裡的設定（比對門檻、隨機權重、各分頁在雷虎練唱台的辨識語言）時，把自己的值寫在這裡，例如 `{ "MATCH_THRESHOLD": 0.5 }`，再重新啟動。`LEIHU_TAB_LANGUAGES` 會整份取代，每個分頁都要寫，例如 `{ "LEIHU_TAB_LANGUAGES": { "國語": "zh", "日語": "ja", "粵語": "zh" } }`。不要直接改 `server/config.js`：更新時會被換掉 |
+| OBS 歌單來源的「**自訂 CSS**」 | 清單高度、捲動速度：見[疊加層 → 歌單顯示層](docs/features/overlays_zh_TW.md#歌單顯示層)（透明度在「🎨 外觀與疊加層」） |
 
 ---
 
@@ -167,6 +168,7 @@ vtuber-song-queue/
 ├── *.bat                       ← 雙擊執行用啟動檔（避免 PowerShell 執行原則問題）
 ├── .env                        ← 金鑰設定（請勿上傳至 Git！）
 ├── .env.example                ← 設定範本與說明
+├── config.local.json           ← 自己的 server/config.js 設定值（選用；更新不會動到）
 ├── google-credentials.json     ← 服務帳戶金鑰（請勿上傳至 Git！）
 ├── song-cache.json             ← 自動產生的快取，可安全刪除
 ├── queue-state.json            ← 目前的歌單，6 小時內重新啟動會還原
@@ -177,6 +179,7 @@ vtuber-song-queue/
 ├── ending-credits.json         ← 上次執行 !endingtk 的時間
 ├── reward-takeovers.json       ← 交給點歌系統管理的兌換項目（🎟️ 兌換分頁）
 ├── stream-session.json         ← 上次開台的時間（聊天室分頁的要宣讀標示）
+├── twitch-heard.json           ← 上次收到 Twitch 訊息的時間（補收程式關閉時的兌換）
 ├── stream-modes.json           ← 🎛 模式
 ├── animations.json             ← 🎞️ 動畫：🔔 通知、🎟️ 兌換特效和自己做的
 ├── alerts.json                 ← 2026.12-3 以前的 🔔 通知設定（讀一次，保留著）

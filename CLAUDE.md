@@ -46,10 +46,23 @@ Song finished → request history written to second Google Sheet
 vtuber-song-queue/
 ├── server/
 │   ├── index.js           Express + WebSocket server, redemption routing, REST API, HLS/clip proxy
-│   ├── config.js          Tuneable behaviour settings (thresholds, excluded tabs, weights)
+│   ├── config.js          Tuneable behaviour settings (thresholds, excluded tabs, weights); config.local.json (gitignored,
+│                          never shipped) overrides them per key, same kind only (an update replaces config.js)
 │   ├── twitch.js          EventSub WebSocket client, token refresh (ensureFreshToken), dedupe; keepalive
 │                          watchdog, re-subscribes a half-subscribed session, setReconnectHandler({ since })
-│                          after a drop (index.js: stream-session refresh + redemptions.missedSince → replayRedemption)
+│                          after a drop (index.js: stream-session refresh + redemptions.missedSince → replayRedemption);
+│                          also ({ since, startup: true }) on the first connection after a start, from twitch-heard.json
+│                          (last heard, saved ≤ 1/min; skipped after 6 h). index.js skips redemptions the restored queue or
+│                          today's chat log has. A start-up token refresh that fails for network reasons retries every 5 s.
+│                          The first connection always calls the handler ({ since: 0 } = no backlog): it reruns
+│                          stream-session refresh + giveaway.catchUp/setLive (a start without network couldn't; N02).
+│                          Startup backlog: redemptions.startupSplit → 🎤 🎲 🎭 replayed, 🎁 left to giveaway (catchUp,
+│                          ended giveaways included), rest refunded (N09); refunded ones are claimRedemption()ed first so
+│                          a late notification doesn't play them (R05). catchUpAfter: a failed handler (missedSince
+│                          throws when Twitch is out of reach) goes again 10 s → 5 min; "last heard" isn't saved until it
+│                          went through (N10). A session moved by Twitch (reconnect URL) doesn't subscribe again
+│   ├── env-file.js        .env lines as dotenv reads them: values with # or quotes are quoted (setup-routes, twitch.js)
+│   ├── safe-write.js      writeFileSafe: <file>.tmp then rename (.env, queue-state.json, song-cache.json, bot.json)
 │   ├── twitch-clips.js    Clip lookup + signed playback URLs for !so / !watch
 │   ├── clip-level.js      Clips' talking level (median ebur128 short-term, silence out) on /api/clip-stream's buffer → X-Clip-Gain-Db (to -18 LUFS);
 │   │                      the clip player adds the gain + compressor + limiter (Web Audio). CLIP_LEVEL=0 off
@@ -66,7 +79,20 @@ vtuber-song-queue/
 │   ├── link-score.js      Scores YouTube candidates against the lyric version (pure functions)
 │   ├── romaji.js          Matches romanized video titles to 漢字/かな song titles
 │   ├── data/han-readings.json  Pinyin + Japanese readings per 漢字 (generated from Unicode's Unihan)
-│   ├── history.js         Request history sheet (debounced 1.5s, failed writes / new rows retried 5 s → 5 min), startup snapshot
+│   ├── history.js         Request history sheet (debounced 1.5s, failed writes retried 5 s → 5 min), startup snapshot.
+│                          Writes (R03): requests add to `pending` changes (+n, last, by-requester); a flush reads A:K,
+│                          works them out on the rows there into `inflight` (whole rows, kept until written: a write
+│                          whose reply was lost is redone with the same values, a new row found instead of re-added).
+│                          status().problem 'songSheet' / 'notHistory' (row 1 isn't our headers, at init or a flush) /
+│                          'unreachable' (init can't read it; O19) → 'history-status' message, /api/history/status →
+│                          dashboard #history-warn. Off for notHistory/unreachable: changes held in memory, init again
+│                          every 60 s. rowData keeps this stream's requests even while off (cooldown); isReady() = loaded.
+│                          Another sheet chosen: the old one gets a last flush, then what it didn't take is dropped (N15)
+│                          Round 4: Google calls time out (20 s; also link-finder.js) so a hung read can't hold
+│                          `flushRun` forever (S01); a switch waits for flushRun and holds requests made meanwhile in
+│                          `afterSwitch` for the new sheet; a flush whose sheet changed while reading leaves pending
+│                          and the status alone (S03); a row taken by one song in a flush isn't matched again (S04);
+│                          last_requested_at compared as times via timeOf() ("2026/11/1" from Google too; S05)
 │   ├── chat-router.js     Dispatches chat messages to registered commands (mods-only by default)
 │   ├── app-log.js         logs/<start time>/: app.log (the console, secrets blanked) + leihu.log; 30 runs / 14 days
 │   ├── chat-log.js        Chat + redemption log for the dashboard Chat tab, chat-logs/YYYY-MM-DD.jsonl
@@ -103,7 +129,29 @@ vtuber-song-queue/
 │                          shows the board (stage 'board': everyone in the pool) and the next draw spins; a ticket with
 │                          askText keeps user_input as entry.text, the drawn entry's text goes on the round (🏆: all of
 │                          theirs), the card and the winner line ({text}). Tickets stay unfulfilled
-│                          until finish (done) / cancel (refunded); catchUp() on start / reconnect; giveaways.json.
+│                          until finish (done) / cancel (refunded); catchUp() on start / reconnect (also
+│                          retries refunds / dones that failed: ended giveaways' unsettled entries and unchecked, refused
+│                          `refundFailed`; view `refundsLeft`; ↻ Try again = catch-up; deleteRewards → giveawayUnsettled
+│                          until all are through; finish / cancel wait for tickets still being checked); giveaways.json.
+│                          Keyword: the typing time counts (inTime: open, or typed before closedAt); chatGroups asks Twitch
+│                          for follower (and a founder's tier) even when a badge already lets them in. draw(): one at a time
+│                          per giveaway (`drawing` until the round has played → giveawayDrawBusy), after the entry queue.
+│                          Dashboard: a button in a "Sure?" step (data-armed) holds repaints (gvBusy).
+│                          Round 2: draw() rechecks the state after its waits (N04); a chatter whose badge already
+│                          qualifies enters when groupsOf fails (N06); catchUp runs one at a time and keeps unchecked
+│                          entries until Twitch's waiting list was read; refused refunds are saved as `refunding`
+│                          before Twitch is asked; ↩ removeEntry whose refund fails → refused `why: 'removed'`;
+│                          remove() refuses while unsettled (N01); `redemptionNotManageable` counts as handled (N13;
+│                          redemptions.js only says so after a fresh look at Twitch)
+│                          Round 3: catchUp reads every giveaway's ticket rewards still on Twitch, ended ones too
+│                          (takeWaiting → takeTicket refuses 'closed'; R01); deleteRewards runs takeWaiting first and
+│                          refuses (giveawayWaitingUnread) when the list can't be read; takeWaiting drops only the
+│                          unchecked entries it had before reading (R02); showBoard and cupStart recheck the state after
+│                          their pictures (N04). ↩ removeEntry saves the refused record (`why: 'removed'`, refunding)
+│                          before asking Twitch and keeps it after (R08)
+│                          Round 4: unfulfilledOf → [] on 404 (reward deleted on Twitch; S02); remove() is async and
+│                          runs takeAllWaiting first, as deleteRewards does (S10); a ticket refused on an ended giveaway
+│                          more than a day after it was bought isn't said in chat (S07)
 │                          Twitch, chat and live come in through init(deps); isTicketReward → reward-uses 'giveaway'.
 │                          Dashboard: gvBusy() also holds repaints while a change is saving (gvView.saving) and the
 │                          focusout repaint waits 300 ms — a date picker's change can land after blur, on a replaced
@@ -228,7 +276,7 @@ vtuber-song-queue/
 
 **Never commit** (all gitignored): `.env`, `google-credentials.json`, `song-cache.json`,
 `setup-progress.json`, `queue-state.json`, `song-links.json`, `leihu-home.json`, `chat-logs/`, `link-search.json`, `package-lock.json`,
-`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `stream-modes.json`, `animations.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`, `giveaways.json`,
+`ending-credits.json`, `reward-takeovers.json`, `stream-session.json`, `twitch-heard.json`, `config.local.json`, `stream-modes.json`, `animations.json`, `alerts.json`, `bot.json`, `mood-tags.json`, `mood-picks.jsonl`, `giveaways.json`,
 `reward-effects.json`, `weather.json`, `sponsor-roll.json`, `clip-player/voices/`, `alert-media/`, `logs/`, `.env` backups.
 `setup-progress.json`, `queue-state.json` and `package-lock.json` contain personal info.
 
@@ -265,8 +313,17 @@ vtuber-song-queue/
   now playing / queue / pending, or when a random reward has nothing left to draw. Clear All leaves
   them waiting. Only rewards this app's Client ID created can be changed (Twitch's rule); others are
   skipped silently and stay in Twitch's own queue
+- Dashboard song actions (✓, ✕, Pending accept / pick / ▶ queue found / ＋ add to tab, 🎭 send / 🔁, 🎲 redraw) go through `songActOk()`: one per
+  500 ms, since the list redraws at once and a double click's second click lands on the next song's new button (T01).
+  accept-pending, mood/repick and redraw also take `addedAt` (409 `songGone` when it moved).
+- Every queue entry's `addedAt` is unique (queue.js `stamp()`) and is its id: the dashboard sends it with
+  ✓ (`/api/skip`), ✕ (`/api/delete`) and drags (`/api/move`); a song no longer at that place → 409 `songGone`,
+  so a double click never acts on the next song
 
 ### Channel-point redemptions (redemptions.js)
+- `setStatus` tries again twice (2 s, 5 s) on a network error / timeout / 5xx / 429; `settle()` that still fails
+  calls `setFailureHandler` → `{type: 'redeem-failed', action}` → a dashboard toast. `manageableIds()` throws when
+  it has never reached Twitch (an empty set there hid failed refunds).
 - `manageableIds()`: `only_manageable_rewards=true`, cached 10 min. `setStatus` PATCHes
   `/channel_points/custom_rewards/redemptions` (404 = already handled → `redemptionHandled`)
 - Status in the chat log: `redeem.status` from the add event (`unfulfilled` / `fulfilled` for
@@ -714,10 +771,10 @@ register it in index.js.
 |---|---|---|
 | GET | `/api/queue` | Current state (nowPlaying, queue, playedSongs, pending) |
 | POST | `/api/add` | Manually add song `{title, artist, key, requester}` |
-| POST | `/api/skip` | Move nowPlaying → played (records history), pull next from queue |
+| POST | `/api/skip` | Move nowPlaying → played (records history), pull next from queue; `{addedAt}` = only if that song plays (409 `songGone`) |
 | POST | `/api/clear` | Clear queue and nowPlaying |
-| POST | `/api/delete` | Delete song `{zone, index}` — zone: nowPlaying/queue/played/pending |
-| POST | `/api/move` | Move song `{fromZone, fromIndex, toZone, toIndex}` |
+| POST | `/api/delete` | Delete song `{zone, index, addedAt?}` — zone: nowPlaying/queue/played/pending; addedAt must match (409 `songGone`) |
+| POST | `/api/move` | Move song `{fromZone, fromIndex, toZone, toIndex, addedAt?}` (addedAt: the dragged song; 409 `songGone`) |
 | POST | `/api/accept-pending` | Accept pending entry `{index, title, artist}` or `{index, candidateIndex}` → queue |
 | POST | `/api/pending/identify` | Search lyric sites + YouTube for a pending request `{index, addedAt, text?}`; result lands in its `found` |
 | POST | `/api/pending/queue-found` | Queue it and prepare the video in Leihu `{index, addedAt, title, artist, videoId}` |
@@ -863,6 +920,9 @@ See `.env.example` for full descriptions.
 
 ## Tuneable settings (server/config.js)
 
+Streamers put their own values in `config.local.json` (repo root, gitignored); config.js merges them over the defaults,
+one key at a time: an object value (`LEIHU_TAB_LANGUAGES`) replaces the default object whole.
+
 - `YT_LINK_HEADER` — header of the YouTube link column the link finder creates and fills (`YTLink`)
 - `LINK_CONFIDENT_FAN_VIEWS` — views a fan upload needs to count as a confident pick (1,000,000; 0 = never)
 - `SHEET_REFRESH_INTERVAL_MS` — how often to re-read the sheet (default 5min)
@@ -877,7 +937,10 @@ See `.env.example` for full descriptions.
 
 ## Overlay settings (overlay/index.html)
 
-- `SCROLL_PX_PER_SEC` (script) — list auto-scroll speed (16)
+- `--scroll-speed` — list auto-scroll speed in px a second (16), read when a scroll starts. It and `--list-height` are
+  meant to be set in the OBS source's Custom CSS (`:root[data-surface="overlay"] {…}`), not here; each +10 px of
+  list height needs +40 px source Height (two lists, 2×; measured: 320px → 1784). `--panel-bg-alpha` can't be: 🎨 sets
+  it as an inline style on <html>, which wins over Custom CSS
 - `--list-height` — height of Up Next and Played scroll areas. Now Playing has a fixed height too, so the panel is
   always 960 × 1465 at 2× (Browser Source 960 × 1470 in the docs and setup wizard): change those if the layout changes
 - `--panel-bg-alpha` — background opacity (set via dashboard WebSocket message)

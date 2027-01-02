@@ -59,5 +59,6 @@ waiting, so 💬 Chat → *Waiting redemptions* finds them. This works for rewar
 ## When something goes wrong
 
 - **A request keeps landing in Pending Review:** the sheet's title is far from what viewers type. Add the
-  other spelling to the sheet, or loosen `MATCH_THRESHOLD` in `server/config.js` (0.2 stricter, 0.6 looser).
+  other spelling to the sheet, or loosen `MATCH_THRESHOLD` (0.2 stricter, 0.6 looser; 0.4 now) in `config.local.json`
+  next to `.env`, e.g. `{ "MATCH_THRESHOLD": 0.5 }`, then restart.
 - **The queue came back after a restart:** it's kept for 6 hours (`queue-state.json`).

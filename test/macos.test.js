@@ -11,7 +11,7 @@ function folder(t) {
 }
 test('launcher reads the configured port without caching credentials in the parent process', t => {
   const root = folder(t), hadToken = Object.hasOwn(process.env, 'MACOS_TEST_TOKEN');
-  fs.writeFileSync(path.join(root, '.env'), 'PORT=3101\nMACOS_TEST_TOKEN=first-fixture-token\n');
+  fs.writeFileSync(path.join(root, '.env'), '\ufeffPORT=3101\nMACOS_TEST_TOKEN=first-fixture-token\n');
   assert.equal(readPort(root, {}), 3101);
   fs.writeFileSync(path.join(root, '.env'), 'PORT=3102\nMACOS_TEST_TOKEN=second-fixture-token\n');
   assert.equal(readPort(root, {}), 3102);

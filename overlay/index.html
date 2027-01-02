@@ -31,6 +31,11 @@
     --bg-panel: rgba(var(--panel-rgb), var(--panel-bg-alpha));
     --bg-card: rgba(var(--card-rgb), 0.95);
     --list-height: 240px;
+    --scroll-speed: 16;   /* px a second while a long list scrolls */
+    /* --list-height and --scroll-speed can be set in the OBS source's Custom CSS (an update replaces this file):
+       :root[data-surface="overlay"] { --list-height: 320px; --scroll-speed: 24; }
+       A taller list needs a taller source: +40 px Height per +10 px (320px → 1790). --panel-bg-alpha is 🎨's (set
+       on the page, so Custom CSS can't change it) */
   }
 
   html, body {
@@ -254,7 +259,8 @@ const tickers = {
   queue:  { el: null, inner: null, offset: 0, loopAt: 0, raf: null, lastTime: null },
   played: { el: null, inner: null, offset: 0, loopAt: 0, raf: null, lastTime: null },
 };
-const SCROLL_PX_PER_SEC = 16;
+// The scroll speed: --scroll-speed (OBS Custom CSS can set it), read when a scroll starts
+const scrollSpeed = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--scroll-speed')) || 16;
 
 function connect() {
   ws = new WebSocket(WS_URL);
@@ -350,9 +356,13 @@ function renderState(stateMsg) {
   resetTicker('played', document.getElementById('played-list'), pInner);
 }
 
+// Each reset is a new run (t.run): the last run's pending start, frames and loop stop, so two quick redraws
+// (or a reload) can't leave a loop scrolling a list that no longer needs it (T10).
 function resetTicker(key, container, inner) {
   const t = tickers[key];
+  const run = t.run = (t.run || 0) + 1;
   if (t.raf) { cancelAnimationFrame(t.raf); t.raf = null; }
+  clearTimeout(t.startTimer);
 
   // Remove clones from any previous run
   inner.querySelectorAll('[data-clone]').forEach(el => el.remove());
@@ -365,7 +375,7 @@ function resetTicker(key, container, inner) {
   inner.style.transform = 'translateY(0)';
 
   requestAnimationFrame(() => {
-    if (inner.scrollHeight <= container.clientHeight) return;
+    if (t.run !== run || inner.scrollHeight <= container.clientHeight) return;
 
     // Duplicate all items — seamless loop: when we've scrolled one copy,
     // wrap offset back to 0; the clone looks identical so there's no jump.
@@ -376,9 +386,10 @@ function resetTicker(key, container, inner) {
     });
 
     requestAnimationFrame(() => {
+      if (t.run !== run) return;
       const firstClone = inner.querySelector('[data-clone]');
       t.loopAt = firstClone ? firstClone.offsetTop : 0;
-      setTimeout(() => startTicker(key), 2000);
+      t.startTimer = setTimeout(() => { if (t.run === run) startTicker(key); }, 2000);
     });
   });
 }
@@ -386,11 +397,15 @@ function resetTicker(key, container, inner) {
 function startTicker(key) {
   const t = tickers[key];
   if (!t.el || !t.inner || !t.loopAt) return;
+  if (t.raf) cancelAnimationFrame(t.raf);
+  const run = t.run;
+  const speed = scrollSpeed();
   function step(timestamp) {
+    if (t.run !== run || !t.loopAt) { t.raf = null; return; }
     if (!t.lastTime) t.lastTime = timestamp;
     const delta = (timestamp - t.lastTime) / 1000;
     t.lastTime = timestamp;
-    t.offset += SCROLL_PX_PER_SEC * delta;
+    t.offset += speed * delta;
     if (t.offset >= t.loopAt) t.offset -= t.loopAt;
     t.inner.style.transform = `translateY(-${t.offset}px)`;
     t.raf = requestAnimationFrame(step);

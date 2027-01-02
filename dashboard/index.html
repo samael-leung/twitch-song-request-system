@@ -1239,6 +1239,8 @@
 <div class="sing-warn" id="sing-warn" role="alert" hidden></div>
 <!-- Twitch permissions the login lacks (authorized before the app asked for them): what waits, and authorize again -->
 <div class="sing-warn" id="perm-warn" role="alert" hidden></div>
+<!-- Request history off because of the history sheet (server/history.js status): why, and don't edit it by hand -->
+<div class="sing-warn" id="history-warn" role="alert" hidden></div>
 <!-- 🆕 A newer release (server/update.js): Update now, and the start window installs it -->
 <div class="update-bar" id="update-bar" role="status" hidden></div>
 <!-- After an update: what's new and the ⚠ steps of every version since the last one, until each step is ticked -->
@@ -1933,6 +1935,7 @@ function connect() {
     loadWaiting();
     loadSingCheck();
     loadPermissions();
+    loadHistoryStatus();
     loadSongsSetup();
     loadChat();   // fills in chat missed while disconnected
     loadModes(currentTab === 'modes');
@@ -1953,6 +1956,7 @@ function connect() {
       else if (m.type === 'chat-session') loadChatSession().then(() => { linkSession(); rerenderChat(); });
       else if (m.type === 'modes') onModesMessage(m);
       else if (m.type === 'sing-check') onSingCheck(m);
+      else if (m.type === 'history-status') onHistoryStatus(m);
       else if (m.type === 'media-waiting') onWaiting(m.waiting, true);
       else if (m.type === 'outfits') { outfits.status = m; paintOutfits(); }
       else if (m.type === 'vts') onVts(m);
@@ -1964,6 +1968,7 @@ function connect() {
       else if (m.type === 'ending-raid') onEndingRaid(m);
       else if (m.type === 'raid-suggest') openRaidSuggest(m);   // chat is saying good night
       else if (m.type === 'settings') applyLook(m);
+      else if (m.type === 'redeem-failed') showToast(t(m.action === 'refund' ? 'dash.toast.refundFailed' : 'dash.toast.doneFailed'), true, 8000);   // O02
     } catch(_){}
   };
 }
@@ -1982,7 +1987,7 @@ function render() {
     npBadge.textContent = '♪';
     npContainer.innerHTML = `
       <div class="now-playing-card" draggable="true"
-           ondragstart="onDragStart(event,'nowPlaying',0)"
+           ondragstart="onDragStart(event,'nowPlaying',0,${JSON.stringify(nowPlaying.addedAt ?? null)})"
            ondragend="onDragEnd(event)">
         <div class="drag-handle"><span></span><span></span><span></span></div>
         <div class="song-info">
@@ -2001,9 +2006,9 @@ function render() {
         </div>
         ${nowPlaying.key != null && nowPlaying.key !== '' ? `<span class="key-badge">${nowPlaying.key >= 0 ? '+' : ''}${esc(nowPlaying.key)}</span>` : ''}
         <button class="copy-btn" onclick="copyTitle('${esc(nowPlaying.title)}')" title="${esc(t('dash.card.copy'))}">⧉</button>
-        ${nowPlaying.isRandom ? `<button class="redraw-btn" onclick="callRedraw('nowPlaying',0)" title="${esc(t('dash.card.redraw'))}">🎲</button>` : ''}
-        <button class="finish-btn" onclick="api('skip')" title="${esc(t('dash.card.finishedTitle'))}">${esc(t('dash.card.finished'))}</button>
-        <button class="del-btn" onclick="deleteSong('nowPlaying',0)" title="${esc(t('dash.card.remove'))}">✕</button>
+        ${nowPlaying.isRandom ? `<button class="redraw-btn" onclick="callRedraw('nowPlaying',0,${JSON.stringify(nowPlaying.addedAt ?? null)})" title="${esc(t('dash.card.redraw'))}">🎲</button>` : ''}
+        <button class="finish-btn" onclick="finishSong(${JSON.stringify(nowPlaying.addedAt ?? null)})" title="${esc(t('dash.card.finishedTitle'))}">${esc(t('dash.card.finished'))}</button>
+        <button class="del-btn" onclick="deleteSong('nowPlaying',0,${JSON.stringify(nowPlaying.addedAt ?? null)})" title="${esc(t('dash.card.remove'))}">✕</button>
       </div>`;
   } else {
     npEmpty.style.display = 'block';
@@ -2016,7 +2021,7 @@ function render() {
   document.getElementById('queue-empty').style.display = queue.length === 0 ? 'block' : 'none';
   document.getElementById('queue-list').innerHTML = queue.map((item, i) => `
     <div class="song-card" draggable="true"
-         ondragstart="onDragStart(event,'queue',${i})"
+         ondragstart="onDragStart(event,'queue',${i},${JSON.stringify(item.addedAt ?? null)})"
          ondragend="onDragEnd(event)"
          ondragover="onCardDragOver(event,${i},'zone-queue')"
          id="queue-card-${i}">
@@ -2034,8 +2039,8 @@ function render() {
       </div>
       ${item.key != null && item.key !== '' ? `<span class="key-badge">${item.key >= 0 ? '+' : ''}${esc(item.key)}</span>` : ''}
       <button class="copy-btn" onclick="copyTitle('${esc(item.title)}')" title="${esc(t('dash.card.copy'))}">⧉</button>
-      ${item.isRandom ? `<button class="redraw-btn" onclick="callRedraw('queue',${i})" title="${esc(t('dash.card.redraw'))}">🎲</button>` : ''}
-      <button class="del-btn" onclick="deleteSong('queue',${i})" title="${esc(t('dash.card.remove'))}">✕</button>
+      ${item.isRandom ? `<button class="redraw-btn" onclick="callRedraw('queue',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.card.redraw'))}">🎲</button>` : ''}
+      <button class="del-btn" onclick="deleteSong('queue',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.card.remove'))}">✕</button>
     </div>`).join('');
 
   // Played
@@ -2043,7 +2048,7 @@ function render() {
   document.getElementById('played-empty').style.display = played.length === 0 ? 'block' : 'none';
   document.getElementById('played-list').innerHTML = played.map((item, i) => `
     <div class="song-card played-card" draggable="true"
-         ondragstart="onDragStart(event,'played',${i})"
+         ondragstart="onDragStart(event,'played',${i},${JSON.stringify(item.addedAt ?? null)})"
          ondragend="onDragEnd(event)"
          ondragover="onCardDragOver(event,${i},'zone-played')"
          id="played-card-${i}">
@@ -2060,7 +2065,7 @@ function render() {
       </div>
       ${item.key != null && item.key !== '' ? `<span class="key-badge">${item.key >= 0 ? '+' : ''}${esc(item.key)}</span>` : ''}
       <button class="copy-btn" onclick="copyTitle('${esc(item.title)}')" title="${esc(t('dash.card.copy'))}">⧉</button>
-      <button class="del-btn" onclick="deleteSong('played',${i})" title="${esc(t('dash.card.remove'))}">✕</button>
+      <button class="del-btn" onclick="deleteSong('played',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.card.remove'))}">✕</button>
     </div>`).join('');
 
   // Pending
@@ -2077,7 +2082,7 @@ function render() {
     if (!isDragged && item.candidates?.length > 1) {
       // Multiple candidates — show picker
       const candidatesHtml = item.candidates.map((c, ci) => `
-        <div class="candidate-item" onclick="pickCandidate(${i},${ci})">
+        <div class="candidate-item" onclick="pickCandidate(${i},${ci},${JSON.stringify(item.addedAt ?? null)})">
           <span class="candidate-conf">${c.confidence}%</span>
           <div class="candidate-info">
             <span class="candidate-title">${esc(c.title)}</span>
@@ -2096,7 +2101,7 @@ function render() {
         <div class="pending-req">@${esc(item.requester)}</div>
         <div class="pending-candidates">${candidatesHtml}</div>
         <div class="pending-actions">
-          <button class="pending-del" style="width:auto;padding:4px 10px;" onclick="deleteSong('pending',${i})" title="${esc(t('dash.pending.dismissTitle'))}">${esc(t('dash.pending.dismiss'))}</button>
+          <button class="pending-del" style="width:auto;padding:4px 10px;" onclick="deleteSong('pending',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.pending.dismissTitle'))}">${esc(t('dash.pending.dismiss'))}</button>
         </div>
       </div>`;
     }
@@ -2118,10 +2123,10 @@ function render() {
       </div>
       ${foundHtml(item, i)}
       <div class="pending-actions">
-        <button class="accept-btn" onclick="acceptPending(${i})">${esc(t('dash.pending.accept'))}</button>
+        <button class="accept-btn" onclick="acceptPending(${i},${JSON.stringify(item.addedAt ?? null)})">${esc(t('dash.pending.accept'))}</button>
         <button class="find-btn" onclick="findPending(${i})" title="${esc(t('dash.pending.findTitle'))}"
                 ${item.found && item.found.state === 'searching' ? 'disabled' : ''}>${esc(t('dash.pending.find'))}</button>
-        <button class="pending-del" onclick="deleteSong('pending',${i})" title="${esc(t('dash.pending.dismissTitle'))}">✕</button>
+        <button class="pending-del" onclick="deleteSong('pending',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.pending.dismissTitle'))}">✕</button>
       </div>
     </div>`;
   }).join('');
@@ -2130,8 +2135,8 @@ function render() {
 }
 
 // ── Drag & Drop ────────────────────────────────────────────────────────────────
-function onDragStart(e, zone, index) {
-  dragging = { zone, index };
+function onDragStart(e, zone, index, addedAt) {
+  dragging = { zone, index, addedAt };
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('text/plain', `${zone}:${index}`);
   setTimeout(() => e.target.classList.add('dragging'), 0);
@@ -2211,23 +2216,38 @@ function onDrop(e, toIndex) {
   // Skip no-op
   if (dragging.zone === toZone && dragging.index === finalIndex) return;
 
-  api('move', { fromZone: dragging.zone, fromIndex: dragging.index, toZone, toIndex: finalIndex });
+  // addedAt: if the list moved while dragging, the server refuses instead of moving another song (O16)
+  api('move', { fromZone: dragging.zone, fromIndex: dragging.index, toZone, toIndex: finalIndex, addedAt: dragging.addedAt });
 }
 
 // ── Actions ────────────────────────────────────────────────────────────────────
-function deleteSong(zone, index) {
-  api('delete', { zone, index });
+// T01 / N03: the list redraws as soon as a song is done, so a double click's second click lands on the next
+// song's new button (with that song's addedAt). One song action (✓, ✕, accept, pick, 🎭 send / 🔁, 🎲) per 500 ms.
+let songActAt = 0;
+function songActOk() {
+  const now = Date.now();
+  if (now - songActAt < 500) return false;
+  songActAt = now;
+  return true;
 }
 
-function acceptPending(index) {
+function finishSong(addedAt) {
+  if (songActOk()) api('skip', { addedAt });
+}
+
+function deleteSong(zone, index, addedAt) {
+  if (songActOk()) api('delete', { zone, index, addedAt });
+}
+
+function acceptPending(index, addedAt) {
   const title = document.getElementById(`pending-title-${index}`)?.value.trim();
   const artist = document.getElementById(`pending-artist-${index}`)?.value.trim();
   if (!title) { showToast(t('dash.toast.enterTitleFirst'), true); return; }
-  api('accept-pending', { index, title, artist });
+  if (songActOk()) api('accept-pending', { index, title, artist, addedAt });
 }
 
-function pickCandidate(pendingIndex, candidateIndex) {
-  api('accept-pending', { index: pendingIndex, candidateIndex });
+function pickCandidate(pendingIndex, candidateIndex, addedAt) {
+  if (songActOk()) api('accept-pending', { index: pendingIndex, candidateIndex, addedAt });
 }
 
 // ── 🎭 情境點歌 (server/mood.js) ── Claude's pick for a viewer's mood waits here: the song, why (for you only)
@@ -2241,8 +2261,8 @@ function moodCardHtml(item, i) {
   const m = item.mood;
   const head = `<div class="pending-top"><span class="pending-original" title="${tHtml('dash.pending.viewerTyped', { text: m.text })}">🎭 ❝ ${esc(m.text || t('dash.mood.noText'))}</span></div>`
     + `<div class="pending-req">@${esc(item.requester)}</div>`;
-  const repick = `<button class="find-btn" onclick="moodRepick(${i})" title="${esc(t('dash.mood.repickTitle'))}"${m.state === 'thinking' ? ' disabled' : ''}>${esc(t('dash.mood.repick'))}</button>`;
-  const refuse = `<button class="pending-del" onclick="deleteSong('pending',${i})" title="${esc(t('dash.mood.refuseTitle'))}">✕</button>`;
+  const repick = `<button class="find-btn" onclick="moodRepick(${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.mood.repickTitle'))}"${m.state === 'thinking' ? ' disabled' : ''}>${esc(t('dash.mood.repick'))}</button>`;
+  const refuse = `<button class="pending-del" onclick="deleteSong('pending',${i},${JSON.stringify(item.addedAt ?? null)})" title="${esc(t('dash.mood.refuseTitle'))}">✕</button>`;
   let body;
   if (m.state === 'thinking') {
     body = `<div class="mood-state">${esc(t('dash.mood.thinking'))}</div><div class="pending-actions">${repick}${refuse}</div>`;
@@ -2259,8 +2279,8 @@ function moodCardHtml(item, i) {
     body = `<div class="mood-song">${esc(item.title)}${item.artist ? ` <small>${esc(item.artist)}</small>` : ''}</div>${tags}`
       + (m.reason ? `<div class="mood-reason">💭 ${esc(m.reason)}</div>` : '')
       + `<div class="mood-line-label">${esc(t('dash.mood.lineLabel'))}</div>` + box('zh') + box('en')
-      + `<div class="pending-actions"><button class="accept-btn" onclick="moodSend(${i}, 'zh')">${esc(t('dash.mood.sendZh'))}</button>`
-      + `<button class="accept-btn" onclick="moodSend(${i}, 'en')">${esc(t('dash.mood.sendEn'))}</button>${repick}${refuse}</div>`;
+      + `<div class="pending-actions"><button class="accept-btn" onclick="moodSend(${i}, 'zh', ${JSON.stringify(item.addedAt ?? null)})">${esc(t('dash.mood.sendZh'))}</button>`
+      + `<button class="accept-btn" onclick="moodSend(${i}, 'en', ${JSON.stringify(item.addedAt ?? null)})">${esc(t('dash.mood.sendEn'))}</button>${repick}${refuse}</div>`;
   }
   return `<div class="pending-card mood-card" id="pending-card-${i}">${head}${body}</div>`;
 }
@@ -2278,16 +2298,17 @@ async function moodPost(url, body) {
   } catch (err) { showToast(err.message, true); return null; }
 }
 
-async function moodSend(i, lang) {
+async function moodSend(i, lang, addedAt) {
+  if (!songActOk()) return;
   const box = document.getElementById(`mood-line-${lang}-${i}`);
-  const out = await moodPost('/api/accept-pending', { index: i, moodLine: box ? box.value : undefined });
+  const out = await moodPost('/api/accept-pending', { index: i, moodLine: box ? box.value : undefined, addedAt });
   if (!out) return;
   if (out.posted === false) showToast(t('dash.mood.notPosted', { message: I18N.server(out, 'dash.toast.requestFailed') }), true);
   else showToast(t(out.posted ? 'dash.mood.sent' : 'dash.mood.queued'));
 }
 
-function moodRepick(i) {
-  moodPost('/api/mood/repick', { index: i });
+function moodRepick(i, addedAt) {
+  if (songActOk()) moodPost('/api/mood/repick', { index: i, addedAt });
 }
 
 // ── 🔍 Find: songs not on the sheet ────────────────────────────────────────────
@@ -2377,6 +2398,7 @@ async function queueFound(i) {
   if (!title) { showToast(t('dash.toast.enterTitleFirst'), true); return; }
   const videoId = foundVideo(item);
   if (!videoId) { showToast(t('dash.toast.pickVideo'), true); return; }
+  if (!songActOk()) return;   // a double click's second click lands on the next one's button (R04)
   try {
     const r = await postJson('pending/queue-found', { index: i, addedAt: item.addedAt, title, artist, videoId });
     delete foundPicks[item.addedAt];
@@ -2392,6 +2414,7 @@ async function addFoundToSheet(i) {
   const { item, title, artist } = pendingFields(i);
   if (!item) return;
   if (!title) { showToast(t('dash.toast.enterTitleFirst'), true); return; }
+  if (!songActOk()) return;   // a double click (R12)
   try {
     const r = await postJson('pending/add-to-sheet', { index: i, addedAt: item.addedAt, title, artist, videoId: foundVideo(item) });
     showToast(t(r.added ? 'dash.toast.addedToTab' : 'dash.toast.alreadyInTab', { tab: r.tab, title }));
@@ -2465,7 +2488,7 @@ function paintUpdate() {
 }
 // A CHANGELOG line → HTML: **bold**, `code`, [links](…) (the repo's own files at the new version's tag)
 function changelogHtml(text, version) {
-  return esc(String(text).replace(/start_zh\.bat|start\.bat/g, 'Start-Mac.command'))
+  return esc(String(text).replace(/start_zh\.bat|start\.bat/g, 'Start-Mac.command').replace(/backup\\[^\s`]+/g, 'logs/mac-update-*/backup'))
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
@@ -3080,12 +3103,13 @@ async function copyTitle(title) {
   }
 }
 
-async function callRedraw(zone, index) {
+async function callRedraw(zone, index, addedAt) {
+  if (!songActOk()) return;
   try {
     const res = await fetch('/api/redraw', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ zone, index }),
+      body: JSON.stringify({ zone, index, addedAt }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -5121,7 +5145,7 @@ I18N.onChange(() => {
     paintWaiting,   // the held list's times
     () => { if (currentTab === 'bot') paintBot(); },
     () => { if (moodView.status) paintMood(); },
-    () => paintChatOverlay(), paintChatBanners, paintPermWarn, paintSingWarn,
+    () => paintChatOverlay(), paintChatBanners, paintPermWarn, paintSingWarn, paintHistoryWarn,
     paintOutfitPick,   // the 👕 card can show outside its tab
     () => { if (currentTab === 'outfits') { paintOutfits(); paintVts(); paintVtsRewards(); paintVtsOutfits(); } },
     () => { if (currentTab === 'giveaway') paintGiveaways(); },
@@ -5925,7 +5949,8 @@ function onGiveaways(st) {
 const gvTab = () => document.getElementById('tab-giveaway');
 // Busy: a field has focus, or a change is still being saved. Drawing the tab again then would throw away what was just
 // picked: a date picker's choice can arrive after its field lost focus, on a field that was already replaced.
-const gvBusy = () => gvView.saving > 0 || (gvTab().contains(document.activeElement) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
+const gvBusy = () => gvView.saving > 0 || !!gvTab().querySelector('[data-gv][data-armed]')   // a "Sure?" step waits (T29)
+  || (gvTab().contains(document.activeElement) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
 gvTab().addEventListener('focusout', () => setTimeout(() => { if (gvView.later && !gvBusy()) paintGiveaways(); }, 300));
 
 // datetime-local ⇄ ms, in this PC's time
@@ -6099,7 +6124,9 @@ function gvCard(g) {
   if (g.unchecked.length) {
     body += `<div class="reward-warn">${esc(t('dash.gv.unchecked', { n: g.unchecked.length }))} <button class="btn" type="button" data-gv="catch-up">${esc(t('dash.gv.checkAgain'))}</button></div>`;
   }
-  if (g.settleFailed) body += `<div class="reward-warn">${esc(t('dash.gv.settleFailed', { n: g.settleFailed }))}</div>`;
+  if (g.settleFailed || g.refundsLeft) {   // T05: refunds / dones Twitch didn't take yet; ↻ tries them again
+    body += `<div class="reward-warn">${esc(t('dash.gv.settleFailed', { n: (g.settleFailed || 0) + (g.refundsLeft || 0) }))} <button class="btn" type="button" data-gv="catch-up">${esc(t('dash.gv.tryAgain'))}</button></div>`;
+  }
   if (g.state !== 'draft') {
     const tname = (id) => id === 'keyword' ? g.keyword.text : (g.tickets.find(x => x.id === id) || {}).name || '';
     const rows = gvSorted(g).map(e => `<div data-entry="${esc(e.id)}">`
@@ -6282,10 +6309,14 @@ gvTab().addEventListener('click', async (e) => {
     b._sureAt = Date.now();
     b.textContent = sure[armed];
     clearTimeout(b._sureT);
-    b._sureT = setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = b.dataset.was; } }, 4000);
+    b._sureT = setTimeout(() => {
+      if (b.isConnected) { delete b.dataset.armed; b.textContent = b.dataset.was; }
+      if (gvView.later && !gvBusy()) paintGiveaways();   // what came meanwhile
+    }, 4000);
     return;
   }
   if (sure.length && Date.now() - b._sureAt < 500) return;
+  if (sure.length) { clearTimeout(b._sureT); delete b.dataset.armed; }   // confirmed: repaints may go on
   const act = b.dataset.gv;
   if (act === 'new') {
     const out = await gvDo('POST', '/api/giveaways', { method: b.dataset.method, name: t('dash.gv.newName') + ' ' + (gvView.status.giveaways.length + 1) });
@@ -6822,6 +6853,29 @@ function paintPermWarn() {
 }
 document.getElementById('perm-warn').addEventListener('click', (e) => {
   if (e.target.closest('[data-perm-dismiss]')) { permWarn.hidden = true; paintPermWarn(); }
+});
+
+// 📜 Request history off because of the sheet (N05) or Google out of reach at start (O19): ✕ hides it until the
+// page is opened again or the reason changes
+const historyWarn = { problem: null, hidden: false };
+async function loadHistoryStatus() {
+  try { onHistoryStatus(await (await fetch('/api/history/status')).json()); } catch {}
+}
+function onHistoryStatus(m) {
+  const p = m.problem || null;
+  if (p !== historyWarn.problem) historyWarn.hidden = false;   // a new problem shows even after ✕
+  historyWarn.problem = p;
+  paintHistoryWarn();
+}
+function paintHistoryWarn() {
+  const box = document.getElementById('history-warn');
+  if (!historyWarn.problem || historyWarn.hidden) { box.hidden = true; return; }
+  box.innerHTML = `<span class="sing-warn-text">⚠ ${esc(t('dash.historyWarn.' + historyWarn.problem))}</span>`
+    + `<button class="btn" type="button" data-history-dismiss title="${esc(t('dash.permWarn.dismiss'))}" aria-label="${esc(t('dash.permWarn.dismiss'))}">✕</button>`;
+  box.hidden = false;
+}
+document.getElementById('history-warn').addEventListener('click', (e) => {
+  if (e.target.closest('[data-history-dismiss]')) { historyWarn.hidden = true; paintHistoryWarn(); }
 });
 
 const singWarn = { last: { wrong: false }, dismissed: null };

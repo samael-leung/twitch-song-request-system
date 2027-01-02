@@ -19,7 +19,7 @@ function root(t) {
   fs.writeFileSync(path.join(dir, 'node_modules', 'keep'), 'old dependencies');
   fs.writeFileSync(path.join(dir, 'server/index.js'), '// old server');
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ ...pkg, macosDistribution: { ...dist, build: 1 } }));
-  for (const name of ['.env', 'queue-state.json', 'weather.json', 'animations.json', 'sponsor-roll.json']) fs.writeFileSync(path.join(dir, name), 'personal');
+  for (const name of ['.env', 'config.local.json', 'queue-state.json', 'weather.json', 'animations.json', 'sponsor-roll.json']) fs.writeFileSync(path.join(dir, name), 'personal');
   fs.mkdirSync(path.join(dir, 'alert-media')); fs.writeFileSync(path.join(dir, 'alert-media/voice.wav'), 'personal recording');
   return dir;
 }
@@ -31,7 +31,7 @@ test('Mac update installs code and executable commands, retains settings/media, 
   assert.equal(fs.readFileSync(path.join(out.backup, 'node_modules/keep'), 'utf8'), 'old dependencies');
   assert.ok(fs.existsSync(path.join(dir, 'node_modules/ready')));
   assert.ok(fs.statSync(path.join(dir, 'Start-Mac.command')).mode & 0o100);
-  for (const name of ['.env', 'queue-state.json', 'weather.json', 'animations.json', 'sponsor-roll.json']) assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), 'personal');
+  for (const name of ['.env', 'config.local.json', 'queue-state.json', 'weather.json', 'animations.json', 'sponsor-roll.json']) assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), 'personal');
   assert.equal(fs.readFileSync(path.join(dir, 'alert-media/voice.wav'), 'utf8'), 'personal recording');
 });
 test('dependency preparation failure leaves the installation untouched', async t => {
