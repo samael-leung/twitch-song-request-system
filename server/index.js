@@ -13,7 +13,7 @@ const { isAllowedRequest } = require('./request-guard');
 const { startAutoRefresh } = require('./sheets');
 const { matchSong } = require('./matcher');
 const { registerClient, addSong, addPending, updatePending, acceptPending, skipSong, clearQueue, getState, deleteSong, moveSong, redrawSong, broadcastSettings, broadcastRaw, setRedemptionHook, forgetRedemption } = require('./queue');
-const { connect: connectTwitch, setEventHandler, setChatHandler, setModerationHandler, setNoticeHandler, setFollowHandler, setBitsHandler, setRewardHandler, setStreamHandler, setReconnectHandler, replayRedemption, followStatus, bitsStatus } = require('./twitch');
+const { connect: connectTwitch, setEventHandler, setChatHandler, setModerationHandler, setNoticeHandler, setFollowHandler, setBitsHandler, setRewardHandler, setStreamHandler, setReconnectHandler, replayRedemption, claimRedemption, followStatus, bitsStatus } = require('./twitch');
 const { registerCommand, handleChatEvent, prefixes: commandPrefixes } = require('./chat-router');
 const bot = require('./bot');
 const mood = require('./mood');
@@ -212,18 +212,44 @@ setRewardHandler((type, event) => {
   try { chatLog.setRedeemStatus(event.id, event.status, event.redeemed_at); } catch (err) { console.error('[chat-log] Could not log a redemption update:', err.message); }
 });
 setRedemptionHook(redemptions.settle);
+// O02: a refund / done Twitch still didn't take after the retries: the dashboard shows it
+redemptions.setFailureHandler(({ action }) => sendChat({ type: 'redeem-failed', action }));
 // The stream went live / ended: the Chat tab's "to announce" starts a new session
 setStreamHandler(streamSession.onEvent);
 // Back after the connection to Twitch dropped: EventSub doesn't send what came meanwhile. Live or
 // not (a go-live / end may be missed), and the redemptions made during the gap (a little before
 // Twitch was last heard from, in case of clock differences; ones that did come in are skipped)
-setReconnectHandler(async ({ since }) => {
+// startup: the first connection since the app started (T03): what came while it was closed. After a restart the
+// in-memory "seen" list is empty, so ones the restored queue or today's chat log already has are skipped.
+let chatLogLoaded;
+const chatLogReady = new Promise(r => { chatLogLoaded = r; });   // start() reads today's chat log after connecting
+// N02: the start's own live check and 🎁 catch-up fail without network, so the first connection runs them too
+// (giveaway.catchUp runs one at a time and skips what's done). N09: of what came while the app was closed, only
+// song requests count; the rest is refunded.
+setReconnectHandler(async ({ since, startup }) => {
   streamSession.refresh();
+  if (startup) giveaway.catchUp().then(() => giveaway.setLive()).catch(err => console.error('[giveaway] Catching up:', err.message));
   if (!since) return;
-  const missed = await redemptions.missedSince(since - 30000);
+  if (startup) await chatLogReady;
+  let missed = await redemptions.missedSince(since - 30000);
+  const { nowPlaying, queue, pending } = getState();
+  const known = new Set([nowPlaying, ...queue, ...pending].map(e => e && e.redemption && e.redemption.id).filter(Boolean));
+  for (const r of chatLog.getRecent().records) if (r.kind === 'redeem') known.add(r.id);
+  missed = missed.filter(ev => !known.has(ev.id));
+  if (startup) {
+    const { handle, refund } = redemptions.startupSplit(missed, {
+      isTicket: id => giveaway.isTicketReward(id),
+      isMood: id => require('./reward-uses').useOf(id) === 'mood',
+    });
+    // claimed first: one whose notification came in meanwhile is played, not refunded; one refunded here isn't
+    // played when its notification comes late (R05)
+    for (const ev of refund) if (claimRedemption(ev)) redemptions.settle({ id: ev.id, rewardId: ev.reward.id }, 'refund');
+    if (refund.length) console.log(`[event] ${refund.length} redemption(s) made while the app was closed (not song requests): refunded`);
+    missed = handle;
+  }
   const handed = missed.filter(replayRedemption);
-  if (handed.length) console.log(`[event] ${handed.length} redemption(s) made while disconnected, handled now`);
-  giveaway.catchUp().catch(err => console.error('[giveaway] Catching up:', err.message));
+  if (handed.length) console.log(`[event] ${handed.length} redemption(s) made while ${startup ? 'the app was closed' : 'disconnected'}, handled now`);
+  if (!startup) giveaway.catchUp().catch(err => console.error('[giveaway] Catching up:', err.message));   // a start: above
 });
 streamSession.init((session) => {
   sendChat({ type: 'chat-session', ...session });
@@ -392,6 +418,9 @@ async function runMoodPick(entry) {
 app.get('/api/queue', (req, res) => res.json(getState()));
 app.post('/api/skip', (req, res) => {
   const { nowPlaying } = getState();
+  // addedAt: the song the ✓ was pressed on; a second click finds the next song and does nothing
+  const { addedAt } = req.body || {};
+  if (addedAt != null && (!nowPlaying || nowPlaying.addedAt !== Number(addedAt))) return res.status(409).json(message('songGone', {}, 'that song has already moved — the list is up to date now'));
   if (nowPlaying) recordRequest({ title: nowPlaying.title, artist: nowPlaying.artist, requester: nowPlaying.requester });
   res.json({ nowPlaying: skipSong() });
 });
@@ -405,16 +434,16 @@ app.post('/api/add', (req, res) => {
 });
 
 app.post('/api/delete', (req, res) => {
-  const { zone, index } = req.body;
+  const { zone, index, addedAt } = req.body;
   const gone = zone === 'pending' ? getState().pending[index] : null;
-  const result = deleteSong(zone, index);
-  if (!result) return res.status(400).json({ error: 'invalid zone or index' });
+  const result = deleteSong(zone, index, addedAt);
+  if (!result) return res.status(409).json(message('songGone', {}, 'that song has already moved — the list is up to date now'));
   if (gone && gone.mood) mood.logPick({ id: gone.mood.id, event: 'refused', requester: gone.requester, title: gone.title, artist: gone.artist });
   res.json({ ok: true });
 });
 
 app.post('/api/move', (req, res) => {
-  const { fromZone, fromIndex, toZone, toIndex } = req.body;
+  const { fromZone, fromIndex, toZone, toIndex, addedAt } = req.body;
 
   // Record history only when nowPlaying is moved to played (song was actually performed)
   let toRecord = null;
@@ -423,17 +452,21 @@ app.post('/api/move', (req, res) => {
     if (nowPlaying) toRecord = { title: nowPlaying.title, artist: nowPlaying.artist, requester: nowPlaying.requester };
   }
 
-  const result = moveSong(fromZone, fromIndex, toZone, toIndex);
-  if (!result) return res.status(400).json({ error: 'invalid move' });
+  const result = moveSong(fromZone, fromIndex, toZone, toIndex, addedAt);
+  if (!result) return res.status(409).json(message('songGone', {}, 'that song has already moved — the list is up to date now'));
   if (toRecord) recordRequest(toRecord);
   res.json({ ok: true });
 });
+
+// addedAt sent with a click (T01 / N03): the song at that place now isn't the one it was pressed on
+const movedOn = (entry, addedAt) => addedAt != null && (!entry || entry.addedAt !== Number(addedAt));
 
 app.post('/api/accept-pending', async (req, res) => {
   const { index, title, artist, candidateIndex } = req.body;
   const ci = candidateIndex != null ? Number(candidateIndex) : null;
   // 🎭: the song Claude picked, and the line the streamer chose (中文 or English, as they left it) posted once it's queued
   const entry = getState().pending[index];
+  if (movedOn(entry, req.body.addedAt)) return res.status(409).json(message('songGone', {}, 'that song has already moved — the list is up to date now'));
   const picked = entry && entry.mood;
   if (picked && picked.state !== 'picked') return res.status(400).json(message('moodNotPicked', {}, 'No song picked yet.'));
   const line = picked ? String(req.body.moodLine ?? picked.lines?.zh ?? '').replace(/[\r\n]+/g, ' ').trim() : '';
@@ -481,6 +514,7 @@ app.post('/api/mood/tag', async (req, res) => {
 });
 app.post('/api/mood/repick', (req, res) => {
   const entry = getState().pending[Number(req.body?.index)];
+  if (movedOn(entry, req.body?.addedAt)) return res.status(409).json(message('songGone', {}, 'that song has already moved — the list is up to date now'));
   if (!entry || !entry.mood) return res.status(400).json({ error: 'invalid index' });
   if (entry.mood.state === 'thinking') return res.json({ ok: true });
   updatePending(entry, { title: '', artist: '', mood: { ...entry.mood, state: 'thinking', lines: null, reason: '', code: undefined, error: undefined } });
@@ -497,6 +531,7 @@ app.post('/api/redraw', (req, res) => {
   if (zone === 'nowPlaying') currentSong = state.nowPlaying;
   else if (zone === 'queue') currentSong = state.queue[index];
   else return res.status(400).json({ error: 'invalid zone' });
+  if (movedOn(currentSong, req.body.addedAt)) return res.status(409).json(message('songGone', {}, 'that song has already moved — the list is up to date now'));
   if (!currentSong) return res.status(400).json({ error: 'no song at that position' });
 
   // Exclude everything currently in the queue (including the song being replaced,
@@ -878,6 +913,9 @@ app.post('/api/pending/add-to-sheet', async (req, res) => {
 });
 
 app.get('/api/history', (req, res) => res.json(getHistory()));
+// N05: history off because of the sheet itself (the song list, or its header row moved): a dashboard banner
+app.get('/api/history/status', (req, res) => res.json(require('./history').status()));
+require('./history').setStatusHandler(s => sendChat({ type: 'history-status', ...s }));
 app.get('/api/node-status', (req, res) => res.json(nodeStatus()));
 app.get('/api/version', (req, res) => res.json({ version: APP_VERSION }));
 
@@ -1216,7 +1254,7 @@ app.post('/api/sponsor-roll/test', (req, res) => {
 // ── Channel-point redemptions (redemptions.js) ─────────────────────────────────
 // Which rewards' redemptions the Chat tab can mark done / refund, and the channel for Twitch's own queue
 app.get('/api/redemptions/manageable', async (req, res) => {
-  res.json({ ids: [...await redemptions.manageableIds()], channel: await redemptions.channelLogin(), songRewards: [...redemptions.songRewardIds()], ticketRewards: giveaway.ticketRewardIds() });
+  res.json({ ids: [...await redemptions.manageableIds().catch(() => new Set())], channel: await redemptions.channelLogin(), songRewards: [...redemptions.songRewardIds()], ticketRewards: giveaway.ticketRewardIds() });
 });
 // { id, rewardId, action: 'done' | 'refund' }
 app.post('/api/redemptions/status', async (req, res) => {
@@ -1613,6 +1651,7 @@ async function start() {
     try { animations.fromRecord(msg.record, { legacyReward: msg.record.kind === 'redeem' && rewardEffects.hasEffect(msg.record.rewardId) }); } catch (err) { console.error('[animations] Could not move a machine:', err.message); }
   };
   await chatLog.init(sendChatAndAlert).catch(err => console.error('[chat-log] Could not read the chat log:', err.message));
+  chatLogLoaded();
   await raidSuggest.seed(chatLog).catch(err => console.error('[raid-suggest] Could not read raids from the chat logs:', err.message));
   fs.mkdirSync(animations.MEDIA_DIR, { recursive: true });
   leihu.start();

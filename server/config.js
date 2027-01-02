@@ -2,9 +2,16 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // All non-secret tuneable options in one place.
 // Credentials and IDs stay in .env — this file is for behaviour settings.
+//
+// Don't change values here: an update replaces this file. Put the ones you want different in
+// config.local.json next to .env (the update never touches it), e.g. { "MATCH_THRESHOLD": 0.5 },
+// then restart. A value of the wrong kind (text for a number…) is ignored with a warning.
 // ─────────────────────────────────────────────────────────────────────────────
 
-module.exports = {
+const fs = require('fs');
+const path = require('path');
+
+const defaults = {
 
   // ── Google Sheets ──────────────────────────────────────────────────────────
 
@@ -58,7 +65,29 @@ module.exports = {
   // e.g. 台語, which no recognition language fits. Needs Leihu 1.4.7+.
   LEIHU_TAB_LANGUAGES: { '國語': 'zh', '日語': 'ja' },
 
-  // Overlay colours and fonts: shared/themes.css; list height and scroll speed: overlay/index.html
-  // (CSS variables in <style>, SCROLL_PX_PER_SEC in <script>).
+  // Overlay colours, fonts and see-through: shared/themes.css and 🎨 Look & overlays; the song list's height and
+  // scroll speed: the OBS source's Custom CSS (docs/features/overlays.md).
 
 };
+
+// config.local.json: the streamer's own values over the defaults (T38: an update used to undo edits here)
+const LOCAL_PATH = process.env.CONFIG_LOCAL_FILE || path.join(__dirname, '..', 'config.local.json');   // tests use a temp file
+
+function withLocal(base, file = LOCAL_PATH) {
+  let local;
+  try { local = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch (err) {
+    if (err.code !== 'ENOENT') console.warn(`[config] ${path.basename(file)} could not be read (${err.message}): using the defaults`);
+    return { ...base };
+  }
+  const out = { ...base };
+  const kind = v => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
+  for (const [k, v] of Object.entries(local && typeof local === 'object' ? local : {})) {
+    if (!(k in base)) { console.warn(`[config] ${path.basename(file)}: unknown setting "${k}" (ignored)`); continue; }
+    if (kind(v) !== kind(base[k])) { console.warn(`[config] ${path.basename(file)}: "${k}" should be a ${kind(base[k])} (ignored)`); continue; }
+    out[k] = v;
+  }
+  return out;
+}
+
+module.exports = withLocal(defaults);
+module.exports.withLocal = withLocal;   // for tests

@@ -60,11 +60,22 @@ positions and audio — and can hold clips, post in chat and switch the dashboar
 - `!tk` thank-you roll and `!endingtk` ending roll: raiders, subs, bits, new followers, redemptions, requests and
   the most active chatters.
 - **Raid with the ending roll**: the roll is timed so the raid goes 10 seconds after it ends.
+- **📺 Roll settings**: each roll's music and opening voice (5 built in, like 「提供」), seconds per page and which
+  background pictures to use, in 💬 Chat → ⚙, with ▶ Test.
+- **🚀 Raid suggestions**: 🚀 Raid in 💬 Chat lists live channels you can raid (ones you follow, ones that raided
+  you); it opens by itself when several viewers say good night.
 
 ### 🎁 Giveaways
 A keyword in chat, or channel-point tickets over one stream or several weeks (each ticket for the groups you pick, with a
 limit per viewer). Prizes draw from their own pools, weighted by tickets, on stream as a 🎰 reel or 🎡 wheel; someone who
 already won can come up again as 🍀 LUCKY.
+Or play a **🏆 Tournament**: the pool's viewers face off on stream, match by match, with odds by ticket count; one
+tournament decides every winner of its prize.
+
+### 🌦️ Weather
+Snow falling over your background (more weathers are coming). Viewers redeem a reward like "Snow!" and it starts;
+the same weather again adds time, a different one waits its turn. Snow piles up at the bottom and melts after it
+stops, and a line you write goes to chat when a viewer's weather starts.
 
 ### 🎭 Mood requests (情境點歌)
 A viewer writes how they feel; Claude (Anthropic's AI) picks a song from your list and writes a line for chat, in 中文
@@ -98,9 +109,10 @@ and adjustable text sizes that keep the layout. The dashboard works on a phone t
 
 - A Windows PC with [Node.js LTS](https://nodejs.org)
 - A Twitch account (with two-factor authentication on, to register a Twitch app)
-- A Google account: your song list lives in Google Sheets
+- A Google account, **only for song requests** (your song list lives in Google Sheets); not needed for chat,
+  alerts, giveaways and the rest
 - OBS Studio or Streamlabs Desktop
-- Optional: [Leihu Singsing](https://github.com/LeihuTW/Leihu-singsing), veadotube mini
+- Optional: [Leihu Singsing](https://github.com/LeihuTW/Leihu-singsing), veadotube mini, VTube Studio
 
 ---
 
@@ -132,6 +144,9 @@ and adjustable text sizes that keep the layout. The dashboard works on a phone t
 | Your own animations | 🔔 Alerts tab → ⚙ | 1920×1080, over the whole scene |
 | On break card | `http://localhost:3000/overlay/break.html` | 960×260, scaled to 50% |
 | Starting soon card | `http://localhost:3000/overlay/break.html?card=opening` | 960×260, scaled to 50% |
+| 🎁 Giveaway | `http://localhost:3000/overlay/giveaway.html` | 1600×900, scaled to 50% |
+| 🌦️ Weather (behind the avatar) | `http://localhost:3000/overlay/weather.html?layer=back` | your canvas size (1920×1080), not scaled, below the avatar |
+| 🌦️ Weather (in front) | `http://localhost:3000/overlay/weather.html?layer=front` | your canvas size, not scaled, above the avatar |
 
 Custom CSS for the song list:
 ```css
@@ -152,7 +167,8 @@ body { background-color: rgba(0, 0, 0, 0) !important; margin: 0px auto; overflow
 | `!stop` | Stops what's playing now |
 
 **Roll backgrounds**: put pictures (jpg / png / gif / webp) in `clip-player/sponsor-bgs/`, as many as you like; one
-is picked at random each time. Restart to pick up new ones. With none there, the background is dark.
+is picked at random each time. 💬 Chat → ⚙ → 📺 Sponsor roll shows them as thumbnails; untick any you don't want. With none
+to use, the background is dark.
 
 ---
 
@@ -163,13 +179,19 @@ is picked at random each time. Restart to pick up new ones. With none there, the
 
 ## Integration branch
 
-This branch merges upstream 2026.12-4 (`a07da6a`) and retains bidirectional Leihu selection, saved links, requester and queue state, secure dependencies, the legacy CLI setup wizard, and the active-mode Clip hold fix. Turning off Hold clips on the active mode immediately resumes held `!so` clips without reapplying scenes or sending chat. Only `leihu-song-request-sync` is updated. See [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md).
+This branch merges upstream 2026.12-5 (`4e2fbd6`) and retains bidirectional Leihu selection, saved links, requester and queue state, secure dependencies, the legacy CLI setup wizard, and the active-mode Clip hold fix. Turning off Hold clips on the active mode immediately resumes held `!so` clips without reapplying scenes or sending chat. Only `leihu-song-request-sync` is updated. See [LEIHU_INTEGRATION.md](LEIHU_INTEGRATION.md).
 
 2026-11-29: merged upstream 2026.11-4 and per-tab help. Bot commands/timers, reward roles and mood requests, the prompter, clip loudness and newest-clip selection coexist with all custom integrations and the independent-window fix. Help links target this integration branch.
 
 2026-12-08: merged upstream 2026.12-1 with keyword/ticket giveaways, reel/wheel overlays, VTube Studio controls/outfits, LEIHU_GPU selection and ordered mood logs. All previous integrations, bidirectional selection, persistent links, requester/key preservation, independent-window and immediate Clip-unhold fixes, legacy CLI setup and repair ZIPs remain. Restart and refresh after updating; subscriber/VIP ticket giveaways require the additional Twitch permissions described above.
 
 2026-12-14: merged upstream 2026.12-2 with tournament giveaways, per-prize BGM, fight sounds, isolated dry-run previews, raid suggestions and announcement fixes. All custom selection/linking, requester/key preservation, independent-window and Clip-unhold fixes, legacy CLI setup and repair ZIPs remain. Restart and refresh; reauthorize when prompted for followed-channel suggestions or moderator tickets.
+
+## Integration 2026.12-5 (2027-01-02)
+
+Merged upstream 4e2fbd6, retaining bidirectional Leihu selection and requester/KEY/redemption/queue persistence, original recording/notification effects, animations, Clip hold fix, standalone dashboard and CLI setup. Adds the upstream fixes for double clicks, refunds/retries, startup catch-up, giveaway fairness, safe history-sheet writes, quoted settings and atomic persistence. The updater stays pinned to this integration branch; the Mac branch updates independently.
+
+After updating, refresh OBS song-list and animation Browser Sources. Move any personal edits to server/config.js into config.local.json; use OBS Custom CSS for song-list layout. Keep the history header total_requests and use a separate history spreadsheet. See the full 2026.12-5 action list. All 419 Node tests and controlled browser regression checks passed; native services and Windows installation still require device validation.
 
 ## Integration 2026.12-4 (2026-12-28)
 

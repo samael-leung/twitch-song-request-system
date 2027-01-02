@@ -82,12 +82,12 @@ OBS 顯示層透過 WebSocket 即時更新
 |---|---|
 | 🎵 點歌佇列 | [docs/tabs/queue_zh_TW.md](docs/tabs/queue_zh_TW.md)：四個區塊、待審核、歌名比對、隨機點歌、練習分頁 |
 | 🎤 雷虎練唱台 | [docs/tabs/leihu_zh_TW.md](docs/tabs/leihu_zh_TW.md)：伴奏、YouTube 連結搜尋、📱 提詞機、OBS 裡的聲音 |
-| 💬 聊天室 | [docs/tabs/chat_zh_TW.md](docs/tabs/chat_zh_TW.md)：要宣讀、發言、管理、Shoutout、揪團、置頂 |
+| 💬 聊天室 | [docs/tabs/chat_zh_TW.md](docs/tabs/chat_zh_TW.md)：要宣讀、發言、管理、Shoutout、揪團和 🚀 揪團建議、置頂、📺 感謝名單 |
 | 🎛 模式 | [docs/tabs/modes_zh_TW.md](docs/tabs/modes_zh_TW.md)：連線 Streamlabs／OBS、建立和修改模式 |
 | 🐯 虛擬形象 | [docs/tabs/outfits_zh_TW.md](docs/tabs/outfits_zh_TW.md)：veadotube mini、VTube Studio |
 | 🔔 通知 | [docs/tabs/alerts_zh_TW.md](docs/tabs/alerts_zh_TW.md)：通知和 🎟️ 兌換特效 |
-| 🎟️ 兌換 | [docs/tabs/rewards_zh_TW.md](docs/tabs/rewards_zh_TW.md)：每個項目的用途、新增項目、交給點歌系統管理 |
-| 🎁 抽獎 | [docs/tabs/giveaway_zh_TW.md](docs/tabs/giveaway_zh_TW.md)：關鍵字和抽獎券抽獎、獎品、直播畫面上的抽獎 |
+| 🎟️ 兌換 | [docs/tabs/rewards_zh_TW.md](docs/tabs/rewards_zh_TW.md)：每個項目的用途（包括 🌦️ 天氣）、新增和 ✏️ 編輯項目、交給點歌系統管理 |
+| 🎁 抽獎 | [docs/tabs/giveaway_zh_TW.md](docs/tabs/giveaway_zh_TW.md)：關鍵字和抽獎券抽獎、獎品、直播畫面上的抽獎、🏆 淘汰賽 |
 | 🤖 機器人 | [docs/tabs/bot_zh_TW.md](docs/tabs/bot_zh_TW.md)：指令和定時訊息，取代 Nightbot |
 
 跨分頁的功能：[🎭 情境點歌](docs/features/mood-requests_zh_TW.md) ·
@@ -111,6 +111,7 @@ OBS 顯示層透過 WebSocket 即時更新
 | 自己做的動畫（選用） | 「🔔 通知」分頁 → ⚙ | 1920 × 1080，最上層 |
 | 🎁 抽獎（選用） | `/overlay/giveaway.html` | 1600 × 900，縮小到 50% |
 | 休息中／準備中卡片（選用） | `/overlay/break.html`（`?card=opening`） | 960 × 260，縮小到 50% |
+| 🌦️ 天氣（選用） | `/overlay/weather.html?layer=back`（頭像後面）、`?layer=front`（頭像前面） | 和畫布一樣大，不縮小 |
 
 控制台的「🎨 外觀與疊加層」有列出每一個，可以按「**複製**」。
 
@@ -137,6 +138,7 @@ OBS 顯示層透過 WebSocket 即時更新
 
 一份獨立的空白試算表。伺服器首次執行時會自動建立標題列。
 請共用給服務帳戶電子郵件 → **編輯者**權限。
+這份表交給程式寫就好：第一列（標題）被排序走或改名的話，點歌紀錄會停用，控制台會顯示原因。在 Google 試算表復原後，一分鐘內會自動恢復；這段時間點的歌會先記在程式裡，到時一起寫進去（先關掉程式就沒了）。程式啟動時連不上 Google 也一樣，每分鐘會再試一次。
 
 ---
 
@@ -145,8 +147,8 @@ OBS 顯示層透過 WebSocket 即時更新
 | 檔案 | 用途 |
 |---|---|
 | `.env` | 金鑰、ID、網址 — 詳見 `.env.example` 的說明註解 |
-| `server/config.js` | 比對門檻、隨機權重、各分頁在雷虎練唱台的辨識語言等行為設定 |
-| `overlay/index.html` | 頂部 CSS 變數 — 字體大小、清單高度等外觀設定；`SCROLL_PX_PER_SEC` — 捲動速度 |
+| `config.local.json`（自己建立，放在 `.env` 旁邊） | 要改 `server/config.js` 裡的設定（比對門檻、隨機權重、各分頁在雷虎練唱台的辨識語言）時，把自己的值寫在這裡，例如 `{ "MATCH_THRESHOLD": 0.5 }`，再重新啟動。`LEIHU_TAB_LANGUAGES` 會整份取代，每個分頁都要寫，例如 `{ "LEIHU_TAB_LANGUAGES": { "國語": "zh", "日語": "ja", "粵語": "zh" } }`。不要直接改 `server/config.js`：更新時會被換掉 |
+| OBS 歌單來源的「**自訂 CSS**」 | 清單高度、捲動速度：見[疊加層 → 歌單顯示層](docs/features/overlays_zh_TW.md#歌單顯示層)（透明度在「🎨 外觀與疊加層」） |
 
 ---
 
@@ -166,6 +168,7 @@ vtuber-song-queue/
 ├── *.bat                       ← 雙擊執行用啟動檔（避免 PowerShell 執行原則問題）
 ├── .env                        ← 金鑰設定（請勿上傳至 Git！）
 ├── .env.example                ← 設定範本與說明
+├── config.local.json           ← 自己的 server/config.js 設定值（選用；更新不會動到）
 ├── google-credentials.json     ← 服務帳戶金鑰（請勿上傳至 Git！）
 ├── song-cache.json             ← 自動產生的快取，可安全刪除
 ├── queue-state.json            ← 目前的歌單，6 小時內重新啟動會還原
@@ -176,6 +179,7 @@ vtuber-song-queue/
 ├── ending-credits.json         ← 上次執行 !endingtk 的時間
 ├── reward-takeovers.json       ← 交給點歌系統管理的兌換項目（🎟️ 兌換分頁）
 ├── stream-session.json         ← 上次開台的時間（聊天室分頁的要宣讀標示）
+├── twitch-heard.json           ← 上次收到 Twitch 訊息的時間（補收程式關閉時的兌換）
 ├── stream-modes.json           ← 🎛 模式
 ├── animations.json             ← 🎞️ 動畫：🔔 通知、🎟️ 兌換特效和自己做的
 ├── alerts.json                 ← 2026.12-3 以前的 🔔 通知設定（讀一次，保留著）
@@ -185,6 +189,11 @@ vtuber-song-queue/
 ├── mood-tags.json              ← 🎭 歌曲的心情標記和累計花費
 ├── mood-picks.jsonl            ← 🎭 選歌紀錄（有觀眾寫的話：不要分享）
 ├── giveaways.json              ← 🎁 抽獎、抽獎券、參加名單和抽獎結果
+├── raids.json                  ← 🚀 誰揪團過你、你揪團給誰（揪團建議用）
+├── sponsor-roll.json           ← 📺 感謝名單的音樂、語音、秒數和背景圖設定
+├── weather.json                ← 🌦️ 天氣的設定
+├── update-state.json           ← 🆕 一鍵更新的進度（update-request.json 是更新時暫時用的）
+├── backup/                     ← 更新前的舊檔案，每個版本一個資料夾（更新成功後可以刪掉）
 ├── docs/                       ← 每個分頁的使用說明（docs/README_zh_TW.md）
 ├── server/                     ← 伺服器（每個檔案的說明見 CLAUDE.md）
 │   └── commands/               ← 聊天指令（!so、!watch、!replay、!stop、!tk、!endingtk）
@@ -192,13 +201,21 @@ vtuber-song-queue/
 ├── overlay/index.html          ← OBS 歌單顯示層
 ├── clip-player/
 │   ├── index.html              ← OBS Clip Player（Shoutout、!watch、感謝名單）
-│   └── sponsor-bgs/            ← !tk 背景圖資料夾（放入多張圖片，每次隨機選取）
+│   ├── sponsor-bgs/            ← !tk 背景圖資料夾（放入多張圖片，每次隨機選取）
+│   └── voices/                 ← 📺 內建語音，第一次啟動時產生
 ├── dashboard/
 │   ├── index.html              ← 主播控制台
 │   ├── links.html              ← YouTube 連結搜尋
 │   └── prompter.html           ← 📱 平板上的歌詞和聊天室（/prompter）
 └── tools/find-videos.py        ← 連結搜尋用的輔助程式（用雷虎練唱台的 Python 執行）
 ```
+
+---
+
+## 更新到新版本
+
+從 2026.12-4 開始，控制台出現「🆕 新版本」時按「**⬇ 立即更新**」就好，舊檔案會備份到 `backup\<舊版本>`，要動手的步驟會列在控制台裡。
+2026.12-3 以前的版本、或自動更新失敗時：[新手入門第 12 章](docs/STARTER_GUIDE_zh_TW.md#12-更新到新版本)。
 
 ---
 

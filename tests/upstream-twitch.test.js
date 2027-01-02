@@ -15,6 +15,7 @@ function loadTwitch(post = async () => ({ data: {} })) {
   class Socket extends EventEmitter {
     constructor(url) { super(); this.url = url; sockets.push(this); }
     close() { this.emit('close', 1000, 'test'); }
+    terminate() { this.close(); }
     message(type, payload, metadata = {}) {
       this.emit('message', JSON.stringify({ metadata: { message_type: type, ...metadata }, payload }));
     }
@@ -26,7 +27,9 @@ function loadTwitch(post = async () => ({ data: {} })) {
     clearTimeout() {},
     setTimeout: (fn, delay) => { const timer = { fn, delay }; timers.push(timer); return timer; },
     require: name => ({ axios: { post: async (...args) => { calls.push(args); return post(...args); } },
-      ws: Socket, fs: { readFileSync: () => saved, writeFileSync: (name, value) => { saved = value; } }, path })[name],
+      ws: Socket, fs: { readFileSync: name => String(name).includes('twitch-heard') ? '{}' : saved,
+        writeFileSync: (name, value) => { saved = value; }, writeFile: (name, value, done) => done?.() }, path,
+      './env-file': require('../server/env-file'), './safe-write': { writeFileSafe: (name, value) => { saved = value; } } })[name],
   });
   return { twitch: module.exports, env, sockets, calls, timers };
 }

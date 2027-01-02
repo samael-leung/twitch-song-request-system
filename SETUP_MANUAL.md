@@ -125,7 +125,7 @@ authorize it from any browser:
 ```powershell
 $res = Invoke-RestMethod -Method Post -Uri "https://id.twitch.tv/oauth2/device" -Body @{
   client_id = "YOUR_CLIENT_ID"
-  scopes    = "channel:read:redemptions channel:manage:redemptions user:read:chat user:write:chat moderator:read:followers moderator:manage:banned_users moderator:manage:shoutouts channel:manage:raids moderator:manage:chat_messages"
+  scopes    = "channel:read:redemptions channel:manage:redemptions user:read:chat user:write:chat moderator:read:followers moderator:manage:banned_users moderator:manage:shoutouts channel:manage:raids moderator:manage:chat_messages bits:read channel:read:subscriptions channel:read:vips moderation:read user:read:follows"
 }
 $res.user_code        # e.g. ABCD-1234
 ```
@@ -292,9 +292,9 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/refresh-songs
 | File | What to change |
 |---|---|
 | `.env` | Credentials, IDs, URLs — see `.env.example` for descriptions |
-| `server/config.js` | Matching thresholds, random weights, Leihu recognition language per tab |
+| `config.local.json` (you make it, next to `.env`) | Your own values for `server/config.js` (matching thresholds, random weights, Leihu recognition language per tab), e.g. `{ "MATCH_THRESHOLD": 0.5 }`; restart after. `LEIHU_TAB_LANGUAGES` replaces the whole list: write every tab. An update replaces `server/config.js` |
 | Dashboard **🎨 Look & overlays** | Themes and text sizes of the dashboard and overlays (`shared/themes.css` holds the colours) |
-| `overlay/index.html` | `--list-height` at the top — list height; `SCROLL_PX_PER_SEC` — scroll speed |
+| The song list source's **Custom CSS** in OBS | List height and scroll speed: [Overlays → Song list](docs/features/overlays.md#song-list) (see-through: 🎨 Look & overlays) |
 
 ---
 
@@ -306,7 +306,8 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/refresh-songs
 | < 80% confidence | Sent to Pending with suggested match |
 | No match | Sent to Pending, blank for manual entry |
 
-Tune in `server/config.js`: `AUTO_ACCEPT_THRESHOLD`, `MATCH_THRESHOLD` (0.2 stricter / 0.6 looser).
+Tune in `config.local.json` next to `.env` (an update replaces `server/config.js`): `AUTO_ACCEPT_THRESHOLD`,
+`MATCH_THRESHOLD` (0.2 stricter / 0.6 looser), e.g. `{ "MATCH_THRESHOLD": 0.5 }`, then restart.
 
 ---
 
@@ -316,7 +317,7 @@ Choose in the dashboard (🎵 Song Queue → ⚙ → Pick), saved as `RANDOM_PIC
 - `weighted` — favors songs not played recently (recommended)
 - `pure` — truly random
 
-Fine-tune weights in `server/config.js` (`RANDOM_NEVER_REQUESTED_WEIGHT`, `RANDOM_MAX_DAYS_WEIGHT`).
+Fine-tune weights in `config.local.json` (`RANDOM_NEVER_REQUESTED_WEIGHT`, `RANDOM_MAX_DAYS_WEIGHT`).
 
 ---
 

@@ -29,6 +29,9 @@ Every address starts with `http://localhost:3000`. All of them are transparent w
    ```
 3. Untick **Shutdown source when not visible**.
 4. In your scene, resize it to `480 × 735` (50%): it renders at 2× for sharp text.
+5. Optional: the list's height and scroll speed, added to the Custom CSS (now 240px and 16 px a second):
+   `:root[data-surface="overlay"] { --list-height: 320px; --scroll-speed: 24; }`. A taller list needs a taller source: add 40 to the Height for every 10 px you add (320px → Height
+   `1790`, then `480 × 895` in the scene). See-through and text size: 🎨 Look & overlays.
 
 ## Clip player
 

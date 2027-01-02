@@ -1,3 +1,7 @@
+# 整合分支更新（2027-01-02）
+
+合併上游 2026.12-5（4e2fbd6），保留所有個人功能與各自分支更新來源。原有通知／兌換錄音、雙向選歌、點歌者／KEY／兌換／佇列保存、Clip 暫停與獨立視窗修正均保留。新增 config.local.json、原子寫檔與上游退點／紀錄表／抽獎／連點修正。更新後依下方 2026.12-5 的「需要動手」操作，毋須重裝練唱台。
+
 # 整合分支更新（2026-12-28）
 
 合併上游 2026.12-4（`a07da6a`），保留雙向選歌、配對／點歌者／KEY／佇列、原有通知／兌換錄音、Clip 暫停修正、獨立控制台視窗與 CLI 設定。加入天氣、兌換編輯、感謝名單設定與一鍵更新。一鍵更新固定到本整合分支的提交，驗證整合標記／必要模組，避免未來更新覆蓋自訂功能。這次先依手動步驟更新點歌系統；既有練唱台 2.4.6 不需重裝。
@@ -38,6 +42,165 @@
 Versions are `YYYY.MM-W`: the year, the month (two digits) and which release weekend of that month it
 is, counted by its Saturday. A hotfix between weekends adds `.N` (`2026.11-1.1`). The version shows in
 the dashboard under **🎨 Look & overlays** (at the top). Read **⚠ Action needed** before updating.
+
+---
+
+## 2026.12-5 — 2026-12-31
+
+### 繁體中文
+
+#### ⚠ 需要動手
+
+- 在 OBS 裡**重新整理**點歌歌單和動畫（通知、兌換特效、自己做的動畫）的瀏覽器來源。
+- **改過 `server/config.js` 或 `overlay/index.html` 的話**：這次更新會換掉它們，你改的版本在 `backup\2026.12-4`。
+  比對門檻、隨機權重、辨識語言這些值，改寫進 `.env` 旁邊的 `config.local.json`（[說明](SETUP_zh_TW.md#設定檔說明)）；
+  歌單的高度和捲動速度，改用 OBS 歌單來源的「自訂 CSS」（[說明](docs/features/overlays_zh_TW.md#歌單顯示層)；加高的話來源也要加高），
+  透明度用「🎨 外觀與疊加層」。之後更新就不會再被蓋掉。
+- **改過點歌紀錄表標題列的話**：程式現在會檢查第一列，要有 `total_requests` 這個標題（原本在第 3 欄），不然點歌紀錄會停用，控制台上方會提示。
+  把標題改回來，一分鐘內就會恢復。
+- **兌換項目或分頁名稱有「#」的話**：重新啟動後壞掉的 🎲 隨機點歌，要在「🎟️ 兌換」重新設定一次（見下面的修正）。
+
+#### 修正
+
+- **連點兩下「✓ 唱完了」或 ✕，下一首也被處理**：按 ✓ 會把還沒唱的下一首也算唱完（兌換被標成完成），按 ✕ 會連下一首一起移除並退點。
+  現在按一下之後的半秒內不會再處理第二下，待審核的 ✓、「▶ 加入歌單並準備」和「＋ 加入（分頁）」、🎭 的送出和 🎲 重抽也一樣；拖曳途中清單變了，也不會移到別首。
+- **名稱有「#」時，重新啟動後所有 🎲 隨機點歌都失效**：兌換項目或分頁名稱有「#」（例如「隨機點歌 #1」），存進設定時「#」後面會被當成註解，
+  重新啟動後 🎲 不出歌也不退點，再設一次 🎲 還會清掉其他 🎲。欄位名稱、OBS 密碼裡的「#」也一樣。現在這些設定會原封不動保留。
+- **啟動時網路還沒連上，Twitch 就不會再連**：電腦剛開機、網路還沒好就啟動程式時，兌換、聊天室、指令、追隨全部沒反應，要重新啟動才會好。
+  現在會每 5 秒再試一次，網路好了就自己連上，也會補做開台狀態和 🎁 抽獎券的檢查。
+- **🎁 取消抽獎時 Twitch 出錯，剩下的抽獎券就不會退**：退點途中 Twitch 出錯或斷線，之後沒有任何方式能再退；被拒收的抽獎券退點失敗時，聊天室仍說已經退還。
+  現在沒退成的會在程式重新啟動、重新連上 Twitch，或按「**↻ 再試一次**」時再試，每張剛好退一次；退成功才在聊天室說。全部退完之前不能刪除抽獎券的兌換項目。
+  觀眾剛買抽獎券、還在確認身分時按取消，那張也會退還（之前會留在已取消的抽獎裡）。用 ↩ 移除參加者時退點失敗、確認不了的抽獎券、
+  退點途中程式關掉的，之後也都會再退；程式關著時買的、抽獎結束後才看到的抽獎券也會退。還有沒退的券時，不能刪除這個抽獎；
+  刪除兌換項目或整個抽獎前，也會先向 Twitch 確認沒有漏掉的券；超過一天前買的，退點時不會在聊天室說。用 ↩ 移除的人，退點途中剛好補收也不會重新參加，名單上會寫「用 ↩ 移除」。
+  抽獎券的兌換項目先在 Twitch 上刪掉的話，不會再卡在「還沒退」，「🗑 刪除 Twitch 上的兌換項目」也照常能用。
+- **退點時 Twitch 剛好出錯，就沒退**：移除歌曲（✕）等退點遇到 Twitch 暫時出錯時只試一次。現在會再試兩次；還是不行，控制台會跳出提示，
+  可以到「💬 聊天室 → 待處理兌換」自己退。
+- **找 YouTube 連結途中按「停止」，整個程式當掉**：歌單有幾百首還沒有連結時，搜尋途中按停止會讓程式直接結束，控制台、OBS 歌單、兌換全部中斷。現在只會停止搜尋。
+- **OBS 歌單的待唱清單捲出畫面，變成一片空白**：待唱 6 首以上、短時間內連續有人點歌後，唱到剩 5 首以內時，清單會一直往上捲走，只剩「5 首等待中」。現在會停在原位顯示。
+- **🎞️ 動畫播放中按「⏸ 暫停」沒有用**：有固定秒數的特效正在播時按暫停，排隊的（連暫停之後才兌換的）還是全部播完，兌換也都標成完成；播放中改秒數或圖片，排隊的也還用舊設定。
+  現在播完目前這個就停，其他的等著；排隊的會用改過的設定。
+- **🎞️ 特效播放中 OBS 重新載入，畫面最多卡 70 秒**：設成「音效結束時」的特效還在畫面上時，OBS 重新載入來源（或在「🔔 通知」改這台動畫），
+  圖片會留在畫面上，其他兌換一直排隊。現在 5 秒後就離開。
+- **程式關閉或重新啟動期間的點歌兌換，不會進歌單**：直播中更新或程式當掉重開時，觀眾在這段時間兌換的 🎤、🎲、🎭 會留在 Twitch 自己的佇列，歌單和待審核都看不到。
+  現在重新連上 Twitch 時會補收（程式關閉不到 6 小時的話），已經在歌單或聊天紀錄裡的不會重複加；補收時 Twitch 出錯會再試，不會漏掉。
+  程式關著時兌換的其他項目（特效、換裝、天氣等）不算數，開程式時會退點，不會突然播出；只有程式建立的兌換項目才能自動退，
+  關閉超過 6 小時的話也不會退（例如收播後隔天才開），這些會留在 Twitch 的兌換佇列裡。剛開程式那一刻兌換的，不會退了點又播出。
+- **🎁 截止前打了關鍵字的觀眾被丟掉**：最後一刻很多人同時輸入關鍵字時，每個人要先問 Twitch 是否追隨，截止時還沒問完的全部作廢。
+  現在截止前輸入的都算數；第一次抽之前會等他們都加進來。
+- **🎁 有追隨的訂閱者、VIP、管理員，抽不到「追隨者」獎品**：他們顯示已參加，卻不在只從追隨者抽的獎品裡。現在有追隨就算追隨者（創始訂閱者也會查訂閱等級）；Twitch 查不到時，有徽章的人照樣能參加。
+- **🎁 連點 ▶ 一次抽出兩位得獎者**：獎品有 2 位以上得獎者時，連點兩下或還在轉時再按，會抽出兩位（聊天室恭喜兩位，畫面只演一位）。現在上一輪演完才能再抽；抽獎中途按取消或完成，也不會再抽出得獎者或顯示名單和 🏆 錦標賽。
+- **🎁 一直有人參加時，抽獎截止不了**：「⏹ 截止」要按三次確認，但每有一個人參加畫面就重畫，確認又從頭開始。現在確認中不會被打斷。
+- **一鍵更新會蓋掉自己改過的設定**：說明教大家直接改 `server/config.js`（比對門檻、隨機權重、辨識語言）和 `overlay/index.html`（歌單高度、捲動速度），
+  但更新會換掉這些檔案，畫面卻說設定都會保留。現在自己的值放在 `config.local.json`，歌單的外觀用 OBS 的自訂 CSS，更新都不會動到；更新按鈕的說明也改正了。
+- **把歌單當成點歌紀錄表，KEY 和連結會被蓋掉**：在設定精靈的點歌紀錄步驟貼上歌單（或同一份檔案的其他分頁），每唱一首就蓋掉一列歌的 KEY、YTLink 和備註。
+  現在精靈會拒絕，並說明要用另一份全新、空白的試算表；程式也不會寫進第一列不是點歌紀錄標題的試算表，控制台上方會說明點歌紀錄已停用和原因。
+- **程式開著時排序或刪除點歌紀錄表的列，會蓋掉別首歌的紀錄**：現在每次寫入前會重新找這首歌現在在哪一列；列被刪掉了就新增一列。
+- **換了點歌紀錄試算表，仍寫到舊的**：重跑精靈換表後，要重新啟動才會換。現在存好就換；舊表沒寫進去的紀錄不會寫到新表。
+- **點歌紀錄停用時唱的歌沒記到，次數也可能算錯**：點歌紀錄表的標題列被排序走時，那段時間唱的歌都沒記；Google 回應太慢時，同一次點歌可能被算兩次、新歌多出一列。
+  現在這段時間點的歌會先記著，表修好後一分鐘內自動恢復並寫進去，不用重開程式；每次寫入都以表上現在的次數為準，不會重複算或重複加列。
+- **程式啟動時連不上 Google，整場都沒有點歌紀錄**：之前要等改設定或重開程式才會再試，控制台也沒有提示。
+  現在每分鐘會再試一次，控制台上方會說明；這段時間點的歌會先記著，連上後一起寫進去。
+- **重跑設定精靈新增 🎲 隨機兌換項目，會刪掉原有的**：精靈的隨機步驟一開始是空的，存檔後原本的 🎲 設定就不見了，但 Twitch 上還能兌換（不出歌也不退點）。
+  現在在隨機步驟新增，只會加上新的，原本的保留；要移除請到「🎟️ 兌換」。
+- **寫檔途中程式被關掉，設定或歌單可能整份壞掉**：`.env`（Twitch 登入）、歌單狀態、歌單快取和機器人指令，現在都先寫到暫存檔再換上，寫到一半被關掉或當掉，也會留著上一份完整的。
+  歌單快取壞掉又連不上 Google 時，程式也能照常啟動。
+
+### English
+
+#### ⚠ Action needed
+
+- In OBS, **refresh** the Browser sources of the song list and the animations (alerts, reward effects, your own).
+- **If you changed `server/config.js` or `overlay/index.html`**: this update replaces them; your copy is in
+  `backup\2026.12-4`. Put matching thresholds, random weights and recognition languages in `config.local.json` next to
+  `.env` ([how](SETUP.md#configuration)); the song list's height and scroll speed go in its Custom CSS in OBS
+  ([how](docs/features/overlays.md#song-list); a taller list needs a taller source), and see-through in 🎨 Look &
+  overlays. Updates leave both alone from now on.
+- **If you renamed the history sheet's header row**: the app now checks the first row, which must have the
+  `total_requests` header (column 3 originally). Without it, request history turns off and the dashboard says so.
+  Put the header back and it turns on again within a minute.
+- **If a reward or tab name has a "#"**: a 🎲 random request that broke after a restart needs setting once more in
+  🎟️ Rewards (see the fix below).
+
+#### Fixed
+
+- **Double-clicking "✓ Finished" or ✕ also hit the next song**: ✓ marked the next, unsung song as done too (its
+  redemption completed), and ✕ removed and refunded the next one as well. A second click within half a second now
+  does nothing, on Pending ✓, ▶ Queue + prepare and ＋ Add to (tab), 🎭 send and 🎲 redraw too; a list that changes mid-drag no longer moves another song.
+- **A "#" in a name broke every 🎲 random request after a restart**: with a "#" in a reward or tab name (like
+  "Random #1"), the settings file read everything after it as a comment, so after a restart the 🎲 rewards gave no
+  song and no refund, and setting a 🎲 again cleared the others. The same happened to a "#" in a column name or the
+  OBS password. These settings are now kept exactly.
+- **Started before the network was up, Twitch never connected**: redemptions, chat, commands and follows all stayed
+  silent until a restart. It now tries again every 5 seconds and connects once the network is back, then catches up
+  on the live status and 🎁 tickets.
+- **🎁 A Twitch error while canceling a giveaway left the other tickets unrefunded**: nothing tried those refunds
+  again, and a refused ticket whose refund failed was still announced in chat as refunded. Refunds that didn't go
+  through are now tried again when the app restarts or reconnects to Twitch, or on **↻ Try again**, each exactly once;
+  chat hears about it only once it's done. The ticket rewards can't be deleted until all are through. A ticket still
+  being checked when you cancel is refunded too (it used to stay in the canceled giveaway). Refunds that failed after
+  ↩ removing an entrant, tickets Twitch couldn't check, and refunds cut off by closing the app are tried again too.
+  Tickets bought while the app was closed and only seen after the giveaway ended are refunded as well (ones bought
+  more than a day ago without a line in chat). A giveaway with tickets still to refund can't be deleted, and deleting
+  the ticket rewards or the whole giveaway first checks Twitch for any missed. Someone removed with ↩ isn't entered
+  again by a catch-up that runs during the refund; the list says "removed with ↩". Ticket rewards deleted on Twitch
+  first no longer leave it stuck at "not refunded", and 🗑 Delete its rewards on Twitch still works then.
+- **A refund that hit a Twitch hiccup was lost**: removing a song (✕) and other refunds tried only once. They now try
+  twice more; if Twitch still says no, the dashboard tells you, and you can refund it in 💬 Chat → Waiting redemptions.
+- **Stop in the YouTube link search crashed the whole app**: with a few hundred songs still missing links, Stop could
+  end the app, taking the dashboard, the OBS song list and redemptions down with it. It now stops only the search.
+- **The OBS song list scrolled away into blank**: after two quick requests with 6+ songs waiting, the list kept
+  scrolling up once it was down to 5 or fewer, leaving only "5 waiting" on screen. It now stays put and shows them.
+- **🎞️ ⏸ Pause did nothing while an animation played**: pausing during a timed effect still played the whole queue
+  (even redemptions made after the pause) and marked them done; changing its seconds or picture mid-play didn't reach
+  the waiting ones either. It now stops after the one playing, the rest wait, and the waiting ones use your changes.
+- **🎞️ An effect stuck on screen for up to 70 seconds after OBS reloaded**: with "when its sound ends", reloading the
+  source in OBS (or editing that animation in 🔔 Alerts) left the picture up and every other redemption waiting. It
+  now leaves after 5 seconds.
+- **Song redemptions made while the app was closed never reached the list**: after an update mid-stream or a crash,
+  🎤, 🎲 and 🎭 redeemed meanwhile stayed in Twitch's own queue, missing from the queue and Pending review. They're now
+  picked up when the app connects again (if it was closed for less than 6 hours); ones already in the queue or the
+  chat log aren't added twice, and a Twitch error during that check is tried again. Other redemptions made while the app was closed (effects, outfits, weather…) don't
+  count: they're refunded at start rather than played out of nowhere. Only rewards the app created can be refunded
+  this way, and not after more than 6 hours closed (say, opened the day after the stream); those stay in Twitch's
+  redemption queue. One redeemed right as the app starts is no longer refunded and then played anyway.
+- **🎁 Viewers who typed the keyword before the close were dropped**: when many typed it at the last moment, each one
+  was checked with Twitch first, and the ones not checked yet when you closed were thrown away. Everyone who typed
+  it before the close now counts; the first draw waits until they're all in.
+- **🎁 Subscribers, VIPs and mods who follow couldn't win a followers-only prize**: they showed as entered but weren't
+  in that prize's pool. Following now counts for them too (and a founder's tier is checked); when Twitch can't be
+  asked, their badge still gets them in.
+- **🎁 A double click on ▶ drew two winners**: with 2+ winners, clicking twice (or again while it spun) drew two, chat
+  congratulated both and the stream showed one. The next draw now waits until the last one has played, and a draw
+  stops if the giveaway is canceled or finished meanwhile (so do the entrants' board and the 🏆 tournament).
+- **🎁 A busy giveaway couldn't be closed**: ⏹ Close takes three clicks, and every new entrant repainted the tab and
+  reset them. The "Sure?" steps now hold.
+- **One-click update undid your own settings**: the docs said to edit `server/config.js` (matching thresholds, random
+  weights, recognition languages) and `overlay/index.html` (list height, scroll speed), but an update replaces those
+  files while the button said settings stay. Your own values now go in `config.local.json`, and the song list's look
+  in its Custom CSS in OBS; updates leave both alone. The update button's tip says what it replaces.
+- **Using the song list as the history sheet wrote over KEYs and links**: pasting the song list (or another tab of it)
+  in the wizard's history step made every sung song overwrite a row's KEY, YTLink and notes. The wizard now refuses
+  it and asks for a new, blank sheet; the app also won't write to a sheet whose first row isn't the history headers,
+  and a banner on the dashboard says history is off and why.
+- **Sorting or deleting history rows while the app ran wrote over other songs**: each write now finds the song's row
+  as it is now; a song whose row was deleted gets a new one.
+- **A new history sheet chosen in the wizard wasn't used until a restart**: it's used as soon as it's saved, and
+  records the old sheet didn't take don't go into the new one.
+- **Songs sung while request history was off weren't recorded, and counts could go wrong**: while the history
+  sheet's header row was sorted away, sung songs were dropped; when Google answered slowly, one request could count
+  twice or a new song get two rows. Songs sung meanwhile are now kept, and history turns back on by itself within a
+  minute of the sheet being fixed, no restart needed. Each write builds on the count the sheet has at that moment, so
+  nothing is counted or added twice.
+- **No request history for the whole stream when Google couldn't be reached at start**: it was only tried again
+  after a settings change or a restart, with no word on the dashboard. It now tries every minute and the dashboard
+  says so; songs sung meanwhile are kept and go in once it connects.
+- **Adding a 🎲 random reward in the setup wizard dropped the ones you had**: the wizard's random step starts empty,
+  and saving it cleared the existing 🎲 settings while Twitch kept selling them (no song, no refund). Adding one in
+  the random step now keeps the others. Remove one in 🎟️ Rewards.
+- **The app closing mid-write could ruin settings or the queue**: `.env` (the Twitch login), the queue state, the
+  song list cache and the bot's commands are now written to a temp file first and then swapped in, so a write cut off
+  by the app closing or crashing leaves the last complete copy. A damaged song cache with Google out of reach no longer stops the app starting.
 
 ---
 

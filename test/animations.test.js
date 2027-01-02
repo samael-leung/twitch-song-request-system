@@ -446,3 +446,17 @@ test('Twitch out of reach: nothing is changed, and it tries again on the next ch
   await synced();
   assert.deepStrictEqual(tw.calls, [['pet', true]]);
 });
+
+// T06: ⏸ Pause while a timed effect plays: the one playing ends, the waiting ones stay (and aren't settled).
+// The timer used to hold the machine as it was before the save, so it played the whole queue anyway.
+test('paused while a timed effect plays: it ends, the queue waits', async () => {
+  fresh({ effects: { effects: [horn({ seconds: 0.05 })] } });
+  anim.setOverlays('effects', 1);
+  for (const n of [1, 2, 3, 4]) anim.fromRecord(redeem(n));
+  assert.strictEqual(shows('effects').length, 1);
+  anim.saveMachine({ id: 'effects', state: 'paused' });
+  await wait(150);
+  assert.deepStrictEqual(shows('effects').map(p => p.state.id), ['fx-r1', 'idle'], 'the first one ended; no other started');
+  assert.deepStrictEqual(settled, [['red1', 'done']]);
+  assert.strictEqual(machine('effects').live.queue.length, 3);
+});

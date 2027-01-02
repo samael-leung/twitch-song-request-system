@@ -7,8 +7,9 @@ const config = require('./config');
 const path = require('path');
 const fs = require('fs');
 
-const CREDENTIALS_PATH = path.join(__dirname, '..', 'google-credentials.json');
-const CACHE_PATH = path.join(__dirname, '..', 'song-cache.json');
+// tests use temp files
+const CREDENTIALS_PATH = process.env.GOOGLE_CREDENTIALS_FILE || path.join(__dirname, '..', 'google-credentials.json');
+const CACHE_PATH = process.env.SONG_CACHE_FILE || path.join(__dirname, '..', 'song-cache.json');
 
 let songCache = [];
 let sheetTabs = [];   // every tab's name, left-out ones too (Song Queue ⚙ → Sheet tabs)
@@ -31,8 +32,9 @@ let noSheetSaid = false;
 
 async function fetchSongs() {
   const sheetId = process.env.GOOGLE_SHEET_ID;
-  const songCol = process.env.SHEET_SONG_COLUMN || 'title';
-  const artistCol = process.env.SHEET_ARTIST_COLUMN || 'artist';
+  // trimmed like the sheet's headers: a name saved with a space at the end is kept as is in .env (N07)
+  const songCol = (process.env.SHEET_SONG_COLUMN || 'title').trim();
+  const artistCol = (process.env.SHEET_ARTIST_COLUMN || 'artist').trim();
   const keyCol = process.env.SHEET_KEY_COLUMN || 'key';
   const urlCol = config.YT_LINK_HEADER;   // filled by the link finder
 
@@ -118,9 +120,8 @@ async function fetchSongs() {
       console.log(`[sheets] Ignored ${rejectedKeys.length} non-numeric key value(s), e.g. ${examples}`);
     }
 
-    // Force write fresh cache (delete old one first to avoid stale reads)
-    if (fs.existsSync(CACHE_PATH)) fs.unlinkSync(CACHE_PATH);
-    fs.writeFileSync(CACHE_PATH, JSON.stringify(deduped, null, 2));
+    // The fresh cache, whole or not at all (O18)
+    require('./safe-write').writeFileSafe(CACHE_PATH, JSON.stringify(deduped, null, 2));
     songCache = deduped;
     return deduped;
 
@@ -128,7 +129,8 @@ async function fetchSongs() {
     console.error('[sheets] Error fetching songs:', err.message);
     if (fs.existsSync(CACHE_PATH)) {
       console.log('[sheets] Using cached song list from disk');
-      songCache = JSON.parse(fs.readFileSync(CACHE_PATH, 'utf8'));
+      // A damaged cache (and no Google) must not stop the app from starting: an empty list until Google answers
+      try { songCache = JSON.parse(fs.readFileSync(CACHE_PATH, 'utf8')); } catch (e) { console.error('[sheets] song-cache.json is damaged:', e.message); }
     }
     return songCache;
   }

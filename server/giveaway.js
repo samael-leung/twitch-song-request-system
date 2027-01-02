@@ -370,9 +370,19 @@ function removePrize(id, pid) {
 }
 
 // A draft (nothing collected) or an ended one leaves the list; the rest must be canceled first
-function remove(id) {
+async function remove(id) {
   const g = find(id);
   if (!['draft', 'done', 'canceled'].includes(g.state)) throw bad('Cancel or finish the giveaway first.', {}, 'giveawayStillOn');
+  if (unsettled(g)) {   // its record is what lets ↻ Try again refund them (N01)
+    throw bad('Some tickets aren\'t refunded or marked on Twitch yet: press ↻ Try again first.', {}, 'giveawayUnsettled');
+  }
+  // S10: ticket rewards still on Twitch may hold tickets the app never saw; without the giveaway nothing would
+  // refund them. Checked first, as 🗑 does.
+  await takeAllWaiting(g);
+  if (unsettled(g)) {
+    throw bad('Some tickets aren\'t refunded or marked on Twitch yet: press ↻ Try again first.', {}, 'giveawayUnsettled');
+  }
+  if (!data.giveaways.includes(g)) return status();   // removed meanwhile (a second click)
   data.giveaways = data.giveaways.filter(x => x !== g);
   changed();
   return status();
@@ -449,6 +459,7 @@ async function finish(id) {
   g.endedAt = Date.now();
   if (stage.id === g.id && stage.show === 'panel') stage = { show: 'none', id: null, round: null }, sendStage();
   changed();
+  await queues.get(g.id);   // a ticket still being checked sees the end first (O09)
   await settleAll(g, 'done');
   console.log(`[giveaway] Finished "${g.name}": ${winnersOf(g).length} winners`);
   return view(g);
@@ -464,6 +475,7 @@ async function cancel(id) {
   if (stage.id === g.id) stage = { show: 'none', id: null, round: null }, sendStage();
   changed();
   if (g.method === 'tickets') await syncRewards(g);
+  await queues.get(g.id);   // a ticket still being checked is refunded, not entered (O09)
   await settleAll(g, 'refund');
   console.log(`[giveaway] Canceled "${g.name}": ${g.entries.length} entries refunded`);
   return view(g);
@@ -475,16 +487,40 @@ async function settleAll(g, action) {
   for (const e of g.entries) {
     if (e.settled) continue;
     try { await deps.settle(e.rewardId, e.redemptionId, action); e.settled = action; } catch (err) {
-      if (err.messageCode === 'redemptionHandled') { e.settled = 'twitch'; continue; }
+      if (goneOnTwitch(err)) { e.settled = 'twitch'; continue; }
       failed++;
       console.error('[giveaway] Could not settle a ticket:', err.message);
     }
   }
+  const left = [];
   for (const u of g.unchecked) {   // never checked: refunded, whatever the end
-    try { await deps.settle(u.rewardId, u.redemptionId, 'refund'); } catch {}
+    try { await deps.settle(u.rewardId, u.redemptionId, 'refund'); } catch (err) {
+      if (goneOnTwitch(err)) continue;
+      left.push(u);
+      failed++;
+    }
   }
-  g.unchecked = [];
+  g.unchecked = left;
   g.settleFailed = failed;
+  changed();
+}
+
+// Nothing left to do on Twitch: done or refunded there already, or its reward was deleted there (N13: ticket
+// rewards are always the app's own, and redemptions.js asks Twitch afresh before saying "not manageable")
+const goneOnTwitch = (err) => ['redemptionHandled', 'redemptionNotManageable'].includes(err.messageCode);
+
+// T05: what's left to settle on Twitch (a refund or done that failed, or one cut off by a restart: N01);
+// tried again on catch-up
+const owed = (r) => r.refundFailed || r.refunding;
+const unsettled = (g) => g.method === 'tickets'
+  && (g.refused.some(owed) || (['done', 'canceled'].includes(g.state) && (g.unchecked.length || g.entries.some(e => !e.settled))));
+
+async function retryRefused(g) {
+  for (const r of g.refused.filter(owed)) {
+    try { await deps.settle(r.rewardId, r.redemptionId, 'refund'); delete r.refundFailed; delete r.refunding; } catch (err) {
+      if (goneOnTwitch(err)) { delete r.refundFailed; delete r.refunding; } else { r.refundFailed = true; delete r.refunding; }
+    }
+  }
   changed();
 }
 
@@ -492,6 +528,13 @@ async function settleAll(g, action) {
 async function deleteRewards(id) {
   const g = find(id);
   if (!['done', 'canceled'].includes(g.state)) throw bad('Finish or cancel the giveaway first.', {}, 'giveawayStillOn');
+  if (unsettled(g)) {
+    throw bad('Some tickets aren\'t refunded or marked on Twitch yet: press ↻ Try again first.', {}, 'giveawayUnsettled');
+  }
+  await takeAllWaiting(g);
+  if (unsettled(g)) {
+    throw bad('Some tickets aren\'t refunded or marked on Twitch yet: press ↻ Try again first.', {}, 'giveawayUnsettled');
+  }
   for (const t of g.tickets) {
     if (!t.rewardId) continue;
     try { await deps.deleteReward(t.rewardId); t.rewardId = ''; t.deleted = true; } catch (err) {
@@ -500,6 +543,18 @@ async function deleteRewards(id) {
   }
   changed();
   return view(g);
+}
+
+// R01: tickets the app never saw (bought while it was closed), on a giveaway's ticket rewards still on Twitch, go
+// through first (refunded, as it has ended); once the reward or the giveaway is gone they can't be. Throws when
+// a list can't be read: then nothing is deleted.
+async function takeAllWaiting(g) {
+  for (const t of g.tickets) {
+    if (!t.rewardId) continue;
+    try { await takeWaiting(g, t); } catch (err) {
+      throw bad(`Couldn't read the waiting "${t.name}" tickets on Twitch: ${err.message}`, { name: t.name, message: err.message }, 'giveawayWaitingUnread');
+    }
+  }
 }
 
 // ── Entries: tickets ──
@@ -534,16 +589,31 @@ function onRedemption(event) {
   return true;
 }
 
+const OLD_TICKET_MS = 24 * 60 * 60 * 1000;
 async function takeTicket(g, t, event) {
   if (handled(g, event.id)) return;
   const who = { userId: event.user_id, login: event.user_login, name: event.user_name || event.user_login };
   const at = Date.parse(event.redeemed_at) || Date.now();
   const refuse = async (why, params) => {
-    g.refused.push({ redemptionId: event.id, rewardId: t.rewardId, ticket: t.id, ...who, at, why });
+    // refunding: saved before Twitch is asked, so a restart in between still owes it (N01)
+    g.refused.push({ redemptionId: event.id, rewardId: t.rewardId, ticket: t.id, ...who, at, why, refunding: true });
     changed();
-    try { await deps.settle(t.rewardId, event.id, 'refund'); } catch (err) { console.error('[giveaway] Could not refund a ticket:', err.message); }
-    post(say('refused.' + why, { name: who.name, ticket: t.name, ...params }));
-    console.log(`[giveaway] Refunded "${t.name}" for ${who.name}: ${why}`);
+    const r = g.refused.at(-1);
+    try { await deps.settle(t.rewardId, event.id, 'refund'); delete r.refunding; } catch (err) {
+      delete r.refunding;
+      if (!goneOnTwitch(err)) {
+        r.refundFailed = true;   // tried again on catch-up (T05); chat isn't told it was refunded
+        changed();
+        console.error('[giveaway] Could not refund a ticket (tried again later):', err.message);
+        return;
+      }
+    }
+    changed();
+    // A ticket from long ago on a giveaway that has ended (found by a catch-up, say the first start after an
+    // update; S07): refunded without a line in chat out of nowhere
+    const old = ['done', 'canceled'].includes(g.state) && Date.now() - at > OLD_TICKET_MS;
+    if (!old) post(say('refused.' + why, { name: who.name, ticket: t.name, ...params }));
+    console.log(`[giveaway] Refunded "${t.name}" for ${who.name}: ${why}${old ? ' (old: not said in chat)' : ''}`);
   };
   // Bought after the close (or in another state): no entry
   const before = ['closed', 'drawing'].includes(g.state) && g.closedAt && at <= g.closedAt;   // bought in time, seen late
@@ -561,6 +631,8 @@ async function takeTicket(g, t, event) {
     console.error(`[giveaway] Could not check ${who.name}'s ticket (tried again later):`, err.message);
     return;
   }
+  const stillIn = collecting(g) || (['closed', 'drawing'].includes(g.state) && g.closedAt && at <= g.closedAt);
+  if (!stillIn) return refuse('closed');   // ended while Twitch was asked (O09)
   if (!t.groups.some(x => groups.has(x))) return refuse('groups', { groups: t.groups.map(x => say('group.' + x)).join(say('groupSep')) });
   const text = clean(event.user_input, TEXT_MAX);   // a ticket that asks for text (askText)
   g.entries.push({ id: newId('e'), ...who, ticket: t.id, rewardId: t.rewardId, redemptionId: event.id, groups: [...groups], at, ...(text ? { text } : {}) });
@@ -569,25 +641,46 @@ async function takeTicket(g, t, event) {
 
 // Redemptions that came in while the app was closed or Twitch was out of reach, and ones that
 // couldn't be checked: on start and after reconnecting
-async function catchUp() {
+let catchingUp = Promise.resolve();
+function catchUp() {
+  const run = catchingUp.then(catchUpOnce);
+  catchingUp = run.catch(() => {});
+  return run;
+}
+
+async function catchUpOnce() {
   await autoClose();
+  for (const g of data.giveaways.filter(unsettled)) {
+    await retryRefused(g);
+    if (g.state === 'done') await settleAll(g, 'done');
+    else if (g.state === 'canceled') await settleAll(g, 'refund');
+  }
+  // Every giveaway whose ticket rewards are still on Twitch, ended ones too (R01): a ticket bought while the app
+  // was closed is entered if it still can be, refunded if not ("after the close")
   for (const g of data.giveaways) {
-    if (g.method !== 'tickets' || !['open', 'closed', 'drawing'].includes(g.state)) continue;
-    const retry = g.unchecked.map(u => u.redemptionId);
-    g.unchecked = [];
+    if (g.method !== 'tickets') continue;
     for (const t of g.tickets) {
       if (!t.rewardId) continue;
-      let waiting = [];
-      try { waiting = await deps.unfulfilled(t.rewardId); } catch (err) {
+      try { await takeWaiting(g, t); } catch (err) {
         console.error(`[giveaway] Could not read the waiting "${t.name}" tickets:`, err.message);
-        continue;
-      }
-      for (const ev of waiting) {
-        if (handled(g, ev.id) && !retry.includes(ev.id)) continue;
-        await queued(g, () => takeTicket(g, t, ev));
+        // its unchecked ones stay for the next try (N01)
       }
     }
     changed();
+  }
+}
+
+// Twitch's waiting list for one ticket reward: the ones not handled yet go through takeTicket, and so do the
+// unchecked ones (checked again). Throws when the list can't be read; nothing changes then.
+async function takeWaiting(g, t) {
+  const retry = g.unchecked.filter(u => u.ticket === t.id).map(u => u.redemptionId);
+  const waiting = await deps.unfulfilled(t.rewardId);
+  // read: the ones still waiting on Twitch are in `waiting` and checked again below. Only the ones that were
+  // unchecked before the read: one that failed its check meanwhile isn't in the list it read (R02).
+  g.unchecked = g.unchecked.filter(u => u.ticket !== t.id || !retry.includes(u.redemptionId));
+  for (const ev of waiting) {
+    if (handled(g, ev.id) && !retry.includes(ev.id)) continue;
+    await queued(g, () => takeTicket(g, t, ev));
   }
 }
 
@@ -609,10 +702,24 @@ async function removeEntry(id, eid) {
   const e = g.entries.find(x => x.id === eid);
   if (!e) throw bad('No such entry.', {}, 'giveawayNotFound');
   g.entries = g.entries.filter(x => x !== e);
-  changed();
   if (e.redemptionId) {
-    try { await deps.settle(e.rewardId, e.redemptionId, 'refund'); } catch (err) { console.error('[giveaway] Could not refund a ticket:', err.message); }
+    // Owed from the start (R08, like a refusal): a catch-up meanwhile, or a restart, doesn't enter it again from
+    // Twitch's waiting list. Kept once refunded too (a catch-up may have read the list before the refund went
+    // through); not refunded (N01): ↻ Try again / catch-up refunds it.
+    const r = { redemptionId: e.redemptionId, rewardId: e.rewardId, ticket: e.ticket, userId: e.userId, login: e.login, name: e.name, at: e.at, why: 'removed', refunding: true };
+    g.refused.push(r);
+    changed();
+    let failed = false;
+    try { await deps.settle(e.rewardId, e.redemptionId, 'refund'); } catch (err) {
+      if (!goneOnTwitch(err)) {
+        failed = true;
+        console.error('[giveaway] Could not refund a removed ticket (tried again later):', err.message);
+      }
+    }
+    delete r.refunding;
+    if (failed) r.refundFailed = true;
   }
+  changed();
   return view(g);
 }
 
@@ -631,9 +738,17 @@ async function chatGroups(event, needed) {
     }
   }
   const founder = badges.some(b => b.set_id === 'founder');
-  const ask = new Set([...needed].filter(x => x === 'follower' || (founder && ['t1', 't2', 't3'].includes(x))));
-  if (ask.size && ![...needed].some(x => groups.has(x))) {
-    for (const x of await deps.groupsOf(event.chatter_user_id, ask)) groups.add(x);
+  // Asked even when a badge already lets them in: a prize drawn from 追隨者 only must find a subscriber who follows
+  // (T08), and a founder who is also a VIP still gets their tier
+  const ask = new Set([...needed].filter(x => !groups.has(x) && (x === 'follower' || (founder && ['t1', 't2', 't3'].includes(x)))));
+  if (ask.size) {
+    try {
+      for (const x of await deps.groupsOf(event.chatter_user_id, ask)) groups.add(x);
+    } catch (err) {
+      // Twitch didn't answer: a badge that already lets them in is enough to enter (N06), without 追隨者
+      if (![...needed].some(x => groups.has(x))) throw err;
+      console.error('[giveaway] Could not ask Twitch about a chatter (entered by their badges):', err.message);
+    }
   }
   return groups;
 }
@@ -649,19 +764,23 @@ function onChat(event) {
   if (mine.on && word === mine.name.toLowerCase()) return myTickets(who);
   for (const g of data.giveaways) {
     if (g.method !== 'keyword' || !collecting(g) || word !== g.keyword.text.toLowerCase()) continue;
-    queued(g, () => takeKeyword(g, who, event)).catch(err => console.error('[giveaway] A keyword entry:', err.message));
+    const at = Date.now();   // typed now: counts if before the close, however long the check takes (T07)
+    queued(g, () => takeKeyword(g, who, event, at)).catch(err => console.error('[giveaway] A keyword entry:', err.message));
   }
 }
 
-async function takeKeyword(g, who, event) {
-  if (!collecting(g) || g.entries.some(e => e.userId === who.userId)) return;
+const inTime = (g, at) => collecting(g) || (['closed', 'drawing'].includes(g.state) && g.closedAt && at <= g.closedAt);
+
+async function takeKeyword(g, who, event, at = Date.now()) {
+  if (!inTime(g, at) || g.entries.some(e => e.userId === who.userId)) return;
   let groups;
   try { groups = await chatGroups(event, new Set(g.keyword.groups)); } catch (err) {
     console.error(`[giveaway] Could not check ${who.name} (keyword):`, err.message);
     return;   // they can type it again
   }
+  if (!inTime(g, at) || g.entries.some(e => e.userId === who.userId)) return;   // canceled meanwhile
   if (!g.keyword.groups.some(x => groups.has(x))) return;
-  g.entries.push({ id: newId('e'), ...who, ticket: 'keyword', groups: [...groups], at: Date.now() });
+  g.entries.push({ id: newId('e'), ...who, ticket: 'keyword', groups: [...groups], at });
   changed();
   if (g.keyword.confirm) confirmLater(g, who.name);
 }
@@ -769,9 +888,28 @@ function pick(pool, rand = crypto.randomInt) {
 
 // One draw for a prize: a winner, or 🍀 LUCKY (someone who already won something here: shown, not
 // given it; the streamer draws again when ready)
+// A draw on its way, per giveaway (T27): a second ▶ (a double click, or while the wheel turns) is refused
+const drawing = new Map();   // giveaway id → until (ms); Infinity while the draw itself runs
+
 async function draw(id, prizeId, rand) {
   const g = find(id);
   if (!['closed', 'drawing'].includes(g.state)) throw bad('Close the giveaway first: the pools are fixed then.', {}, 'giveawayNotClosed');
+  if ((drawing.get(g.id) || 0) > Date.now()) throw bad('The last draw is still playing.', {}, 'giveawayDrawBusy');
+  drawing.set(g.id, Infinity);
+  let until = 0;
+  try {
+    await queues.get(g.id);   // entries typed before the close, still being checked, are in first (T07)
+    if (!['closed', 'drawing'].includes(g.state)) throw bad('This giveaway is over.', {}, 'giveawayOver');   // ended meanwhile (N04)
+    const out = await drawOnce(g, prizeId, rand);
+    if (out && out.round && out.showMs) until = Date.now() + out.showMs;
+    if (out) delete out.showMs;
+    return out;
+  } finally {
+    drawing.set(g.id, until);
+  }
+}
+
+async function drawOnce(g, prizeId, rand) {
   const prize = g.prizes.find(p => p.id === prizeId);
   if (!prize) throw bad('No such prize.', {}, 'giveawayNotFound');
   if (winnersOf(g, prize.id).length >= prize.winners) throw bad(`"${prize.name}" has all its winners.`, { name: prize.name }, 'giveawayPrizeFull');
@@ -799,6 +937,11 @@ async function draw(id, prizeId, rand) {
   // pictures: the winner's, and the wheel's slices when they fit
   const ids = prize.game === 'wheel' && pool.length <= WHEEL_AVATARS ? pool.map(x => x.userId) : [p.userId];
   const pics = await avatarsOf(ids);
+  if (g.state !== 'drawing') {   // canceled or finished while the pictures loaded (N04): no winner, nothing on stream
+    g.rounds = g.rounds.filter(r => r !== round);
+    changed();
+    throw bad('This giveaway is over.', {}, 'giveawayOver');
+  }
   round.avatar = pics[p.userId] || '';
   const show = {
     id: round.id, giveaway: g.name, prize: prize.name, game: prize.game, ms: LENGTH_MS[prize.length],
@@ -809,21 +952,24 @@ async function draw(id, prizeId, rand) {
   stage = { show: 'round', id: g.id, round: show };
   sendStage();
   save();
+  const showMs = deps.revealDelay ? deps.revealDelay(show.ms) : show.ms + 800;   // the next ▶ waits for this one (T27)
   if (round.lucky) {
     console.log(`[giveaway] 🍀 ${p.name} drawn again for "${prize.name}" (already won "${had ? had.name : '?'}")`);
   } else {
     console.log(`[giveaway] ${p.name} wins "${prize.name}" (${p.tickets} of ${round.of} tickets)`);
     // posted once the overlay shows who it is, so chat doesn't give it away
     const line = winnerLine(g, prize, p.name, round.text);
-    const t = setTimeout(() => post(line), deps.revealDelay ? deps.revealDelay(show.ms) : show.ms + 800);
+    const t = setTimeout(() => post(line), showMs);
     t.unref?.();
   }
-  return { round, giveaway: view(g) };
+  return { round, giveaway: view(g), showMs };
 }
 
 // Everyone in a prize's pool, on stream (by name, so each finds theirs); pictures when there aren't too many
 async function showBoard(g, prize, pool) {
   const pics = pool.length <= BOARD_AVATARS ? await avatarsOf(pool.map(x => x.userId)) : {};
+  // canceled or finished while the pictures loaded (N04): nothing on stream
+  if (!['closed', 'drawing'].includes(g.state)) throw bad('This giveaway is over.', {}, 'giveawayOver');
   stage = {
     show: 'board', id: g.id, prize: prize.id, round: null,
     board: boardOf(g.name, prize.name, prize.game, pool.map(x => ({ name: x.name, tickets: x.tickets, avatar: pics[x.userId] || '' }))),
@@ -956,7 +1102,10 @@ async function cupStart(id, prizeId, rand = crypto.randomInt) {
       pool = pool.filter(p => !earlier.has(p.userId));
     }
     if (!pool.length) throw bad(`Nobody is left in the pool of "${prize.name}".`, { name: prize.name }, 'giveawayPoolEmpty');
-    run.cup = await newCup(run, pool, rand);
+    const cup = await newCup(run, pool, rand);
+    // canceled or finished while the pictures loaded (N04): it stays so, nothing on stream
+    if (!run.test && !['closed', 'drawing'].includes(g.state)) throw bad('This giveaway is over.', {}, 'giveawayOver');
+    run.cup = cup;
     g.cups = g.cups || {};
     g.cups[prize.id] = run.cup;
     g.state = 'drawing';
@@ -1462,6 +1611,7 @@ function view(g) {
   });
   return {
     ...g, tickets, prizes, people: countPeople(g), refusedCount: g.refused.length,
+    refundsLeft: g.refused.filter(r => r.refundFailed).length,   // refused tickets Twitch didn't refund yet (T05)
     entries: g.entries, refused: g.refused.slice(-50), rounds: g.rounds, cups: cupsOf(g),
   };
 }
@@ -1731,6 +1881,8 @@ function showWheel(opts) {
 function _reset() {
   data = blank();
   queues.clear();
+  drawing.clear();
+  catchingUp = Promise.resolve();
   for (const c of confirmations.values()) clearTimeout(c.timer);
   confirmations.clear();
   askedMine.clear();

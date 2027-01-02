@@ -363,7 +363,9 @@ function enter(m, stateId, item) {
     else if (hotkeyOnly(state)) ms = 0;                        // nothing to wait for
     else if (l.overlays === 0) ms = SHOW_SECONDS * 1000;
     else ms = FALLBACK_SECONDS * 1000;                         // the overlay says when its sound ended
-    run.timer = setTimeout(() => leave(m, run.id), ms);
+    // The machine as saved by then (byId): a save (⏸ Pause, new times) replaces the object, and the old one
+    // would play on as if nothing changed (T06)
+    run.timer = setTimeout(() => { const now = byId(m.id); if (now) leave(now, run.id); }, ms);
   }
 }
 

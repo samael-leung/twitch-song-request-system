@@ -191,6 +191,7 @@ function setup() {
     timerMs: (ms) => (fake.instant === 'once' ? ((fake.instant = false), 0) : fake.instant ? 0 : ms),
     createReward: async () => ({ id: 'rw' + (++fake.rewards) }),
     settle: async () => {},
+    avatars: async () => { if (fake.avatarWait) await fake.avatarWait; return {}; },
   });
   gv.updateSettings({ tournament: { upsets: 'off' } });   // the tests below expect the larger number to win; upsets are tested on their own
 }
@@ -628,4 +629,26 @@ test('🏆 the first blow is no tell: the winner strikes first about half the ti
     const share = winner / n;
     assert.ok(share > .44 && share < .56, `${hint}${final ? ' final' : ''}: the winner first ${Math.round(share * 100)}%`);
   }
+});
+
+// N04: canceled while 🏆 Start loads the pictures: it stays canceled, no cup on stream
+test('🏆 canceled while Start loads the pictures: stays canceled, nothing on stream', async () => {
+  setup();
+  const g = gv.create({ name: '盃', method: 'tickets' });
+  const tk = gv.addTicket(g.id, { name: '券', limit: 1 });
+  const p = gv.addPrize(g.id, { name: '獎', pool: [tk.id], winners: 1, game: 'tournament', length: 'short' });
+  await gv.open(g.id);
+  const rw = get(g.id).tickets[0].rewardId;
+  for (const [n, u] of [[1, 'amy'], [2, 'ben']]) gv.onRedemption({ id: 'red' + n, reward: { id: rw }, user_id: u, user_login: u, user_name: u.toUpperCase(), redeemed_at: new Date().toISOString() });
+  await gv._idle(g.id);
+  await gv.close(g.id);
+  let go; fake.avatarWait = new Promise(r => { go = r; });
+  const starting = gv.cupStart(g.id, p.id);
+  await new Promise(r => setImmediate(r));
+  await gv.cancel(g.id);
+  const before = fake.stages.length;
+  go(); fake.avatarWait = null;
+  await assert.rejects(starting, { messageCode: 'giveawayOver' });
+  assert.strictEqual(get(g.id).state, 'canceled');
+  assert.ok(!fake.stages.slice(before).some(s => s && s.show === 'cup'));
 });

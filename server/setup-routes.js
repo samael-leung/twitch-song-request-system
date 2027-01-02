@@ -6,6 +6,7 @@ const router = express.Router();
 const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
+const envFile = require('./env-file');
 const { google } = require('googleapis');
 const { ensureFreshToken, reconnect: reconnectTwitch } = require('./twitch');
 const { message } = require('./messages');
@@ -17,16 +18,10 @@ const CREDS_PATH = path.join(__dirname, '..', 'google-credentials.json');
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+// Read and written the way dotenv (server start) reads it: values with "#" or quotes are quoted (env-file.js)
 function readEnv() {
   if (!fs.existsSync(ENV_PATH)) return {};
-  let content = fs.readFileSync(ENV_PATH, { encoding: 'utf8' });
-  if (content.charCodeAt(0) === 0xFEFF) content = content.slice(1);
-  const result = {};
-  for (const line of content.split('\n')) {
-    const m = line.match(/^([^#=]+)=(.*)$/);
-    if (m) result[m[1].trim()] = m[2].trim();
-  }
-  return result;
+  return envFile.parse(fs.readFileSync(ENV_PATH, { encoding: 'utf8' }));
 }
 
 function writeEnvValues(values) {
@@ -35,21 +30,13 @@ function writeEnvValues(values) {
     : '';
   if (content.charCodeAt(0) === 0xFEFF) content = content.slice(1);
 
-  // A line break in a value would smuggle extra lines into .env.
+  // Every value checked first (a line break would smuggle extra lines into .env), then all written
+  for (const [key, value] of Object.entries(values)) envFile.envLine(key, value);
   for (const [key, value] of Object.entries(values)) {
-    if (/[\r\n]/.test(String(value))) throw new Error(`Invalid value for ${key}: line breaks are not allowed`);
-  }
-
-  for (const [key, value] of Object.entries(values)) {
-    if (new RegExp(`^${key}=`, 'm').test(content)) {
-      // Function replacer: a "$" in the value must not be read as a regex back-reference.
-      content = content.replace(new RegExp(`^${key}=.*$`, 'm'), () => `${key}=${value}`);
-    } else {
-      content += (content.endsWith('\n') ? '' : '\n') + `${key}=${value}\n`;
-    }
+    content = envFile.setLine(content, key, value);
     process.env[key] = value;
   }
-  fs.writeFileSync(ENV_PATH, content, { encoding: 'utf8' });
+  require('./safe-write').writeFileSafe(ENV_PATH, content);   // whole or not at all (O18)
   if (onConfigChange) onConfigChange();
 }
 
@@ -347,6 +334,16 @@ router.post('/validate-sheet', async (req, res) => {
     const sheets = google.sheets({ version: 'v4', auth: authClient });
 
     if (historyMode) {
+      // Not the song list (or another tab of it), and not a sheet with something else in its first row:
+      // each request would write over a song's KEY and link (O01). It must be a new, blank sheet.
+      if (sheetId === process.env.GOOGLE_SHEET_ID) {
+        return res.status(400).json(message('historyIsSongSheet', {}, 'This is your song list. The request history needs a new, blank Google Sheet of its own.'));
+      }
+      const head = await sheets.spreadsheets.values.get({ spreadsheetId: sheetId, range: 'A1:K1' });
+      const first = (head.data.values || [])[0] || [];
+      if (first.some(c => String(c).trim()) && !first.some(c => String(c).trim() === 'total_requests')) {
+        return res.status(400).json(message('historyNotBlank', {}, 'This sheet already has something in its first row. The request history needs a new, blank Google Sheet.'));
+      }
       // The history sheet needs Editor access. Prove it with a write that
       // changes nothing (A1 written back as-is, formulas included), so a
       // Viewer-only share fails here instead of silently losing history later.
@@ -391,9 +388,10 @@ router.post('/save-columns', (req, res) => {
   const { sheetId, songColumn, artistColumn, keyColumn } = req.body;
   const values = {
     GOOGLE_SHEET_ID: sheetId,
-    SHEET_SONG_COLUMN: songColumn,
-    SHEET_ARTIST_COLUMN: artistColumn,
-    SHEET_KEY_COLUMN: keyColumn || 'key',
+    // spaces around a column name aren't part of it (N07: .env now keeps them)
+    SHEET_SONG_COLUMN: String(songColumn ?? '').trim(),
+    SHEET_ARTIST_COLUMN: String(artistColumn ?? '').trim(),
+    SHEET_KEY_COLUMN: String(keyColumn ?? '').trim() || 'key',
   };
   writeEnvValues(values);
   res.json({ ok: true });
@@ -411,6 +409,14 @@ router.get('/sheet-tabs', (req, res) => {
     res.json({ tabs: [] });
   }
 });
+
+// The 🎲 rewards after the wizard's random step: the ones already set stay (the step starts empty, so it only
+// adds; T37: saving used to drop them, and Twitch kept selling them with nothing behind), the ones sent are added
+// or updated by id. Removing one: 🎟️ Rewards in the dashboard.
+function mergeRandomRewards(existing, sent) {
+  const ids = new Set(sent.map(r => r.id));
+  return [...(Array.isArray(existing) ? existing : []).filter(r => r && r.id && !ids.has(r.id)), ...sent];
+}
 
 // POST /setup/api/save-random-rewards — create/record per-tab random rewards
 // Body: { rewards: [{ name, cost, tabs[], id? }] }
@@ -447,18 +453,11 @@ router.post('/save-random-rewards', async (req, res) => {
     }
   }
 
-  // Preserve the basic all-tabs reward created in the rewards step (tabs:[])
-  // unless the user already added their own all-tabs entry in this step.
-  const hasAllTabs = results.some(r => !r.tabs || r.tabs.length === 0);
-  if (!hasAllTabs) {
-    let existing = [];
-    try { existing = JSON.parse(process.env.TWITCH_RANDOM_REWARDS || '[]'); } catch (_) {}
-    const allTabsEntry = existing.find(r => !r.tabs || r.tabs.length === 0);
-    if (allTabsEntry) results.push(allTabsEntry);
-  }
-
-  writeEnvValues({ TWITCH_RANDOM_REWARDS: JSON.stringify(results) });
-  res.json({ ok: true, rewards: results });
+  let existing = [];
+  try { existing = JSON.parse(process.env.TWITCH_RANDOM_REWARDS || '[]'); } catch (_) {}
+  const merged = mergeRandomRewards(existing, results);
+  writeEnvValues({ TWITCH_RANDOM_REWARDS: JSON.stringify(merged) });
+  res.json({ ok: true, rewards: merged });
 });
 
 // POST /setup/api/save-history — save history sheet ID
@@ -472,3 +471,4 @@ module.exports = router;
 module.exports.setConfigChangeCallback = setConfigChangeCallback;
 module.exports.writeEnvValues = writeEnvValues;
 module.exports.SCOPES = SCOPES;
+module.exports.mergeRandomRewards = mergeRandomRewards;   // for tests
